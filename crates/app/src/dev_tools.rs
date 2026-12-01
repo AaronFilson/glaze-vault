@@ -4,7 +4,11 @@ use crate::{AppState, CommandError, CommandResult, file_error};
 use serde::Serialize;
 use std::fs;
 use std::path::PathBuf;
+use std::sync::Mutex;
 use tauri::State;
+
+static SCREEN_LOCK: Mutex<()> = Mutex::new(());
+static DRIVE_LOCK: Mutex<()> = Mutex::new(());
 
 /// Development builds only: the screen or driver file. On a computer GLAZE_VAULT_SCREEN and
 /// GLAZE_VAULT_DRIVE name them. A phone's app is started with no environment of its own, so there
@@ -38,10 +42,17 @@ pub(crate) fn dev_screen(state: State<'_, AppState>, text: String) -> CommandRes
             show_secrets,
         });
     };
+    let _guard = SCREEN_LOCK.lock().unwrap_or_else(|e| e.into_inner());
     // Written beside it and moved into place, so a reader never sees half a screen.
     let partial = path.with_extension("partial");
-    fs::write(&partial, text).map_err(file_error)?;
-    fs::rename(&partial, &path).map_err(file_error)?;
+    fs::write(&partial, &text).map_err(file_error)?;
+    for attempt in 0..10 {
+        match fs::rename(&partial, &path) {
+            Ok(()) => break,
+            Err(_) if attempt < 9 => std::thread::sleep(std::time::Duration::from_millis(10)),
+            Err(err) => return Err(file_error(err)),
+        }
+    }
     Ok(ScreenFile {
         written: true,
         show_secrets,
@@ -64,6 +75,7 @@ pub(crate) fn dev_drive(state: State<'_, AppState>) -> CommandResult<Option<Stri
     let Some(path) = dev_file(&state, "GLAZE_VAULT_DRIVE", "drive.txt") else {
         return Err(CommandError::new("off", "GLAZE_VAULT_DRIVE is not set."));
     };
+    let _guard = DRIVE_LOCK.lock().unwrap_or_else(|e| e.into_inner());
     // Moved aside first, so a script written while this one is read is not lost or run twice.
     let taken = path.with_extension("taken");
     if fs::rename(&path, &taken).is_err() {

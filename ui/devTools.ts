@@ -57,10 +57,15 @@ function snapshot(): string {
   return parts.join('\n') + '\n';
 }
 
+const isIoError = (error: unknown): boolean =>
+  typeof error === 'object' && error !== null && (error as { code?: unknown }).code === 'io';
+
 /** Sends the screen to the core whenever it changes, until the core says nobody asked for it. */
 function sendScreen(): () => void {
   let last = '';
   let waiting = false;
+  let sending = false;
+  let dirty = false;
   let stopped = false;
 
   // Waits go through the core (pause), since the page's timers nearly stop while it is hidden.
@@ -71,21 +76,36 @@ function sendScreen(): () => void {
     // The heading line carries the time, so compare what is below it.
     const body = text.slice(text.indexOf('\n'));
     if (body === last) return;
-    last = body;
+    sending = true;
+    dirty = false;
     try {
       const file = await invoke<{ written: boolean; showSecrets: boolean }>('dev_screen', { text });
-      if (!file.written) stop();
-      if (file.showSecrets !== secrets) {
+      last = body;
+      if (!file.written) {
+        stop();
+      } else if (file.showSecrets !== secrets) {
         secrets = file.showSecrets;
-        soon();
+        dirty = true;
       }
-    } catch {
-      // Not in Tauri (npm run dev:ui), or a release core without the command.
-      stop();
+    } catch (error) {
+      if (isIoError(error)) {
+        dirty = true;
+      } else {
+        // Not in Tauri (npm run dev:ui), or a release core without the command.
+        stop();
+      }
+    } finally {
+      sending = false;
+      if (dirty && !stopped) soon();
     }
   };
   const soon = () => {
-    if (waiting || stopped) return;
+    if (stopped) return;
+    if (sending) {
+      dirty = true;
+      return;
+    }
+    if (waiting) return;
     waiting = true;
     void pause(50).then(send);
   };
@@ -116,11 +136,11 @@ function sendScreen(): () => void {
 /** Asks the core for a script now and then, and runs it. */
 function takeScripts(onDone: () => void) {
   const poll = async () => {
-    let script: string | null;
+    let script: string | null = null;
     try {
       script = await invoke<string | null>('dev_drive');
-    } catch {
-      return; // No GLAZE_VAULT_DRIVE, or not in Tauri: stop asking.
+    } catch (error) {
+      if (!isIoError(error)) return; // No GLAZE_VAULT_DRIVE, or not in Tauri: stop asking.
     }
     if (script !== null) {
       const started = `script ${++scriptsRun}, started ${new Date().toLocaleTimeString()}`;

@@ -76,7 +76,11 @@ export class App {
     const isolatedStorage: Record<string, string> = windows
       ? { WEBVIEW2_USER_DATA_FOLDER: join(this.dir, 'webview') }
       : process.platform === 'linux'
-        ? { XDG_DATA_HOME: join(this.dir, 'xdg-data'), XDG_CACHE_HOME: join(this.dir, 'xdg-cache') }
+        ? {
+            XDG_DATA_HOME: join(this.dir, 'xdg-data'),
+            XDG_CACHE_HOME: join(this.dir, 'xdg-cache'),
+            WEBKIT_DISABLE_DMABUF_RENDERER: process.env.WEBKIT_DISABLE_DMABUF_RENDERER ?? '1'
+          }
         : {};
     const env = {
       ...process.env,
