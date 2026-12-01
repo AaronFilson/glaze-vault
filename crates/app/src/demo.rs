@@ -205,6 +205,8 @@ mod tests {
     #[cfg(not(feature = "review-demo"))]
     #[test]
     fn demo_mode_is_disabled_by_default() {
-        assert!(!AVAILABLE);
+        const {
+            assert!(!AVAILABLE);
+        }
     }
 }

@@ -75,7 +75,6 @@ pub(crate) fn copy_bounded<R: std::io::Read, W: std::io::Write>(
     max_bytes: u64,
     too_large_message: &str,
 ) -> crate::CommandResult<u64> {
-    use std::io::{Read, Write};
     let mut total = 0u64;
     let mut buf = [0u8; 64 * 1024];
     loop {
