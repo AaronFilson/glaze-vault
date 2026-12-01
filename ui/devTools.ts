@@ -87,7 +87,7 @@ function sendScreen(): () => void {
   const soon = () => {
     if (waiting || stopped) return;
     waiting = true;
-    void pause(200).then(send);
+    void pause(50).then(send);
   };
 
   const observer = new MutationObserver(soon);
@@ -133,7 +133,7 @@ function takeScripts(onDone: () => void) {
       driven = [`${started}, done ${new Date().toLocaleTimeString()}`, ...report];
       onDone();
     }
-    await pause(300);
+    await pause(50);
     void poll();
   };
   void poll();

@@ -154,9 +154,11 @@ button.link {
 /* Setup, unlock and recovery: one card in the middle. */
 .center {
   min-height: 100vh;
+  min-height: 100dvh;
   display: grid;
   place-items: center;
-  padding: 1.5rem 1rem;
+  padding: max(1.5rem, env(safe-area-inset-top, 0px)) max(1rem, env(safe-area-inset-right, 0px))
+    max(1.5rem, env(safe-area-inset-bottom, 0px)) max(1rem, env(safe-area-inset-left, 0px));
 }
 
 .card {
@@ -1167,6 +1169,7 @@ input.short {
   top: 100%;
   z-index: 10;
   width: 22rem;
+  max-width: calc(100vw - 2rem);
   border: 1px solid var(--line);
   border-left: 4px solid var(--accent);
 }
@@ -1252,10 +1255,14 @@ input.short {
 
 /* One column: wide tables and charts scroll inside their own box, the first column kept in view. */
 @media (max-width: 599px) {
+  .row {
+    flex-wrap: wrap;
+  }
   table.lines,
   table.umf,
   table.compare-table,
-  table.facts {
+  table.facts,
+  table.paper-table.batch {
     display: block;
     max-width: 100%;
     overflow-x: auto;
@@ -1278,13 +1285,19 @@ input.short {
   }
 }
 
-/* Touch: targets of at least 44px, whatever the width. */
+/* Touch: targets of at least 44px, whatever the width, and 16px fields to stop iOS zoom. */
 @media (pointer: coarse) {
   button,
   label.button,
   select,
+  summary,
   input:not([type='checkbox']):not([type='radio']) {
     min-height: 44px;
+  }
+  input,
+  textarea,
+  select {
+    font-size: 16px;
   }
   input[type='checkbox'],
   input[type='radio'] {

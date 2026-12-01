@@ -8,6 +8,7 @@ use glaze_vault_sync::{ClientMsg, Error, HostMsg, PROTOCOL};
 use serde_json::json;
 use std::path::Path;
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use tempfile::TempDir;
 use tokio::net::{TcpListener, TcpStream};
 use tokio_rustls::TlsConnector;
@@ -17,9 +18,18 @@ const PASSWORD: &str = "cone six oxidation";
 const ONE_TIME: &str = "pass this on";
 const OWN: &str = "their own password";
 
+struct ServerGuard(tokio::task::JoinHandle<glaze_vault_sync::Result<()>>);
+
+impl Drop for ServerGuard {
+    fn drop(&mut self) {
+        self.0.abort();
+    }
+}
+
 struct Lan {
     dirs: Vec<TempDir>,
     server: Arc<Server>,
+    _guard: ServerGuard,
     address: String,
     ana_id: Uuid,
     ben: Uuid,
@@ -61,10 +71,11 @@ async fn lan() -> Lan {
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let address = listener.local_addr().unwrap().to_string();
     let server = Server::new(host);
-    tokio::spawn(net::serve(listener, server.clone()));
+    let _guard = ServerGuard(tokio::spawn(net::serve(listener, server.clone())));
     Lan {
         dirs: vec![vault_dir, host_dir, ana_dir],
         server,
+        _guard,
         address,
         ana_id,
         ben,
@@ -94,7 +105,7 @@ async fn raw(
     Ok(Conn::new(TlsConnector::from(config).connect(name, tcp).await?))
 }
 
-#[tokio::test(flavor = "multi_thread")]
+#[tokio::test]
 async fn a_computer_syncs_over_tls_with_the_host_it_pinned() {
     let mut lan = lan().await;
     let report = net::sync(&mut lan.ana, &lan.address).await.unwrap();
@@ -114,7 +125,7 @@ async fn a_computer_syncs_over_tls_with_the_host_it_pinned() {
     assert!(report.refused.is_empty());
 }
 
-#[tokio::test(flavor = "multi_thread")]
+#[tokio::test]
 async fn a_directory_change_goes_only_while_its_computer_holds_the_directory() {
     let mut lan = lan().await;
     net::sync(&mut lan.ana, &lan.address).await.unwrap();
@@ -138,7 +149,7 @@ async fn a_directory_change_goes_only_while_its_computer_holds_the_directory() {
         .await;
 }
 
-#[tokio::test(flavor = "multi_thread")]
+#[tokio::test]
 async fn an_admin_pairs_a_new_computer_with_a_code() {
     let mut lan = lan().await;
     net::sync(&mut lan.ana, &lan.address).await.unwrap();
@@ -175,7 +186,7 @@ async fn an_admin_pairs_a_new_computer_with_a_code() {
     ));
 }
 
-#[tokio::test(flavor = "multi_thread")]
+#[tokio::test]
 async fn a_scanned_code_pins_the_host_before_pairing() {
     let mut lan = lan().await;
     net::sync(&mut lan.ana, &lan.address).await.unwrap();
@@ -223,7 +234,7 @@ async fn a_scanned_code_pins_the_host_before_pairing() {
     assert!(Vault::exists(dir.path()));
 }
 
-#[tokio::test(flavor = "multi_thread")]
+#[tokio::test]
 async fn a_wrong_code_ends_the_pairing() {
     let mut lan = lan().await;
     net::sync(&mut lan.ana, &lan.address).await.unwrap();
@@ -254,20 +265,15 @@ async fn a_wrong_code_ends_the_pairing() {
     assert!(matches!(right, Err(Error::Pairing(_))), "{right:?}");
 }
 
-#[tokio::test(flavor = "multi_thread")]
+#[tokio::test]
 async fn only_an_admins_computer_starts_a_pairing() {
     let lan = lan().await;
-    let ben_dir = tempfile::tempdir().unwrap();
-    {
-        let vault = Vault::unlock_as(lan.dirs[0].path(), Some(lan.ana_id), PASSWORD).unwrap();
-        join_locally(&vault, &mut lan.server.host(), ben_dir.path(), lan.ben);
-    }
-    let mut ben = Vault::unlock_as(ben_dir.path(), Some(lan.ben), OWN).unwrap();
+    let (_ben_dir, mut ben) = ben_computer(&lan);
     net::sync(&mut ben, &lan.address).await.unwrap();
     assert!(AdminPairing::start(&ben, &lan.address).await.is_err());
 }
 
-#[tokio::test(flavor = "multi_thread")]
+#[tokio::test]
 async fn the_host_refuses_a_key_it_does_not_know_and_computers_refuse_a_host_they_did_not_pin() {
     let lan = lan().await;
     let mut stranger = raw(&lan.address, None).await.unwrap();
@@ -290,7 +296,7 @@ async fn the_host_refuses_a_key_it_does_not_know_and_computers_refuse_a_host_the
     assert!(raw(&lan.address, Some(lan.ana.host_key().unwrap())).await.is_ok());
 }
 
-#[tokio::test(flavor = "multi_thread")]
+#[tokio::test]
 async fn the_host_computers_own_vault_syncs_with_the_host_it_became_and_lists_its_computers() {
     let (dir, staging) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
     let (mut vault, _) = Vault::create(dir.path(), PASSWORD).unwrap();
@@ -306,7 +312,7 @@ async fn the_host_computers_own_vault_syncs_with_the_host_it_became_and_lists_it
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let address = listener.local_addr().unwrap().to_string();
     let host = vault.convert_to_host(&staging.path().join("host"), &address).unwrap();
-    tokio::spawn(net::serve(listener, Server::new(host)));
+    let _guard = ServerGuard(tokio::spawn(net::serve(listener, Server::new(host))));
 
     let report = net::sync(&mut vault, &address).await.unwrap();
     assert_eq!(report.accepted, 0);
@@ -349,7 +355,7 @@ impl net::SharedVault for Shared {
     }
 }
 
-#[tokio::test(flavor = "multi_thread")]
+#[tokio::test]
 async fn a_watching_computer_hears_when_another_pushes() {
     let mut lan = lan().await;
     net::sync(&mut lan.ana, &lan.address).await.unwrap();
@@ -388,28 +394,32 @@ async fn a_watching_computer_hears_when_another_pushes() {
     assert_eq!(names, ["Shino 2"]);
 }
 
-#[tokio::test(flavor = "multi_thread")]
+#[tokio::test]
 async fn one_computer_at_a_time_holds_the_directory() {
     let mut lan = lan().await;
     net::sync(&mut lan.ana, &lan.address).await.unwrap();
     let (_dir, mut ben) = ben_computer(&lan);
     net::sync(&mut ben, &lan.address).await.unwrap();
     let held = net::hold_directory(&lan.ana, &lan.address).await.unwrap();
-    let started = std::time::Instant::now();
-    let waiting = async {
+    let acquired = Arc::new(AtomicBool::new(false));
+    let mut waiting = std::pin::pin!(async {
         let held = net::hold_directory(&ben, &lan.address).await.unwrap();
+        acquired.store(true, Ordering::SeqCst);
         held.release().await;
-        started.elapsed()
-    };
-    let letting_go = async {
-        tokio::time::sleep(std::time::Duration::from_millis(400)).await;
-        held.release().await;
-    };
-    let (waited, ()) = tokio::join!(waiting, letting_go);
-    assert!(waited >= std::time::Duration::from_millis(300));
+    });
+    tokio::select! {
+        _ = &mut waiting => panic!("acquired directory lock while Ana still held it"),
+        _ = tokio::time::sleep(std::time::Duration::from_millis(80)) => {}
+    }
+    assert!(!acquired.load(Ordering::SeqCst));
+    held.release().await;
+    tokio::time::timeout(std::time::Duration::from_secs(5), waiting)
+        .await
+        .unwrap();
+    assert!(acquired.load(Ordering::SeqCst));
 }
 
-#[tokio::test(flavor = "multi_thread")]
+#[tokio::test]
 async fn a_record_is_checked_out_and_released_over_the_network() {
     let mut lan = lan().await;
     net::sync(&mut lan.ana, &lan.address).await.unwrap();
@@ -436,7 +446,7 @@ async fn a_record_is_checked_out_and_released_over_the_network() {
     );
 }
 
-#[tokio::test(flavor = "multi_thread")]
+#[tokio::test]
 async fn a_paired_computer_takes_the_hosts_extension_codes_until_it_is_revoked() {
     let mut lan = lan().await;
     net::sync(&mut lan.ana, &lan.address).await.unwrap();
@@ -487,7 +497,7 @@ async fn a_paired_computer_takes_the_hosts_extension_codes_until_it_is_revoked()
     );
 }
 
-#[tokio::test(flavor = "multi_thread")]
+#[tokio::test]
 async fn an_admins_computer_saves_a_backup_of_the_host_and_puts_one_back() {
     let mut lan = lan().await;
     net::sync(&mut lan.ana, &lan.address).await.unwrap();
@@ -541,12 +551,7 @@ async fn an_admins_computer_saves_a_backup_of_the_host_and_puts_one_back() {
     );
 
     // Only an admin's computer.
-    let ben_dir = tempfile::tempdir().unwrap();
-    {
-        let vault = Vault::unlock_as(lan.dirs[0].path(), Some(lan.ana_id), PASSWORD).unwrap();
-        join_locally(&vault, &mut lan.server.host(), ben_dir.path(), lan.ben);
-    }
-    let ben = Vault::unlock_as(ben_dir.path(), Some(lan.ben), OWN).unwrap();
+    let (_ben_dir, ben) = ben_computer(&lan);
     assert!(
         net::host_backups(&net::Asking::of(&ben).unwrap(), &lan.address)
             .await
@@ -568,7 +573,7 @@ async fn an_admins_computer_saves_a_backup_of_the_host_and_puts_one_back() {
     );
 }
 
-#[tokio::test(flavor = "multi_thread")]
+#[tokio::test]
 async fn a_vault_converted_to_a_host_syncs_with_it_at_once() {
     let vault_dir = tempfile::tempdir().unwrap();
     let staging = tempfile::tempdir().unwrap();
@@ -581,7 +586,7 @@ async fn a_vault_converted_to_a_host_syncs_with_it_at_once() {
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let address = listener.local_addr().unwrap().to_string();
     let host = vault.convert_to_host(staging.path(), &address).unwrap();
-    tokio::spawn(net::serve(listener, Server::new(host)));
+    let _guard = ServerGuard(tokio::spawn(net::serve(listener, Server::new(host))));
     vault.create_collection("Glazes").unwrap();
     assert!(vault.directory_waiting().unwrap());
     let synced = tokio::time::timeout(std::time::Duration::from_secs(20), net::sync(&mut vault, &address)).await;

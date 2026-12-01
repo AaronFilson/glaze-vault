@@ -196,7 +196,6 @@ describe('a printed mix record', () => {
     expect(within(paper).getByText('1.80')).toBeTruthy();
     // One step typed, and eight blank for the rest.
     expect(paper.querySelectorAll('table.steps tbody tr')).toHaveLength(9);
-    print.mockRestore();
   });
 
   it('is not offered to someone who may not print', () => {

@@ -357,7 +357,6 @@ fn a_draft_is_kept_until_cleared() {
     drop(vault);
     let mut vault = Vault::unlock(dir.path(), PASSWORD).unwrap();
     assert_eq!(vault.draft().unwrap().unwrap()["content"]["name"], "Newer");
-    assert_eq!(vault.draft().unwrap().unwrap()["content"]["name"], "Newer");
     vault.clear_draft().unwrap();
     assert!(vault.draft().unwrap().is_none());
 }

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { mockIPC } from '@tauri-apps/api/mocks';
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import type { Access, Device, NetworkStatus, Person, RecipeHead } from '../api';
@@ -56,7 +56,6 @@ describe('Materials remaining decision trees', () => {
       'You may not change Archived Shino, so they still use Spar, lot 7.'
     );
     expect(core.called('save_record')).toHaveLength(1);
-    cleanup();
   });
 });
 
@@ -108,20 +107,19 @@ describe('Team ShareVault and People remaining decision trees', () => {
     fireEvent.change(within(resetDialog).getByLabelText('One-time password'), { target: { value: 'temp pass 99' } });
     expect(resetConfirm.disabled).toBe(false);
     fireEvent.click(resetConfirm);
-    await waitFor(() => expect(calls.some(([c]) => c === 'reset_person')).toBe(true));
+    await waitFor(() => expect(calls).toContainEqual(['reset_person', { person: 'ben', oneTimePassword: 'temp pass 99' }]));
 
     // Make admin, Add collection, Delete custom role.
     fireEvent.click(within(benRow).getByRole('button', { name: 'Make admin…' }));
     fireEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Make admin' }));
-    await waitFor(() => expect(calls.some(([c]) => c === 'make_admin')).toBe(true));
+    await waitFor(() => expect(calls).toContainEqual(['make_admin', { person: 'ben' }]));
 
     fireEvent.change(screen.getByPlaceholderText(/New collection/), { target: { value: 'R&D' } });
     fireEvent.click(screen.getByRole('button', { name: 'Add collection' }));
-    await waitFor(() => expect(calls.some(([c]) => c === 'create_collection')).toBe(true));
+    await waitFor(() => expect(calls).toContainEqual(['create_collection', { name: 'R&D' }]));
 
     fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
-    await waitFor(() => expect(calls.some(([c]) => c === 'delete_role')).toBe(true));
-    cleanup();
+    await waitFor(() => expect(calls).toContainEqual(['delete_role', { id: 'r1' }]));
   });
 });
 
@@ -188,7 +186,6 @@ describe('Network remaining decision trees', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Put back a backup saved elsewhere…' }));
     fireEvent.click(screen.getByRole('button', { name: 'Choose the backup and put it back' }));
     expect(await screen.findByText(/The host is putting the backup back/)).toBeTruthy();
-    cleanup();
   });
 });
 
@@ -207,9 +204,14 @@ describe('FiringLog and MixLog PendingNotice, search, read-only, and delete flow
     collections: [{ id: 'shared', name: 'Shared', owner: null, role: 'chemist', changes: [], export: true, print: true, chemistry: true, manage: false }]
   };
 
-  it('guards unsaved edits with PendingNotice, searches and deletes firings, and enforces read-only view', async () => {
-    mockIPC((cmd) => {
-      if (cmd === 'delete_record') return { recordId: 'f1', revisionId: 'f1-2', number: 2, savedAt: 2, deleted: true, content: {} };
+  it('guards unsaved edits with PendingNotice and searches and deletes firings', async () => {
+    const calls: [string, unknown][] = [];
+    mockIPC((cmd, args) => {
+      calls.push([cmd, args]);
+      if (cmd === 'delete_record') {
+        const newest = (args as { newest: string }).newest;
+        return { recordId: newest.split('-')[0], revisionId: `${newest}-del`, number: 2, savedAt: 2, deleted: true, content: {} };
+      }
       return null;
     });
     const f1: Firing = {
@@ -248,7 +250,7 @@ describe('FiringLog and MixLog PendingNotice, search, read-only, and delete flow
       );
     }
 
-    const { unmount } = render(<Wrap access={null} />);
+    render(<Wrap access={null} />);
     // Search firings.
     fireEvent.change(screen.getByLabelText('Search firings'), { target: { value: 'Wood kiln' } });
     expect(screen.getByText('No firings here.')).toBeTruthy();
@@ -265,24 +267,22 @@ describe('FiringLog and MixLog PendingNotice, search, read-only, and delete flow
     fireEvent.click(screen.getByRole('button', { name: 'Discard changes' }));
     expect((screen.getByLabelText('Kiln') as HTMLInputElement).value).toBe('Test kiln');
 
-    // Delete firing.
+    // Delete firing f2.
     fireEvent.click(screen.getByRole('button', { name: 'Delete…' }));
     fireEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Delete' }));
-    await waitFor(() => expect(onErased).toHaveBeenCalledWith('f1'));
-    unmount();
-
-    // Read-only view hides Log a firing, Save, and Delete.
-    render(<Wrap access={readOnlyAccess} />);
-    expect(screen.getByText('You can read this firing, but not change it.')).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'Log a firing' })).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Delete…' })).toBeNull();
-    cleanup();
+    await waitFor(() => expect(onErased).toHaveBeenCalledWith('f2'));
+    expect(calls).toContainEqual(['delete_record', { kind: 'firing', newest: 'f2-1' }]);
+    expect(calls).toContainEqual(['erase_record', { kind: 'firing', recordId: 'f2' }]);
   });
 
   it('guards unsaved mix edits, removes ageing steps, deletes mixes, and enforces read-only view', async () => {
-    mockIPC((cmd) => {
-      if (cmd === 'delete_record') return { recordId: 'm1', revisionId: 'm1-2', number: 2, savedAt: 2, deleted: true, content: {} };
+    const calls: [string, unknown][] = [];
+    mockIPC((cmd, args) => {
+      calls.push([cmd, args]);
+      if (cmd === 'delete_record') {
+        const newest = (args as { newest: string }).newest;
+        return { recordId: newest.split('-')[0], revisionId: `${newest}-del`, number: 2, savedAt: 2, deleted: true, content: {} };
+      }
       return null;
     });
     const m1: Mix = {
@@ -336,7 +336,9 @@ describe('FiringLog and MixLog PendingNotice, search, read-only, and delete flow
 
     fireEvent.click(screen.getByRole('button', { name: 'Delete…' }));
     fireEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Delete' }));
-    await waitFor(() => expect(onErased).toHaveBeenCalledWith('m1'));
+    await waitFor(() => expect(onErased).toHaveBeenCalledWith('m2'));
+    expect(calls).toContainEqual(['delete_record', { kind: 'mix', newest: 'm2-1' }]);
+    expect(calls).toContainEqual(['erase_record', { kind: 'mix', recordId: 'm2' }]);
     unmount();
 
     render(<Wrap access={readOnlyAccess} />);

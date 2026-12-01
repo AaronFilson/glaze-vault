@@ -135,8 +135,10 @@ function msiexec(msi, log) {
  * installed over it: a major upgrade, which removes the old version and its files first, keeping
  * the service, which the new version's hostd.exe then serves. */
 function msiUpdateWhileServing(msi, hostd) {
-  const client = path.resolve('target', 'debug', 'examples', 'dev-client.exe');
-  if (!fs.existsSync(client)) throw new Error(`${client} is not built`);
+  const releaseClient = path.resolve('target', 'release', 'examples', 'dev-client.exe');
+  const debugClient = path.resolve('target', 'debug', 'examples', 'dev-client.exe');
+  const client = fs.existsSync(releaseClient) ? releaseClient : debugClient;
+  if (!fs.existsSync(client)) throw new Error(`${releaseClient} is not built`);
   const env = { ...process.env, GLAZE_PASSWORD: 'smoke test password' };
   const dir = fs.mkdtempSync(path.join(work, 'host-'));
   const [vault, staging, replica] = ['vault', 'staging', 'replica'].map((d) => path.join(dir, d));

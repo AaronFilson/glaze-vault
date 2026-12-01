@@ -78,6 +78,5 @@ pub(crate) fn dev_drive(state: State<'_, AppState>) -> CommandResult<Option<Stri
 /// window is hidden or the display sleeps, so the dev tools wait with this.
 #[tauri::command]
 pub(crate) async fn dev_wait(ms: u64) {
-    let _ =
-        tauri::async_runtime::spawn_blocking(move || std::thread::sleep(std::time::Duration::from_millis(ms))).await;
+    tokio::time::sleep(std::time::Duration::from_millis(ms)).await;
 }

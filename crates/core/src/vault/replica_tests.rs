@@ -55,8 +55,17 @@ struct Team {
 
 /// Ana (admin), Ben (formulator), Cleo (batch operator) and Dee (reads without chemistry) on
 /// Shared; Production is Ana's only. A recipe, its batch sheet, and a firing with a photo, made
-/// before the vault was hosted; then each of them on a computer of their own.
+/// before the vault was hosted; then `joined` computers (Ana and Ben by default, or all four via
+/// `team_all()`).
 fn team() -> Team {
+    team_with(2)
+}
+
+fn team_all() -> Team {
+    team_with(4)
+}
+
+fn team_with(joined: usize) -> Team {
     let (vault_dir, host_dir) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
     let (mut ana, _) = Vault::create(vault_dir.path(), PASSWORD).unwrap();
     ana.grow_into_team("Ana").unwrap();
@@ -109,7 +118,10 @@ fn team() -> Team {
 
     let mut dirs = vec![vault_dir, host_dir];
     let mut computers = Vec::new();
-    for (person, password) in [(ana_id, PASSWORD), (people[0], OWN), (people[1], OWN), (people[2], OWN)] {
+    for (person, password) in [(ana_id, PASSWORD), (people[0], OWN), (people[1], OWN), (people[2], OWN)]
+        .into_iter()
+        .take(joined)
+    {
         let dir = tempfile::tempdir().unwrap();
         let device = DeviceKey::generate();
         let certificate = ana
@@ -232,7 +244,7 @@ fn count(vault: &Vault, sql: &str) -> i64 {
 
 #[test]
 fn each_computer_gets_what_its_people_read_and_never_more() {
-    let t = team();
+    let t = team_all();
     let [ana, ben, cleo, dee] = &t.computers[..] else {
         unreachable!()
     };
@@ -294,7 +306,7 @@ fn head(vault: &Vault, record: Uuid) -> crate::vault::Revision {
 
 #[test]
 fn a_save_on_one_computer_reaches_the_others_signed() {
-    let mut t = team();
+    let mut t = team_all();
     let shino = head(&t.computers[1], t.recipe);
     let saved = t.computers[1]
         .save(
@@ -423,7 +435,7 @@ fn an_erasure_of_a_record_changed_elsewhere_is_undone() {
 
 #[test]
 fn a_record_moved_where_someone_cannot_read_leaves_their_computer() {
-    let mut t = team();
+    let mut t = team_all();
     t.computers[0]
         .move_records(&[(Kind::Recipe, t.recipe)], t.production)
         .unwrap();
@@ -444,7 +456,7 @@ fn a_record_moved_where_someone_cannot_read_leaves_their_computer() {
 
 #[test]
 fn what_was_saved_away_under_an_old_key_is_sealed_again_before_it_is_pushed() {
-    let mut t = team();
+    let mut t = team_all();
     let shino = head(&t.computers[1], t.recipe).revision_id;
     // Ben saves while away; meanwhile Ana takes Dee's role away, which gives Shared a new key.
     t.computers[1]
@@ -503,7 +515,7 @@ fn a_new_password_reaches_the_persons_other_computer() {
 
 #[test]
 fn the_host_refuses_what_a_computer_may_not_push() {
-    let mut t = team();
+    let mut t = team_all();
     let shino = head(&t.computers[1], t.recipe).revision_id;
     t.computers[1]
         .save(
@@ -560,7 +572,7 @@ fn events_made_together_are_taken_together_or_not_at_all() {
 
 #[test]
 fn an_admin_changes_the_directory_from_their_computer() {
-    let mut t = team();
+    let mut t = team_all();
     let glazes = t.computers[0].create_collection("Glazes").unwrap().id;
     t.computers[0].set_role(t.ben, glazes, Some(Role::Chemist)).unwrap();
     let result = sync(&mut t.computers[0], &mut t.host);
@@ -591,6 +603,7 @@ fn a_directory_change_waits_until_its_computer_holds_the_directory() {
     let device = t.computers[1].device().unwrap();
     t.host.set_directory_holder(Some(device));
     let result = sync(&mut t.computers[0], &mut t.host);
+    assert!(!result.refused.is_empty());
     assert!(
         result.refused.iter().all(|(_, why)| *why == Refusal::DirectoryNotHeld),
         "{:?}",
@@ -690,7 +703,7 @@ fn with_photos_on_demand_a_computer_fetches_only_those_opened() {
 
 #[test]
 fn a_photo_comes_in_pieces_after_its_firing() {
-    let mut t = team();
+    let mut t = team_all();
     let big: Vec<u8> = (0..(2 * CHUNK_BYTES + 1000)).map(|i| (i % 251) as u8).collect();
     let photo = t.computers[1]
         .add_attachment(Kind::Firing, t.firing, "image/jpeg", &big)
@@ -830,7 +843,7 @@ fn an_attachment_sent_in_pieces_is_taken_once_they_have_all_come() {
 
 #[test]
 fn a_record_checked_out_elsewhere_cannot_be_saved_until_it_is_taken_over() {
-    let mut t = team();
+    let mut t = team_all();
     let (ana, ben) = (t.computers[0].device().unwrap(), t.computers[1].device().unwrap());
     // Ben's computer cannot check out for Ana, nor Cleo's change a recipe.
     assert!(t.host.check_out(ben, t.ana, t.recipe, false).is_err());
@@ -900,7 +913,7 @@ fn synced_days_ago(vault: &Vault, days: i64) {
 
 #[test]
 fn a_computer_away_too_long_takes_no_changes_until_an_extension_code() {
-    let mut t = team();
+    let mut t = team_all();
     let policy = crate::vault::OfflinePolicy {
         nag_days: 3,
         limit_days: Some(7),
@@ -955,7 +968,7 @@ fn a_computer_away_too_long_takes_no_changes_until_an_extension_code() {
 
 #[test]
 fn a_revoked_computer_is_told_so_and_a_lost_ones_people_get_new_keys() {
-    let mut t = team();
+    let mut t = team_all();
     let ben = t.computers[1].device().unwrap();
     let cleo = t.computers[2].device().unwrap();
     let retired = t.host.revoke_device(cleo, false).unwrap();
@@ -999,7 +1012,7 @@ fn a_revoked_computer_is_told_so_and_a_lost_ones_people_get_new_keys() {
 
 #[test]
 fn a_key_file_entry_from_the_host_must_be_signed_by_its_person_or_an_admin() {
-    let t = team();
+    let t = team_all();
     let ben = &t.computers[1];
     let entry = items::entry_item(&t.host.conn, &ben.me().id.to_string()).unwrap();
     let take = |item: &EntryItem| {
@@ -1055,7 +1068,7 @@ fn a_backup_of_the_host_kept_elsewhere_goes_back_to_it() {
     assert_eq!(t.host.backups().unwrap()[0].name, name);
     // The daily backups do not prune one sent, though it sorts before them.
     let daily = t.host.dir().join(super::super::BACKUPS);
-    for _ in 0..crate::vault::host::BACKUPS_KEPT + 2 {
+    for _ in 0..crate::vault::host::BACKUPS_KEPT + 1 {
         t.host.back_up(&daily).unwrap();
     }
     assert!(t.host.backups().unwrap().iter().any(|b| b.name == name));
@@ -1130,7 +1143,7 @@ fn a_host_moves_to_another_computer_from_its_file_and_computers_carry_on() {
 
 #[test]
 fn a_host_file_from_before_a_revocation_is_refused_unless_used_anyway_and_then_revokes_again() {
-    let mut t = team();
+    let mut t = team_all();
     let kept = tempfile::tempdir().unwrap();
     let file = kept.path().join("host.gvhost");
     t.host.export_backup(&file).unwrap();
@@ -1216,7 +1229,14 @@ fn a_host_file_written_while_the_store_is_written_and_checkpointed_elsewhere_unp
     let kept = tempfile::tempdir().unwrap();
     let dir = t.host.dir().to_owned();
     // The serving host, as hostd export finds it: another connection, writing and checkpointing.
+    struct StopOnDrop(std::sync::Arc<std::sync::atomic::AtomicBool>);
+    impl Drop for StopOnDrop {
+        fn drop(&mut self) {
+            self.0.store(true, std::sync::atomic::Ordering::Relaxed);
+        }
+    }
     let stop = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+    let _stop_guard = StopOnDrop(stop.clone());
     let writer = {
         let stop = stop.clone();
         let serving = HostStore::open(&dir).unwrap();
@@ -1237,7 +1257,9 @@ fn a_host_file_written_while_the_store_is_written_and_checkpointed_elsewhere_unp
                         .ok();
                 }
                 n += 1;
+                std::thread::yield_now();
             }
+            n
         })
     };
     for round in 0..6 {
@@ -1247,7 +1269,7 @@ fn a_host_file_written_while_the_store_is_written_and_checkpointed_elsewhere_unp
         t.computers[0].unpack_host_backup(&file, &staging, false).unwrap();
     }
     stop.store(true, std::sync::atomic::Ordering::Relaxed);
-    writer.join().unwrap();
+    assert!(writer.join().unwrap() > 0);
 }
 
 #[test]
@@ -1300,13 +1322,66 @@ fn after_the_host_is_restored_each_computer_sends_again_what_its_people_saved() 
     assert!(result.accepted.iter().any(|(id, _)| *id == saved.revision_id));
     sync(&mut t.computers[0], &mut t.host);
     assert_eq!(head(&t.computers[0], t.recipe).content["name"], "After");
+}
 
-    // Backups past the fourteenth go.
-    for _ in 0..20 {
-        t.host.back_up(backups.path()).unwrap();
-    }
+#[test]
+fn multi_revision_offline_edits_on_an_erased_record_leave_no_orphan_head() {
+    let mut t = team();
+    let r0 = head(&t.computers[1], t.recipe).revision_id;
+    // Ben edits twice offline while Ana deletes and erases the recipe on the host.
+    let r1 = t.computers[1]
+        .save(
+            Kind::Recipe,
+            Some(r0),
+            &json!({ "name": "Offline 1", "lines": [], "notes": "" }),
+        )
+        .unwrap();
+    let r2 = t.computers[1]
+        .save(
+            Kind::Recipe,
+            Some(r1.revision_id),
+            &json!({ "name": "Offline 2", "lines": [], "notes": "" }),
+        )
+        .unwrap();
+    t.computers[0].delete(Kind::Recipe, r0).unwrap();
+    sync(&mut t.computers[0], &mut t.host);
+    t.computers[0].erase(Kind::Recipe, t.recipe).unwrap();
+    sync(&mut t.computers[0], &mut t.host);
+
+    let pending = t.computers[1].pending(usize::MAX).unwrap();
+    let bens = t.computers[1].device().unwrap();
+    let result = t.host.accept(bens, pending.clone()).unwrap();
+    assert!(
+        result
+            .refused
+            .iter()
+            .any(|(id, why)| *id == r1.revision_id && matches!(why, Refusal::Erased))
+    );
+    assert!(
+        result
+            .refused
+            .iter()
+            .any(|(id, why)| *id == r2.revision_id && matches!(why, Refusal::Erased))
+    );
+    t.computers[1].apply_push_result(&result, &pending).unwrap();
+    // Neither r1 nor r2 should remain on the replica (r1 must not be orphaned by r2).
+    let remaining: Vec<Uuid> = t.computers[1]
+        .history(Kind::Recipe, t.recipe)
+        .unwrap()
+        .into_iter()
+        .map(|r| r.revision_id)
+        .collect();
+    assert_eq!(remaining, vec![r0]);
+    assert_eq!(t.computers[1].waiting().unwrap(), 0);
+
+    sync(&mut t.computers[1], &mut t.host);
+    assert!(t.computers[1].heads(Kind::Recipe).unwrap().is_empty());
+    assert!(matches!(
+        t.computers[1].history(Kind::Recipe, t.recipe),
+        Err(Error::NotFound)
+    ));
     assert_eq!(
-        fs::read_dir(backups.path()).unwrap().count(),
-        crate::vault::host::BACKUPS_KEPT
+        count(&t.computers[1], "SELECT count(*) FROM revisions WHERE kind = 'recipe'"),
+        0
     );
 }

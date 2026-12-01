@@ -443,6 +443,7 @@ impl Vault {
                 gone_elsewhere.push(entry.person);
             }
         }
+        let mut erased_ids = Vec::new();
         for (id, refusal) in &result.refused {
             let id_text = id.to_string();
             match refusal {
@@ -451,11 +452,7 @@ impl Vault {
                 Refusal::Erased => {
                     tx.execute("DELETE FROM changes WHERE item_id = ?1", params![id_text])?;
                     tx.execute("DELETE FROM attachments WHERE id = ?1", params![id_text])?;
-                    tx.execute(
-                        "DELETE FROM revisions WHERE id = ?1 AND NOT EXISTS
-                         (SELECT 1 FROM revisions c WHERE c.parent_id = revisions.id)",
-                        params![id_text],
-                    )?;
+                    erased_ids.push(id_text);
                 }
                 Refusal::ChangedElsewhere => {
                     let body: Option<String> = tx
@@ -482,6 +479,27 @@ impl Vault {
                     )?;
                 }
             }
+        }
+        // Delete child revisions before parents so a multi-revision offline chain leaves no orphan.
+        while !erased_ids.is_empty() {
+            let mut deleted = false;
+            let mut remaining = Vec::new();
+            for id_text in erased_ids {
+                let n = tx.execute(
+                    "DELETE FROM revisions WHERE id = ?1 AND NOT EXISTS
+                     (SELECT 1 FROM revisions c WHERE c.parent_id = revisions.id)",
+                    params![id_text],
+                )?;
+                if n > 0 {
+                    deleted = true;
+                } else {
+                    remaining.push(id_text);
+                }
+            }
+            if !deleted {
+                break;
+            }
+            erased_ids = remaining;
         }
         tx.commit()?;
         // An entry reset here for someone who signs in elsewhere has gone on to their computers.

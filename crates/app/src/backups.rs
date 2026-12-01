@@ -7,7 +7,7 @@ use crate::{AppState, CommandError, CommandResult, locked, phone, with_vault};
 use glaze_vault_core::{BACKUP_EXTENSION, Credential, Error, LastBackup, OwnBackup, Person, SetAside, Vault};
 use serde::Serialize;
 use std::path::Path;
-use tauri::{State, WebviewWindow};
+use tauri::{Manager, State, WebviewWindow};
 use uuid::Uuid;
 use zeroize::Zeroizing;
 
@@ -26,11 +26,11 @@ pub(crate) fn back_up(
     if state.vault.lock().unwrap().is_none() {
         return Err(locked());
     }
-    // Android's file picker hands back an address to write through, not a path.
+    // Android's file picker hands back an address to write through, not a path. Run the picker
+    // before locking the vault so background sync is not stalled while the dialog is open.
     #[cfg(target_os = "android")]
     if dev_picked_none() {
-        let mut vault = state.vault.lock().unwrap();
-        return phone::back_up_to_picked(&window, vault.as_mut().ok_or_else(locked)?, &suggested_name);
+        return phone::back_up_to_picked(&window, &state, &suggested_name);
     }
     let Some(path) = save_dialog(&window, &suggested_name, "Glaze Vault backup", BACKUP_EXTENSION)? else {
         return Ok(None);
@@ -119,18 +119,48 @@ pub(crate) struct ChosenBackup {
 /// Asks for a backup file to restore, and says when it was made.
 #[tauri::command(async)]
 pub(crate) fn choose_backup(window: WebviewWindow) -> CommandResult<Option<ChosenBackup>> {
-    let Some(path) = open_dialog(
-        &window,
-        "Choose a backup to restore",
-        "Glaze Vault backup",
-        &[BACKUP_EXTENSION],
-    )?
-    else {
-        return Ok(None);
+    #[cfg(target_os = "android")]
+    let (path, name) = if dev_picked_none() {
+        let Some((path, name)) = phone::stage_picked_backup(
+            &window,
+            "Choose a backup to restore",
+            "Glaze Vault backup",
+            &[BACKUP_EXTENSION],
+        )?
+        else {
+            return Ok(None);
+        };
+        (path, name)
+    } else {
+        let Some(path) = open_dialog(
+            &window,
+            "Choose a backup to restore",
+            "Glaze Vault backup",
+            &[BACKUP_EXTENSION],
+        )?
+        else {
+            return Ok(None);
+        };
+        let name = file_name(&path);
+        (path, name)
+    };
+    #[cfg(not(target_os = "android"))]
+    let (path, name) = {
+        let Some(path) = open_dialog(
+            &window,
+            "Choose a backup to restore",
+            "Glaze Vault backup",
+            &[BACKUP_EXTENSION],
+        )?
+        else {
+            return Ok(None);
+        };
+        let name = file_name(&path);
+        (path, name)
     };
     let info = Vault::backup_info(&path)?;
     Ok(Some(ChosenBackup {
-        file_name: file_name(&path),
+        file_name: name,
         path: path.to_string_lossy().into_owned(),
         created_at: info.created_at,
         app_version: info.app_version,
@@ -152,6 +182,7 @@ pub(crate) struct Restored {
 #[tauri::command(async)]
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn restore_backup(
+    app: tauri::AppHandle,
     state: State<AppState>,
     path: String,
     person: Option<Uuid>,
@@ -166,32 +197,42 @@ pub(crate) fn restore_backup(
         new_password.map(Zeroizing::new),
     );
     let bad_request = || CommandError::new("bad-request", "Give a password, or a recovery key and a new password.");
-    let mut vault = state.vault.lock().unwrap();
-    if organization.unwrap_or(false) {
-        let (Some(words), Some(new_password), Some(admin)) = (&words, &new_password, person) else {
-            return Err(bad_request());
-        };
-        vault.take();
-        let (restored, set_aside, recovery) =
-            Vault::restore_by_organization(&state.dir, Path::new(&path), words, admin, new_password)?;
-        *vault = Some(restored);
-        return Ok(Restored {
-            set_aside: set_aside.map(|dir| dir.to_string_lossy().into_owned()),
-            recovery_words: Some(recovery.words()),
-        });
-    }
-    let credential = match (&password, &words, &new_password) {
-        (Some(password), None, None) => Credential::Password(password),
-        (None, Some(words), Some(new_password)) => Credential::RecoveryKey { words, new_password },
-        _ => return Err(bad_request()),
+    let result = {
+        let mut vault = state.vault.lock().unwrap();
+        if organization.unwrap_or(false) {
+            let (Some(words), Some(new_password), Some(admin)) = (&words, &new_password, person) else {
+                return Err(bad_request());
+            };
+            vault.take();
+            let (restored, set_aside, recovery) =
+                Vault::restore_by_organization(&state.dir, Path::new(&path), words, admin, new_password)?;
+            *vault = Some(restored);
+            Restored {
+                set_aside: set_aside.map(|dir| dir.to_string_lossy().into_owned()),
+                recovery_words: Some(recovery.words()),
+            }
+        } else {
+            let credential = match (&password, &words, &new_password) {
+                (Some(password), None, None) => Credential::Password(password),
+                (None, Some(words), Some(new_password)) => Credential::RecoveryKey { words, new_password },
+                _ => return Err(bad_request()),
+            };
+            vault.take();
+            let (restored, set_aside) = Vault::restore(&state.dir, Path::new(&path), person, &credential)?;
+            *vault = Some(restored);
+            Restored {
+                set_aside: set_aside.map(|dir| dir.to_string_lossy().into_owned()),
+                recovery_words: None,
+            }
+        }
     };
-    vault.take();
-    let (restored, set_aside) = Vault::restore(&state.dir, Path::new(&path), person, &credential)?;
-    *vault = Some(restored);
-    Ok(Restored {
-        set_aside: set_aside.map(|dir| dir.to_string_lossy().into_owned()),
-        recovery_words: None,
-    })
+    phone::prepare(&state.dir);
+    if let Ok(cache) = app.path().app_cache_dir()
+        && Path::new(&path).starts_with(cache.join("picked-backup"))
+    {
+        let _ = std::fs::remove_file(&path);
+    }
+    Ok(result)
 }
 
 /// The vaults a restore set aside, to switch back to.

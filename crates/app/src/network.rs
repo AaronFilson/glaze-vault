@@ -195,16 +195,27 @@ pub(crate) fn with_host<T: Send>(
         let held = net::hold_directory(vault, &address).await;
         let held = match held {
             Ok(held) => held,
+            Err(glaze_vault_sync::Error::Core(Error::Revoked)) => return Err(Error::Revoked.into()),
             Err(glaze_vault_sync::Error::Protocol(reason)) => return Err(network_error(reason)),
             Err(_) => return Err(Error::NeedsHost.into()),
         };
-        if net::sync_holding(vault, &address, &held).await.is_err() {
+        if let Err(err) = net::sync_holding(vault, &address, &held).await {
             held.release().await;
-            return Err(Error::NeedsHost.into());
+            return Err(match err {
+                glaze_vault_sync::Error::Core(Error::Revoked) => Error::Revoked.into(),
+                glaze_vault_sync::Error::Protocol(reason) => network_error(reason),
+                _ => Error::NeedsHost.into(),
+            });
         }
         let done = action(vault).map_err(CommandError::from);
-        if done.is_ok() {
-            let _ = net::sync_holding(vault, &address, &held).await;
+        if done.is_ok()
+            && let Err(err) = net::sync_holding(vault, &address, &held).await
+        {
+            held.release().await;
+            return Err(match err {
+                glaze_vault_sync::Error::Core(Error::Revoked) => Error::Revoked.into(),
+                _ => network_error(err),
+            });
         }
         held.release().await;
         done

@@ -1,9 +1,28 @@
 // @vitest-environment jsdom
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
-import { STANDARD_LIBRARY, type RecipeContent, type RecipeLine } from '../chemistry';
+import { STANDARD_LIBRARY, type MaterialLibrary, type RecipeContent, type RecipeLine } from '../chemistry';
+import * as choose from '../choose';
 import { BUILT_IN_LIMITS } from '../limits';
 import { Fit } from './Fit';
+
+const TEST_POOL = new Set([
+  'Custer Spar',
+  'Silica',
+  'Whiting',
+  'EPK',
+  'Red Iron Oxide',
+  'Talc',
+  'Gerstley Borate',
+  'Ferro Frit 3124',
+  'Nepheline Syenite (typical)',
+  'Wollastonite'
+]);
+
+const SMALL_LIBRARY: MaterialLibrary = {
+  ...STANDARD_LIBRARY,
+  names: STANDARD_LIBRARY.names.filter((entry) => TEST_POOL.has(entry.name))
+};
 
 const lime: RecipeContent = {
   name: 'Lime matte',
@@ -52,7 +71,7 @@ describe('fitting on screen', () => {
   });
 
   it('chooses other materials from the library, says what each is for, and leaves one out when asked', async () => {
-    render(<Fit recipe={lime} library={STANDARD_LIBRARY} sets={[]} initialSet="" onClose={() => {}} />);
+    render(<Fit recipe={lime} library={SMALL_LIBRARY} sets={[]} initialSet="" onClose={() => {}} />);
     // Boron, which nothing in the recipe has.
     const empty = screen.getAllByLabelText(/^Target oxide/).length - 1;
     fireEvent.change(screen.getAllByLabelText(/^Target oxide/)[empty], { target: { value: 'B2O3' } });
@@ -61,24 +80,48 @@ describe('fitting on screen', () => {
     fireEvent.change(screen.getByLabelText('New materials, at most'), { target: { value: '1' } });
     fireEvent.click(screen.getByRole('button', { name: 'Fit' }));
     expect(screen.getByRole('button', { name: 'Choosing…' })).toBeTruthy();
-    const leaveOut = await screen.findAllByRole('button', { name: /^Leave .* out$/ }, { timeout: 15000 });
+    const leaveOut = await screen.findAllByRole('button', { name: /^Leave .* out$/ });
     expect(leaveOut).toHaveLength(1);
     const brought = leaveOut[0].getAttribute('aria-label')!.replace(/^Leave (.*) out$/, '$1');
     expect(leaveOut[0].closest('tr')!.textContent).toContain('B₂O₃');
     fireEvent.click(leaveOut[0]);
     expect(screen.getByText(/Not to use:/).textContent).toContain(brought);
-  }, 20000);
+  });
 
   it('drops a choice whose inputs changed while it was choosing', async () => {
-    render(<Fit recipe={lime} library={STANDARD_LIBRARY} sets={[]} initialSet="" onClose={() => {}} />);
+    let resolveChoice!: (value: Awaited<ReturnType<typeof choose.select>>) => void;
+    vi.spyOn(choose, 'select').mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          resolveChoice = resolve;
+        })
+    );
+    render(<Fit recipe={lime} library={SMALL_LIBRARY} sets={[]} initialSet="" onClose={() => {}} />);
     fireEvent.click(screen.getByLabelText(/Let it choose other materials too/));
     fireEvent.change(screen.getByLabelText('New materials, at most'), { target: { value: '1' } });
     fireEvent.click(screen.getByRole('button', { name: 'Fit' }));
+    expect(screen.getByRole('button', { name: 'Choosing…' })).toBeTruthy();
     // Before the choice comes back, the target changes.
     const moles = screen.getAllByLabelText(/^Target moles/)[0] as HTMLInputElement;
     fireEvent.change(moles, { target: { value: String(Number(moles.value) + 0.1) } });
-    await new Promise((resolve) => setTimeout(resolve, 50));
+    await act(async () => {
+      resolveChoice({
+        amounts: [],
+        moles: {},
+        miss: 0,
+        best: 0,
+        chosen: [],
+        unreachable: [],
+        contributions: [],
+        unused: [],
+        alike: [],
+        capped: [],
+        countCost: 0,
+        cutShort: false
+      });
+      await Promise.resolve();
+    });
     expect(screen.queryByRole('status')).toBeNull();
     expect(screen.getByRole('button', { name: 'Fit' })).toBeTruthy();
-  }, 20000);
+  });
 });

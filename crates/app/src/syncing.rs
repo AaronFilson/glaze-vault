@@ -189,7 +189,7 @@ impl Syncing {
         if tried.starts_with("127.0.0.1:") {
             return None;
         }
-        let found = net::browse(BROWSE).ok()?;
+        let found = tokio::task::spawn_blocking(|| net::browse(BROWSE)).await.ok()?.ok()?;
         let shared = &state.vault;
         let (address, report) = first_that_syncs(candidates(&found, &tag, tried), |address| async move {
             net::sync_shared(&AppVault(shared), &address).await

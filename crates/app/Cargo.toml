@@ -46,5 +46,13 @@ tauri-plugin-fs = "2.7.1"
 [target.'cfg(any(target_os = "android", target_os = "ios"))'.dependencies]
 tauri-plugin-barcode-scanner = "2.5.3"
 
+[features]
+# App Store / Play Store review builds only: enables "Explore a sample vault" on Setup
+# (docs/plans/phase-3-mobile.md section 8 question 7). Never enabled in normal releases; CI checks.
+review-demo = []
+
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
+
+[dev-dependencies]
+tempfile = "3.27.0"

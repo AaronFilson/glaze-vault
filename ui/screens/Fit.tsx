@@ -3,7 +3,7 @@
 // as a recipe of their own.
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { errorText } from '../api';
-import { select } from '../choose';
+import * as choose from '../choose';
 import {
   analyse,
   fitPool,
@@ -109,7 +109,7 @@ export function Fit({
     setFitted(null);
     const mine = ++runs.current;
     const current = () => mine === runs.current;
-    void select(job)
+    void choose.select(job)
       .then((selection) => {
         if (!current()) return;
         const { lines, changed, ...chosen } = chosenFrom(job, selection);

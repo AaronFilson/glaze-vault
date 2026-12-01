@@ -62,7 +62,7 @@ const sampleMix: Mix = {
 describe('Settings screen decision trees', () => {
   it('handles custom auto-lock minutes, phone backup warnings, all 6 exports with audit notes, and update checks', async () => {
     const exported: string[] = [];
-    const notes: unknown[] = [];
+    const notes: { action: string; detail: string }[] = [];
     let foundUpdate: { version: string; notes: string } | null = null;
     mockIPC((cmd, args) => {
       const a = (args ?? {}) as Record<string, unknown>;
@@ -74,7 +74,7 @@ describe('Settings screen decision trees', () => {
         exported.push(a.suggestedName as string);
         return a.suggestedName;
       }
-      if (cmd === 'note') notes.push(a.note);
+      if (cmd === 'note') notes.push(a.note as { action: string; detail: string });
       return null;
     });
 
@@ -132,19 +132,21 @@ describe('Settings screen decision trees', () => {
     expect(screen.queryByRole('alertdialog')).toBeNull();
 
     // All 6 exports write files and record audit notes!
-    for (const label of [
-      'Export as CSV…',
-      'Export as Insight XML…',
-      'Export as JSON…',
-      'Export materials as CSV…',
-      'Export firing log as CSV…',
-      'Export mix log as CSV…'
-    ]) {
+    const expectedExports: [string, RegExp][] = [
+      ['Export as CSV…', /\.csv$/],
+      ['Export as Insight XML…', /\.xml$/],
+      ['Export as JSON…', /\.json$/],
+      ['Export materials as CSV…', /materials.*\.csv$/],
+      ['Export firing log as CSV…', /firing log.*\.csv$/],
+      ['Export mix log as CSV…', /mix log.*\.csv$/]
+    ];
+    for (const [i, [label, pattern]] of expectedExports.entries()) {
       fireEvent.click(screen.getByRole('button', { name: label }));
-      await waitFor(() => expect(exported.length).toBeGreaterThan(0));
+      await waitFor(() => expect(exported).toHaveLength(i + 1));
+      expect(exported[i]).toMatch(pattern);
     }
-    await waitFor(() => expect(exported).toHaveLength(6));
     expect(notes).toHaveLength(6);
+    expect(notes.every((n) => n.action === 'exported' && n.detail.length > 0)).toBe(true);
 
     // Updates: Check now when up-to-date, then when update is available.
     const checkBtn = await screen.findByRole('button', { name: 'Check now' });
@@ -220,7 +222,6 @@ describe('Settings screen decision trees', () => {
       />
     );
     expect(screen.getByText(/New versions come from the Play Store/)).toBeTruthy();
-    cleanup();
   });
 });
 
@@ -295,7 +296,7 @@ describe('LimitsPanel and LimitSets decision trees', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Delete…' }));
     fireEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Delete' }));
     await waitFor(() => expect(onDeleted).toHaveBeenCalledWith('lim-1'));
-    expect(calls.some(([c]) => c === 'erase_record')).toBe(true);
+    expect(calls).toContainEqual(['erase_record', { kind: 'limits', recordId: 'lim-1' }]);
   });
 });
 
@@ -339,7 +340,7 @@ describe('Fit screen remaining decision branches', () => {
       fireEvent.click(screen.getByLabelText(`${name} may change`));
     }
     fireEvent.click(screen.getByRole('button', { name: 'Fit' }));
-    expect(screen.getByRole('alert').textContent).toBeTruthy();
+    expect(screen.getByRole('alert').textContent).toBe('Let the fit change at least one material.');
 
     // Re-enable and fit with Talc, then Save as a new recipe -> button becomes Saved (disabled)!
     for (const name of ['Custer Spar', 'Silica', 'Whiting', 'EPK Kaolin']) {

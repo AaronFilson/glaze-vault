@@ -145,13 +145,17 @@ pub fn join_vault(
         }
     });
     if let Err(e) = joined {
-        *network.joining.lock().unwrap() = Some(device);
+        let mut joining = network.joining.lock().unwrap();
+        if joining.is_none() {
+            *joining = Some(device);
+        }
         return Err(match e {
             glaze_vault_sync::Error::Core(e) => e.into(),
             glaze_vault_sync::Error::Io(e) if cfg!(target_os = "ios") => unreachable_on_ios(e),
             e => network_error(e),
         });
     }
+    crate::phone::prepare(&dir);
     Ok(())
 }
 

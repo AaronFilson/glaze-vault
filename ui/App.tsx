@@ -112,9 +112,14 @@ export function App() {
       return (
         <Setup
           notice={screen.notice}
+          demoAvailable={status?.demoAvailable}
           onCreated={(words) => setScreen({ name: 'recovery-sheet', words })}
           onRestore={() => setScreen({ name: 'restore', back: 'setup' })}
           onJoin={() => setScreen({ name: 'join' })}
+          onDemo={() => {
+            void refreshStatus();
+            void opened();
+          }}
           backupsOnPhone={backupsOnPhone}
         />
       );

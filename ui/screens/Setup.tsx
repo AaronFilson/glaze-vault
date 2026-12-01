@@ -7,14 +7,19 @@ export function Setup({
   onCreated,
   onRestore,
   onJoin,
+  onDemo,
+  demoAvailable = false,
   backupsOnPhone = false
 }: {
   notice?: string;
   /** Backups this phone's own vault left, as after the phone was restored from its own backup. */
   backupsOnPhone?: boolean;
+  /** Review builds only: offer a one-tap local sample vault without setup. */
+  demoAvailable?: boolean;
   onCreated: (words: string[]) => void;
   onRestore: () => void;
   onJoin: () => void;
+  onDemo?: () => void;
 }) {
   const [password, setPassword] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -27,6 +32,18 @@ export function Setup({
     setError('');
     try {
       onCreated(await api.create(password));
+    } catch (e) {
+      setError(errorText(e));
+      setBusy(false);
+    }
+  };
+
+  const openDemo = async () => {
+    setBusy(true);
+    setError('');
+    try {
+      await api.openDemoVault();
+      onDemo?.();
     } catch (e) {
       setError(errorText(e));
       setBusy(false);
@@ -57,6 +74,17 @@ export function Setup({
         <button type="button" className="link" onClick={onJoin}>
           Join a vault on this network
         </button>
+        {demoAvailable && (
+          <>
+            <button type="button" className="link" disabled={busy} onClick={() => void openDemo()}>
+              Explore a sample vault
+            </button>
+            <p className="hint">
+              Review build: opens a local vault with sample recipes (password: glaze demo). Nothing connects to a
+              network.
+            </p>
+          </>
+        )}
       </form>
     </main>
   );

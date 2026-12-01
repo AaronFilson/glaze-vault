@@ -1,6 +1,5 @@
 // @vitest-environment jsdom
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Draft } from '../api';
 import { DRAFT_DELAY_MS } from './Recipes';
@@ -13,18 +12,17 @@ describe('unsaved changes', () => {
   it('asks before locking, and can keep editing or discard', async () => {
     const core = fakeCore();
     const onLocked = show();
-    const user = userEvent.setup();
-    await user.click(await screen.findByRole('button', { name: 'Shino' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Shino' }));
     fireEvent.change(screen.getByLabelText('Recipe name'), { target: { value: 'Shino 2' } });
 
-    await user.click(screen.getByRole('button', { name: 'Lock' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Lock' }));
     expect(screen.getByRole('alertdialog')).toHaveProperty('textContent', expect.stringContaining('not saved'));
-    await user.click(screen.getByRole('button', { name: 'Keep editing' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Keep editing' }));
     expect(screen.queryByRole('alertdialog')).toBeNull();
     expect(core.called('lock')).toHaveLength(0);
 
-    await user.click(screen.getByRole('button', { name: 'Lock' }));
-    await user.click(screen.getByRole('button', { name: 'Discard changes' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Lock' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Discard changes' }));
     await waitFor(() => expect(onLocked).toHaveBeenCalledWith('manual'));
     expect(core.called('lock')).toHaveLength(1);
   });
@@ -172,10 +170,14 @@ describe('drafts', () => {
     const core = fakeCore({ recipes: [] });
     show();
     await screen.findByText('No recipes yet.');
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     fireEvent.change(screen.getByLabelText('Recipe name'), { target: { value: 'Tenmoku' } });
     fireEvent.change(screen.getByLabelText('Material 1'), { target: { value: 'Silica' } });
     expect(core.called('save_draft')).toHaveLength(0);
-    await waitFor(() => expect(core.called('save_draft')).toHaveLength(1), { timeout: DRAFT_DELAY_MS * 3 });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(DRAFT_DELAY_MS);
+    });
+    expect(core.called('save_draft')).toHaveLength(1);
     expect(core.called('save_draft')[0].args.draft).toEqual({
       recipe: {
         recordId: null,
@@ -183,6 +185,7 @@ describe('drafts', () => {
         content: { name: 'Tenmoku', lines: [{ material: 'Silica', amount: '' }], notes: '' }
       }
     });
+    vi.useRealTimers();
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(core.called('clear_draft')).toHaveLength(1));
     expect(core.called('save_record')[0].args.kind).toBe('recipe');

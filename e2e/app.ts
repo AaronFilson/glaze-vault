@@ -52,6 +52,7 @@ export class App {
   private readonly driveFile: string;
   private child: ChildProcess | null = null;
   protected exited = false;
+  protected pollMs = 40;
 
   /** What this app's environment adds, such as the LAN suite's development host. */
   private readonly env: Record<string, string>;
@@ -71,15 +72,21 @@ export class App {
    * build another app's `tauri dev` made instead, which loads the page from that one's Vite. */
   async start(timeoutMs: number, binary?: string) {
     const log = openSync(this.log, 'a');
+    const windows = process.platform === 'win32';
+    const isolatedStorage: Record<string, string> = windows
+      ? { WEBVIEW2_USER_DATA_FOLDER: join(this.dir, 'webview') }
+      : process.platform === 'linux'
+        ? { XDG_DATA_HOME: join(this.dir, 'xdg-data'), XDG_CACHE_HOME: join(this.dir, 'xdg-cache') }
+        : {};
     const env = {
       ...process.env,
+      ...isolatedStorage,
       GLAZE_VAULT_DIR: this.vault,
       GLAZE_VAULT_SCREEN: this.screenFile,
       GLAZE_VAULT_DRIVE: this.driveFile,
       GLAZE_VAULT_SHOW_SECRETS: '1',
       ...this.env
     };
-    const windows = process.platform === 'win32';
     // Its own process group, so stopping it stops Vite and the app too.
     this.child = binary
       ? spawn(binary, [], { cwd: ROOT, env, stdio: ['ignore', log, log], detached: !windows })
@@ -98,6 +105,8 @@ export class App {
       spawn('caffeinate', ['-d', '-i', '-u', '-w', String(process.pid)], { stdio: 'ignore' }).unref();
     }
     await this.until(() => existsSync(this.screenFile), timeoutMs, 'The app did not start');
+    const screen = this.screen();
+    if (problems(screen).length) throw new ScriptFailed(`The page reported a problem.\n\n${screen}`);
   }
 
   screen(): string {
@@ -147,7 +156,7 @@ export class App {
     while (!done()) {
       if (this.exited) throw new Error(`${what}: it stopped.\n\n${more()}`);
       if (Date.now() > deadline) throw new Error(`${what} in ${timeoutMs / 1000} seconds.\n\n${more()}`);
-      await pause(100);
+      await pause(this.pollMs);
     }
   }
 

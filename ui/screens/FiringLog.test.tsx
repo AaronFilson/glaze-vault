@@ -2,19 +2,19 @@
 import { mockIPC } from '@tauri-apps/api/mocks';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { useState } from 'react';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { RecipeHead } from '../api';
 import { EMPTY_BAR, newFiring, type Firing, type FiringContent } from '../firing';
 import { newMix, type Mix } from '../mix';
+import * as photos from '../photos';
 import { FiringLog, type FiringEditing } from './FiringLog';
 
 vi.setConfig({ testTimeout: 30_000 });
 
 // jsdom draws no pictures: a photo is kept as it came.
-vi.mock('../photos', async (original) => ({
-  ...(await original<typeof import('../photos')>()),
-  smallerPhoto: async (bytes: Uint8Array) => ({ bytes, mediaType: 'image/jpeg' })
-}))
+beforeEach(() => {
+  vi.spyOn(photos, 'smallerPhoto').mockImplementation(async (bytes) => ({ bytes, mediaType: 'image/jpeg' }));
+});
 
 const recipe = (recordId: string, name: string, number: number, more: Partial<RecipeHead['content']> = {}): RecipeHead => ({
   recordId,
@@ -257,7 +257,7 @@ describe('a photo’s signature', () => {
 
 describe('photos on a phone', () => {
   it('takes one with the camera, read in the page, and keeps it with the firing', async () => {
-    const saved = fakeCore();
+    const saved: FiringContent[] = [];
     const added: number[] = [];
     let chooser = 0;
     mockIPC((cmd, args) => {
@@ -286,5 +286,45 @@ describe('photos on a phone', () => {
     expect(screen.queryByRole('alert')).toBeNull();
     expect(added).toEqual([7]);
     expect(chooser).toBe(0);
+  });
+
+  it('hides photo capture and file pickers when read-only on a phone', () => {
+    fakeCore();
+    const content = newFiring({ recordId: 'g', number: 3, name: 'Clear' }, new Date(2026, 10, 2));
+    const current = { ...firing('f', content), collectionId: 'shared' };
+    const readOnlyAccess = {
+      team: true,
+      me: { id: 'cleo', name: 'Cleo', admin: false, mustSetPassword: false },
+      collections: [
+        {
+          id: 'shared',
+          name: 'Shared',
+          owner: null,
+          role: 'operator' as const,
+          changes: ['mix' as const],
+          export: false,
+          print: true,
+          chemistry: false,
+          manage: false
+        }
+      ]
+    };
+    render(
+      <FiringLog
+        firings={[current]}
+        mixes={[]}
+        recipes={[clear]}
+        access={readOnlyAccess}
+        editing={{ current, draft: content }}
+        onEdit={() => {}}
+        forRecipe={null}
+        onForRecipe={() => {}}
+        onSaved={() => {}}
+        onErased={() => {}}
+        phone
+      />
+    );
+    expect(screen.queryByLabelText('Take photo')).toBeNull();
+    expect(screen.queryByLabelText('Choose photo…')).toBeNull();
   });
 });

@@ -3,6 +3,7 @@
 //! page never chooses where files are written.
 
 mod backups;
+mod demo;
 #[cfg(debug_assertions)]
 mod dev_tools;
 mod dialogs;
@@ -12,7 +13,7 @@ mod smoke;
 mod syncing;
 mod updates;
 
-use dialogs::{file_name, open_dialog, save_dialog, save_picked};
+use dialogs::{open_dialog, read_picked_bytes, save_dialog, save_picked};
 use glaze_vault_core::{
     Attachment, AttachmentSigned, AuditLog, Capabilities, Collection, CustomRole, Error, Grant, Kind,
     MAX_ATTACHMENT_BYTES, Note, Person, Revision, Role, Settings, Vault,
@@ -85,6 +86,8 @@ struct VaultStatus {
     unlocked: bool,
     version: String,
     updates_configured: bool,
+    /// True only in `--features review-demo` App Store / Play Store review builds.
+    demo_available: bool,
     /// "desktop", "ios" or "android": what the page offers, and how it locks (ADR 27).
     platform: &'static str,
     /// A team's people, for the lock screen to choose from; empty for a one-person vault.
@@ -108,6 +111,7 @@ fn vault_status(app: AppHandle, state: State<AppState>) -> VaultStatus {
         unlocked: state.vault.lock().unwrap().is_some(),
         version: app.package_info().version.to_string(),
         updates_configured: state.updates_configured,
+        demo_available: demo::AVAILABLE,
         platform: PLATFORM,
         people: Vault::people_in(&state.dir).unwrap_or_default(),
     }
@@ -117,6 +121,7 @@ fn vault_status(app: AppHandle, state: State<AppState>) -> VaultStatus {
 fn create_vault(state: State<AppState>, password: String) -> CommandResult<Vec<String>> {
     let password = Zeroizing::new(password);
     let (vault, recovery) = Vault::create(&state.dir, &password)?;
+    phone::prepare(&state.dir);
     *state.vault.lock().unwrap() = Some(vault);
     Ok(recovery.words())
 }
@@ -485,28 +490,20 @@ fn choose_import(window: WebviewWindow, state: State<AppState>) -> CommandResult
     if state.vault.lock().unwrap().is_none() {
         return Err(locked());
     }
-    let Some(path) = open_dialog(
+    let Some((file_name, bytes)) = read_picked_bytes(
         &window,
         "Choose recipes or materials to import",
         "Recipes and materials",
         &["json", "xml", "csv", "txt", "glz", "mat", "rcx"],
+        MAX_IMPORT_BYTES,
+        "That file is too large to import: recipes and materials take far less.",
     )?
     else {
         return Ok(None);
     };
-    if fs::metadata(&path).map_err(file_error)?.len() > MAX_IMPORT_BYTES {
-        return Err(CommandError::new(
-            "too-large",
-            "That file is too large to import: recipes and materials take far less.",
-        ));
-    }
-    let bytes = fs::read(&path).map_err(file_error)?;
     let contents =
         String::from_utf8(bytes).unwrap_or_else(|error| error.into_bytes().iter().map(|&byte| byte as char).collect());
-    Ok(Some(ImportFile {
-        file_name: file_name(&path),
-        contents,
-    }))
+    Ok(Some(ImportFile { file_name, contents }))
 }
 
 #[tauri::command(async)]
@@ -598,6 +595,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             vault_status,
             create_vault,
+            demo::open_demo_vault,
             unlock,
             recover,
             lock,

@@ -17,7 +17,7 @@ import {
   type Photo
 } from '../firing';
 import { lotsForFiring, mixSummary, type Mix } from '../mix';
-import { PhotoError, smallerPhoto } from '../photos';
+import * as photos from '../photos';
 import { ATMOSPHERES, isFormed, SURFACES, TRANSPARENCIES } from '../recipeFields';
 import { EMPTY_SLIP, hasSlipReadings, isSlip, type SlipReadings } from '../slip';
 import { canEdit } from '../team';
@@ -133,17 +133,21 @@ export function FiringEditor({
     try {
       const chosen = await choose();
       if (!chosen.length) return;
-      const photo = await smallerPhoto(chosen);
+      const photo = await photos.smallerPhoto(chosen);
       // A photo belongs to a saved firing, so a new one, or one with changes, is saved first.
       const saved = current && !changed ? current : await save();
       if (!saved) return;
       const attachment = await api.addAttachment('firing', saved.recordId, photo.mediaType, photo.bytes);
-      const photos: Photo[] = [...saved.content.photos, { id: attachment.id, mediaType: photo.mediaType, caption: '' }];
-      const next = await api.saveRecord<FiringContent>('firing', saved.revisionId, tidyFiring({ ...saved.content, photos }));
+      const nextPhotos: Photo[] = [...saved.content.photos, { id: attachment.id, mediaType: photo.mediaType, caption: '' }];
+      const next = await api.saveRecord<FiringContent>(
+        'firing',
+        saved.revisionId,
+        tidyFiring({ ...saved.content, photos: nextPhotos })
+      );
       onSaved(next);
       onEdit({ current: next, draft: next.content });
     } catch (e) {
-      setError(e instanceof PhotoError ? e.message : errorText(e));
+      setError(e instanceof photos.PhotoError ? e.message : errorText(e));
     } finally {
       setAddingPhoto(false);
     }
@@ -555,6 +559,7 @@ export function FiringEditor({
           team={!!access?.team}
           phone={phone}
           busy={addingPhoto || saving}
+          readOnly={readOnly}
           onChange={(photos) => set({ photos })}
           onAddPhoto={(choose) => void addPhoto(choose)}
         />

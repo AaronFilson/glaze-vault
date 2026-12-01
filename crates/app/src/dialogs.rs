@@ -57,6 +57,29 @@ pub(crate) fn save_picked(
     Ok(Some(file_name(&path)))
 }
 
+/// Reads a chosen file up to `max_bytes`. On Android, handles `content://` addresses through
+/// `tauri-plugin-fs` when no scripted pick is queued.
+pub(crate) fn read_picked_bytes(
+    window: &WebviewWindow,
+    title: &str,
+    kind: &str,
+    extensions: &[&str],
+    max_bytes: u64,
+    too_large_message: &str,
+) -> CommandResult<Option<(String, Vec<u8>)>> {
+    #[cfg(target_os = "android")]
+    if dev_picked_none() {
+        return phone::read_picked_bytes(window, title, kind, extensions, max_bytes, too_large_message);
+    }
+    let Some(path) = open_dialog(window, title, kind, extensions)? else {
+        return Ok(None);
+    };
+    if fs::metadata(&path).map_err(file_error)?.len() > max_bytes {
+        return Err(CommandError::new("too-large", too_large_message));
+    }
+    Ok(Some((file_name(&path), fs::read(&path).map_err(file_error)?)))
+}
+
 /// Asks for a file to open.
 pub(crate) fn open_dialog(
     window: &WebviewWindow,

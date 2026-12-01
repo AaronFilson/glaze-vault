@@ -141,6 +141,8 @@ pub struct ClientSession {
     fetched_bytes: u64,
     /// The bytes of attachments in the push being made, to send in pieces before it.
     uploading: VecDeque<(Uuid, Vec<u8>)>,
+    /// The offset of the piece last sent, so a host cannot stall by repeating it.
+    upload_offset: u64,
 }
 
 impl ClientSession {
@@ -161,6 +163,7 @@ impl ClientSession {
             fetching: VecDeque::new(),
             fetched_bytes: 0,
             uploading: VecDeque::new(),
+            upload_offset: 0,
         };
         Ok((session, hello))
     }
@@ -192,17 +195,26 @@ impl ClientSession {
                 self.fetch(vault)
             }
             (State::Fetching, HostMsg::Chunk(chunk)) => {
+                let expected = self.fetching.front().map(|(id, _)| *id);
                 let Some(chunk) = chunk else {
                     // The host does not have it for this computer now: perhaps next time.
                     self.fetching.pop_front();
                     return self.fetch(vault);
                 };
+                if expected != Some(chunk.id) {
+                    return Err(Error::Protocol("host sent an unexpected photo chunk".into()));
+                }
                 self.fetched_bytes += chunk.bytes.len() as u64;
                 if vault.take_chunk(&chunk)? {
                     self.report.fetched += 1;
                     self.fetching.pop_front();
-                } else if let Some(next) = self.fetching.front_mut() {
-                    next.1 = chunk.offset + chunk.bytes.len() as u64;
+                } else {
+                    if chunk.bytes.is_empty() {
+                        return Err(Error::Protocol("host sent an empty photo chunk".into()));
+                    }
+                    if let Some(next) = self.fetching.front_mut() {
+                        next.1 = chunk.offset + chunk.bytes.len() as u64;
+                    }
                 }
                 self.fetch(vault)
             }
@@ -214,6 +226,9 @@ impl ClientSession {
                 if done {
                     self.uploading.pop_front();
                     return self.upload(0);
+                }
+                if next <= self.upload_offset {
+                    return Err(Error::Protocol("host did not advance photo upload".into()));
                 }
                 self.upload(next)
             }
@@ -273,6 +288,7 @@ impl ClientSession {
         };
         let start = (offset as usize).min(bytes.len());
         let end = (start + CHUNK_BYTES).min(bytes.len());
+        self.upload_offset = start as u64;
         self.state = State::Uploading;
         Ok(ClientMsg::PutChunk(Chunk {
             id: *id,

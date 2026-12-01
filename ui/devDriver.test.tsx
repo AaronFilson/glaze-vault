@@ -82,7 +82,10 @@ it('says which names are ambiguous, missing or disabled, and stops there', async
     '     1 more not run.'
   ]);
   expect(await runScript('click "Print"')).toEqual(['FAIL click "Print": Print is disabled.']);
-  expect(await runScript('click /^Nope/')).toEqual(['FAIL click /^Nope/: Nothing on screen is called /^Nope/.']);
+  expect(await runScript('timeout 50\nclick /^Nope/')).toEqual([
+    'ok   timeout 50',
+    'FAIL click /^Nope/: Nothing on screen is called /^Nope/.'
+  ]);
 });
 
 it('submits a form with Enter', async () => {
@@ -104,14 +107,14 @@ it('waits for text to show or to go', async () => {
     'ok   expect /shino \\(MATERIAL\\)/i',
     'ok   expect not "Celadon"'
   ]);
-  expect(await runScript('expect not "Shino" 200')).toEqual(['FAIL expect not "Shino" 200: "Shino" is still on screen.']);
-  expect(await runScript('expect "Celadon" 200')).toEqual(['FAIL expect "Celadon" 200: "Celadon" is not on screen.']);
+  expect(await runScript('expect not "Shino" 40')).toEqual(['FAIL expect not "Shino" 40: "Shino" is still on screen.']);
+  expect(await runScript('expect "Celadon" 40')).toEqual(['FAIL expect "Celadon" 40: "Celadon" is not on screen.']);
   const started = Date.now();
-  expect(await runScript('timeout 300\nexpect "Celadon"')).toEqual([
-    'ok   timeout 300',
+  expect(await runScript('timeout 80\nexpect "Celadon"')).toEqual([
+    'ok   timeout 80',
     'FAIL expect "Celadon": "Celadon" is not on screen.'
   ]);
-  expect(Date.now() - started).toBeLessThan(1500);
+  expect(Date.now() - started).toBeLessThan(1000);
 });
 
 it('finds a control inside a fieldset by its legend', async () => {

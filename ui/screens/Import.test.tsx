@@ -159,4 +159,44 @@ describe('Import screen decision trees', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
     expect(onClose).toHaveBeenCalledTimes(1);
   });
+
+  it('saves the rest of a batch that fails, and says which could not be saved', async () => {
+    const calls: [string, unknown][] = [];
+    mockIPC((cmd, args) => {
+      calls.push([cmd, args]);
+      if (cmd === 'save_records') throw { code: 'too-large', message: 'That is too large to save.' };
+      if (cmd === 'save_record') {
+        const { parent, content } = args as { parent: string | null; content: { name: string } };
+        if (content.name === 'Too large') throw { code: 'too-large', message: 'That is too large to save.' };
+        return { recordId: content.name, revisionId: `${content.name}-rev`, number: parent ? 2 : 1, savedAt: 2, content };
+      }
+      return null;
+    });
+    render(
+      <Import
+        fileName="Big.glz"
+        plan={{
+          format: 'GlazeChem',
+          warnings: [],
+          materials: [],
+          recipes: [
+            { name: 'Celadon', lines: [], notes: '' },
+            { name: 'Too large', lines: [], notes: '' },
+            { name: 'Ash', lines: [], notes: '' }
+          ]
+        }}
+        recipes={[]}
+        materials={[]}
+        onImported={() => {}}
+        onClose={() => {}}
+      />
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Import 3 recipes and 0 materials' }));
+    expect(await screen.findByText(/2 recipes and 0 materials imported from Big.glz/)).toBeTruthy();
+    expect(screen.getByText('Too large: That is too large to save.')).toBeTruthy();
+    expect(calls.filter(([c]) => c === 'save_records')).toHaveLength(1);
+    expect(
+      calls.filter(([c]) => c === 'save_record').map(([, a]) => ((a as { content: { name: string } }).content.name))
+    ).toEqual(['Celadon', 'Too large', 'Ash']);
+  });
 });

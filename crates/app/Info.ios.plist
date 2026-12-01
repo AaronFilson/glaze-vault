@@ -4,7 +4,7 @@
 <plist version="1.0">
 <dict>
   <key>NSCameraUsageDescription</key>
-  <string>Glaze Vault uses the camera to scan the pairing code an admin's computer shows, so this iPhone or iPad can join the vault.</string>
+  <string>Glaze Vault uses the camera to scan the pairing code an admin's computer shows to join a vault, and to take photos of glaze and clay test tiles for your firing log.</string>
   <key>NSLocalNetworkUsageDescription</key>
   <string>Glaze Vault reaches the computer that serves your vault on this network, to join it and to sync. Nothing leaves your network.</string>
   <key>NSBonjourServices</key>

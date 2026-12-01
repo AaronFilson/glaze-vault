@@ -36,4 +36,5 @@ are waiting when you unlock.
   photo library.
 - Wherever a computer opens a print dialog (**Print…** on a recipe or batch sheet, **Print mix
   record**, blend weights and bar labels, or **Save recovery sheet as PDF…**), a phone or tablet
-  makes a PDF and opens the system save/share sheet so you can print it or keep it safe offline.
+  makes a PDF and opens the system file picker so you can save it, then print or share it from
+  Files or Drive.
