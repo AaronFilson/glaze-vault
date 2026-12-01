@@ -27,6 +27,8 @@ export interface VaultStatus {
   unlocked: boolean;
   version: string;
   updatesConfigured: boolean;
+  /** True only in `--features review-demo` App Store / Play Store review builds. */
+  demoAvailable?: boolean;
   /** What this build runs on (docs/adr/0027-phones.md). */
   platform: Platform;
   /** A team's people, to choose from on the lock screen; empty for a one-person vault. */
@@ -409,6 +411,8 @@ export const api = {
   status: () => invoke<VaultStatus>('vault_status'),
   /** Makes the vault, leaves it unlocked, and returns the 24 recovery words. */
   create: (password: string) => invoke<string[]>('create_vault', { password }),
+  /** Review builds only: opens a local sample vault (password: `glaze demo`). */
+  openDemoVault: () => invoke<void>('open_demo_vault'),
   /** A team's vault needs the person; a one-person vault's is found without. */
   unlock: (password: string, person: string | null = null) => invoke<void>('unlock', { person, password }),
   recover: (words: string, newPassword: string, person: string | null = null) =>

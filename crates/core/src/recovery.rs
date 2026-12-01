@@ -43,12 +43,15 @@ mod tests {
         let messy = format!("  {}\n", words.join("   ").to_uppercase());
         assert_eq!(*RecoveryKey::parse(&messy).unwrap().entropy(), *key.entropy());
 
-        // The checksum is 8 bits, so 1 swap in 256 still passes it; it never gives the same key.
-        let mut wrong = words.clone();
-        wrong.swap(0, 1);
-        if wrong != words {
-            assert!(!RecoveryKey::parse(&wrong.join(" ")).is_ok_and(|k| *k.entropy() == *key.entropy()));
-        }
+        // A deterministic 24-word mnemonic whose final checksum word ("art") is replaced with "abandon".
+        let known = Mnemonic::from_entropy(&[0u8; 32]).unwrap();
+        let mut bad: Vec<String> = known.words().map(str::to_owned).collect();
+        assert_ne!(bad[23], "abandon");
+        bad[23] = "abandon".to_owned();
+        assert!(matches!(
+            RecoveryKey::parse(&bad.join(" ")),
+            Err(Error::WrongRecoveryKey)
+        ));
         assert!(RecoveryKey::parse(&words[..12].join(" ")).is_err());
     }
 }

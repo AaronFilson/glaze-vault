@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { mockIPC } from '@tauri-apps/api/mocks';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import type { Checkout, SyncStatus } from '../api';
 import { CheckoutBar } from './CheckoutBar';
@@ -84,11 +84,15 @@ describe('the sync indicator', () => {
     render(<SyncIndicator />);
     await waitFor(() => expect(listenerId).not.toBeNull());
     // Sync finishes and emits 'sync-status' before the stale initial read settles.
-    (window as unknown as { __TAURI_INTERNALS__: { runCallback: (id: number, data: unknown) => void } })
-      .__TAURI_INTERNALS__.runCallback(listenerId!, { event: 'sync-status', id: 1, payload: sync({ syncing: false }) });
+    await act(async () => {
+      (window as unknown as { __TAURI_INTERNALS__: { runCallback: (id: number, data: unknown) => void } })
+        .__TAURI_INTERNALS__.runCallback(listenerId!, { event: 'sync-status', id: 1, payload: sync({ syncing: false }) });
+    });
     expect(await screen.findByRole('button', { name: /^Synced / })).toBeTruthy();
-    finishInitial(sync({ syncing: true, lastSynced: null }));
-    await new Promise((resolve) => setTimeout(resolve, 10));
+    await act(async () => {
+      finishInitial(sync({ syncing: true, lastSynced: null }));
+      await Promise.resolve();
+    });
     expect(screen.getByRole('button', { name: /^Synced / })).toBeTruthy();
   });
 });

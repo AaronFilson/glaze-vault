@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { mockIPC } from '@tauri-apps/api/mocks';
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import type { Access, RecipeHead } from '../api';
 import type { BatchSheet } from '../batch';
@@ -231,6 +231,5 @@ describe('BatchSheetForm decision trees', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
     expect(onCancel).toHaveBeenCalledTimes(1);
-    cleanup();
   });
 });

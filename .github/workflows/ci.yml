@@ -14,6 +14,33 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  ui:
+    name: UI & chemistry
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          submodules: true
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - run: npm ci
+
+      - name: No high-severity npm vulnerabilities
+        run: npm audit --audit-level=high
+
+      - name: Type check and build the UI
+        run: npm run build:ui
+
+      - name: UI tests
+        run: npm test
+
+      - name: Chemistry submodule tests
+        run: npm run test:submodules
+
   check:
     name: Check (${{ matrix.os }})
     strategy:
@@ -36,6 +63,8 @@ jobs:
           components: clippy, rustfmt
 
       - uses: Swatinem/rust-cache@v2
+        with:
+          save-if: ${{ github.ref == 'refs/heads/main' }}
 
       - name: Install Linux system libraries
         if: runner.os == 'Linux'
@@ -45,19 +74,6 @@ jobs:
 
       - run: npm ci
 
-      - name: No high-severity npm vulnerabilities
-        if: runner.os == 'Linux'
-        run: npm audit --audit-level=high
-
-      - name: Type check and build the UI
-        run: npm run build:ui
-
-      - name: UI tests
-        run: npm test
-
-      - name: Chemistry submodule tests
-        run: npm run test:submodules
-
       - name: Rust formatting
         if: runner.os == 'Linux'
         run: cargo fmt --all --check
@@ -66,7 +82,8 @@ jobs:
         run: cargo clippy --workspace --all-targets --locked -- -D warnings
 
       # Argon2id at its cheapest is for other crates' tests only (crates/core's test-kdf feature).
-      - name: No test password settings in the app or hostd
+      # Review-demo mode is for store review builds only.
+      - name: No test password settings or review demo mode in default builds
         if: runner.os == 'Linux'
         run: |
           for crate in glaze-vault glaze-vault-hostd; do
@@ -75,6 +92,10 @@ jobs:
               exit 1
             fi
           done
+          if cargo tree -e features -p glaze-vault --locked | grep -q review-demo; then
+            echo "::error::glaze-vault is built with review-demo enabled by default"
+            exit 1
+          fi
 
       # Every crate's tests run even when one fails, and what failed goes into an annotation.
       - name: Rust tests
@@ -86,19 +107,16 @@ jobs:
             exit 1
           }
 
-      # The development app, driven through its screen and driver files (ADR 11). Linux runners
-      # have no display, so Xvfb gives the app one.
-      - name: End-to-end tests
-        shell: bash
-        run: |
-          if [ "$RUNNER_OS" = Linux ]; then xvfb-run -a npm run e2e; else npm run e2e; fi
+      - name: Review demo test
+        if: runner.os == 'Linux'
+        run: cargo test --locked -p glaze-vault --features review-demo demo::tests
 
-      # Two apps, one serving the vault through a development hostd and the other joining it
-      # (docs/adr/0023-client-mode.md).
-      - name: End-to-end tests on the LAN
+      # The development app and LAN pair (ADR 11, ADR 23), run concurrently against one shared
+      # build and Vite server. Linux runners have no display, so Xvfb gives the app one.
+      - name: End-to-end tests (default and LAN)
         shell: bash
         run: |
-          if [ "$RUNNER_OS" = Linux ]; then xvfb-run -a npm run e2e -- --suite lan; else npm run e2e -- --suite lan; fi
+          if [ "$RUNNER_OS" = Linux ]; then xvfb-run -a npm run e2e -- --suite all; else npm run e2e -- --suite all; fi
 
   # Installs hostd as a real service on each system, syncs with it, and removes it
   # (docs/adr/0022-host-mode.md): what `tauri dev` and the tests cannot reach.
@@ -119,6 +137,7 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           key: host-service
+          save-if: ${{ github.ref == 'refs/heads/main' }}
 
       # Bash on Windows finds Git's Perl first, which lacks modules OpenSSL's build needs.
       - name: Use Strawberry Perl for OpenSSL
@@ -145,12 +164,18 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - name: Android
+          - name: Android APK
             os: ubuntu-latest
             targets: aarch64-linux-android,x86_64-linux-android
+            cache_key: mobile-android-apk
+          - name: Android E2E
+            os: ubuntu-latest
+            targets: x86_64-linux-android
+            cache_key: mobile-android-e2e
           - name: iOS
             os: macos-latest
             targets: aarch64-apple-ios,aarch64-apple-ios-sim
+            cache_key: mobile-ios
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v5
@@ -168,7 +193,8 @@ jobs:
 
       - uses: Swatinem/rust-cache@v2
         with:
-          key: mobile
+          key: ${{ matrix.cache_key }}
+          save-if: ${{ github.ref == 'refs/heads/main' }}
 
       - name: Java for Gradle
         if: runner.os == 'Linux'
@@ -176,6 +202,17 @@ jobs:
         with:
           distribution: temurin
           java-version: 17
+
+      - name: Cache Gradle
+        if: runner.os == 'Linux'
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ runner.os }}-${{ hashFiles('crates/app/Cargo.toml', 'package-lock.json') }}
+          restore-keys: |
+            gradle-${{ runner.os }}-
 
       # The runner has the Android SDK and NDKs; Tauri looks for the NDK in NDK_HOME, and plain
       # cargo needs the NDK's clang named for the target. OpenSSL, built from source for SQLCipher,
@@ -195,24 +232,18 @@ jobs:
           } >> "$GITHUB_ENV"
           echo "$bin" >> "$GITHUB_PATH"
 
-      - name: Core and sync for Android
-        if: runner.os == 'Linux'
-        run: cargo build --locked -p glaze-vault-core -p glaze-vault-sync --target aarch64-linux-android
-
-      - name: Core and sync for iOS
-        if: runner.os == 'macOS'
-        run: |
-          cargo build --locked -p glaze-vault-core -p glaze-vault-sync --target aarch64-apple-ios
-          cargo build --locked -p glaze-vault-core -p glaze-vault-sync --target aarch64-apple-ios-sim
+      - name: Core and sync for iOS device
+        if: matrix.name == 'iOS'
+        run: cargo build --locked -p glaze-vault-core -p glaze-vault-sync --target aarch64-apple-ios
 
       - name: XcodeGen for the iOS project
-        if: runner.os == 'macOS'
+        if: matrix.name == 'iOS'
         run: brew install xcodegen
 
       - run: npm ci
 
       - name: Android APK
-        if: runner.os == 'Linux'
+        if: matrix.name == 'Android APK'
         shell: bash
         run: |
           set -o pipefail
@@ -224,7 +255,7 @@ jobs:
           }
 
       - name: iOS app for the simulator
-        if: runner.os == 'macOS'
+        if: matrix.name == 'iOS'
         shell: bash
         run: |
           set -o pipefail
@@ -238,8 +269,9 @@ jobs:
 
       # The camera and local network reasons in crates/app/Info.ios.plist reach the built app
       # (docs/adr/0029-phones-as-replicas.md): without them iOS ends the app when it asks.
-      - name: iOS app's permission reasons
-        if: runner.os == 'macOS'
+      # PrivacyInfo.xcprivacy must also be bundled for App Store Connect compliance.
+      - name: iOS app's permission reasons and privacy manifest
+        if: matrix.name == 'iOS'
         shell: bash
         run: |
           plist=$(find crates/app/gen/apple ~/Library/Developer/Xcode/DerivedData -path '*.app/Info.plist' 2>/dev/null | head -1)
@@ -247,14 +279,16 @@ jobs:
           for key in NSCameraUsageDescription NSLocalNetworkUsageDescription NSBonjourServices; do
             /usr/libexec/PlistBuddy -c "Print :$key" "$plist" > /dev/null || { echo "::error::$key is missing from $plist"; exit 1; }
           done
+          app=$(dirname "$plist")
+          test -f "$app/PrivacyInfo.xcprivacy" || { echo "::error::PrivacyInfo.xcprivacy is missing from $app"; exit 1; }
 
       - name: Android manifest's camera is optional
-        if: runner.os == 'Linux'
+        if: matrix.name == 'Android APK'
         shell: bash
         run: grep -q 'android.hardware.camera.any" android:required="false"' crates/app/gen/android/app/src/main/AndroidManifest.xml
 
       - uses: actions/upload-artifact@v7
-        if: runner.os == 'Linux'
+        if: matrix.name == 'Android APK'
         with:
           name: Glaze Vault Android
           if-no-files-found: error
@@ -264,10 +298,12 @@ jobs:
       # The phone suite (e2e/phone.ts, ADR 11): the app on an emulator or simulator joins a hostd
       # run on the runner, syncs a recipe both ways and logs a mix.
       - name: Android development build for the phone suite
-        if: runner.os == 'Linux'
+        if: matrix.name == 'Android E2E'
         shell: bash
         run: |
           set -o pipefail
+          npx tauri android init --ci
+          node crates/app/mobile/patch.cjs android
           VITE_GLAZE_DEV_TOOLS=1 npx tauri android build --ci --debug --apk --target x86_64 2>&1 | tee build.log || {
             node .github/annotate.cjs build.log "tauri android build --debug failed"
             exit 1
@@ -277,14 +313,14 @@ jobs:
           echo "E2E_PHONE_APP=$PWD/$apk" >> "$GITHUB_ENV"
 
       - name: Let the emulator use KVM
-        if: runner.os == 'Linux'
+        if: matrix.name == 'Android E2E'
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
 
       - name: Phone suite on an Android emulator
-        if: runner.os == 'Linux'
+        if: matrix.name == 'Android E2E'
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 34
@@ -295,7 +331,7 @@ jobs:
           script: npm run e2e -- --suite android
 
       - name: Phone suite on the iOS simulator
-        if: runner.os == 'macOS'
+        if: matrix.name == 'iOS'
         shell: bash
         run: |
           plist=$(find crates/app/gen/apple ~/Library/Developer/Xcode/DerivedData -path '*.app/Info.plist' 2>/dev/null | head -1)
@@ -343,6 +379,7 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           key: bundle
+          save-if: ${{ github.ref == 'refs/heads/main' }}
 
       # 22.04, the oldest supported Ubuntu, so the AppImage runs on older systems too.
       - name: Install Linux system libraries
@@ -390,10 +427,10 @@ jobs:
         shell: bash
         run: |
           set -o pipefail
-          cargo build --locked -p glaze-vault-hostd --example dev-client
+          cargo build --release --locked -p glaze-vault-hostd --example dev-client
           later=$(node -p "require('./package.json').version.replace(/\d+$/, (n) => +n + 1)")
           mv target/release/bundle/msi target/msi-earlier
-          npx tauri build --ci --config crates/app/tauri.sidecar.conf.json --config "{\"version\":\"$later\"}" --bundles msi 2>&1 | tee later.log || {
+          npx tauri build --ci --config crates/app/tauri.sidecar.conf.json --config "{\"version\":\"$later\",\"build\":{\"beforeBuildCommand\":\"\"}}" --bundles msi 2>&1 | tee later.log || {
             node .github/annotate.cjs later.log "tauri build of the later MSI failed"
             exit 1
           }

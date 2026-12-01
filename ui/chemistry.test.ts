@@ -174,6 +174,7 @@ describe('standard additives', () => {
   it('every standard material and additive with oxides works', () => {
     for (const name of MATERIAL_NAMES) {
       const analysis = analyse([{ material: name, amount: '10' }, { material: 'Whiting', amount: '10' }]);
+      expect(analysis, name).not.toBeNull();
       expect(analysis?.problem, name).toBeUndefined();
     }
   });

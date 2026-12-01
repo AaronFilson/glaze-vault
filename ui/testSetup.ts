@@ -4,12 +4,14 @@ import { afterEach, vi } from 'vitest';
 
 afterEach(async () => {
   if (typeof window !== 'undefined') {
-    const [{ cleanup }, { clearMocks }] = await Promise.all([
+    const [{ cleanup }, { clearMocks }, { setPlatform }] = await Promise.all([
       import('@testing-library/react'),
-      import('@tauri-apps/api/mocks')
+      import('@tauri-apps/api/mocks'),
+      import('./printing')
     ]);
     cleanup();
     clearMocks();
+    setPlatform('desktop');
     localStorage.clear();
     sessionStorage.clear();
   }

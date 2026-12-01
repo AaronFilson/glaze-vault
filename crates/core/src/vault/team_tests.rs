@@ -218,39 +218,6 @@ fn making_someone_a_batch_operator_changes_the_collections_key() {
 }
 
 #[test]
-fn taking_a_role_away_changes_the_collections_key() {
-    let (dir, mut ana, _) = team();
-    let shared = shared(&ana);
-    let ben = ana.add_person("Ben", ONE_TIME, &[(shared, Role::Formulator)]).unwrap();
-    let mut as_ben = Vault::unlock_as(dir.path(), Some(ben.id), ONE_TIME).unwrap();
-    as_ben.set_own_password(BENS).unwrap();
-    as_ben
-        .save_in(Kind::Recipe, shared, &json!({ "name": "Ben's glaze" }))
-        .unwrap();
-    let kept_key = as_ben.readable(&shared).unwrap().key.clone();
-    drop(as_ben);
-
-    ana.set_role(ben.id, shared, None).unwrap();
-    assert_ne!(*ana.readable(&shared).unwrap().key, *kept_key);
-    assert_eq!(names(&ana, Kind::Recipe), ["Ben's glaze", "Shino"]);
-    let as_ben = Vault::unlock_as(dir.path(), Some(ben.id), BENS).unwrap();
-    assert!(names(&as_ben, Kind::Recipe).is_empty());
-    drop(as_ben);
-    drop(ana);
-    let ana = Vault::unlock_as(
-        dir.path(),
-        Vault::people_in(dir.path())
-            .unwrap()
-            .iter()
-            .find(|p| p.admin)
-            .map(|p| p.id),
-        PASSWORD,
-    )
-    .unwrap();
-    assert_eq!(names(&ana, Kind::Recipe), ["Ben's glaze", "Shino"]);
-}
-
-#[test]
 fn removing_someone_changes_the_database_key_too() {
     let (dir, mut ana, _) = team();
     let ana_id = ana.me().id;
@@ -731,12 +698,12 @@ fn taking_a_role_away_starts_a_new_key_epoch_and_leaves_what_is_stored() {
             .set_own_password(BENS)
             .unwrap();
     }
-    let bens_key = Vault::unlock_as(dir.path(), Some(ben.id), BENS)
-        .unwrap()
-        .readable(&shared)
-        .unwrap()
-        .key
-        .clone();
+    let mut as_ben = Vault::unlock_as(dir.path(), Some(ben.id), BENS).unwrap();
+    as_ben
+        .save_in(Kind::Recipe, shared, &json!({ "name": "Ben's glaze" }))
+        .unwrap();
+    let bens_key = as_ben.readable(&shared).unwrap().key.clone();
+    drop(as_ben);
     let before = stored(&ana, shared);
 
     ana.set_role(ben.id, shared, None).unwrap();
@@ -746,7 +713,7 @@ fn taking_a_role_away_starts_a_new_key_epoch_and_leaves_what_is_stored() {
     assert_eq!(open.epoch, 2);
     assert_ne!(*open.key, *bens_key);
     assert_eq!(**open.key_at(1).unwrap(), *bens_key);
-    assert_eq!(names(&ana, Kind::Recipe), ["Shino"]);
+    assert_eq!(names(&ana, Kind::Recipe), ["Ben's glaze", "Shino"]);
 
     // What is saved now goes under the new key, which Ben's old one does not open.
     let tenmoku = ana
@@ -799,14 +766,14 @@ fn taking_a_role_away_starts_a_new_key_epoch_and_leaves_what_is_stored() {
     // Those who stay read both epochs, each with the key they hold, after unlocking again.
     drop(ana);
     let ana = Vault::unlock_as(dir.path(), Some(ana_id), PASSWORD).unwrap();
-    assert_eq!(names(&ana, Kind::Recipe), ["Shino", "Tenmoku"]);
+    assert_eq!(names(&ana, Kind::Recipe), ["Ben's glaze", "Shino", "Tenmoku"]);
     let as_cleo = Vault::unlock_as(dir.path(), Some(cleo.id), BENS).unwrap();
     assert_eq!(as_cleo.readable(&shared).unwrap().epoch, 2);
     assert_eq!(names(&as_cleo, Kind::Batch), ["Shino sheet"]);
     assert!(names(&as_cleo, Kind::Recipe).is_empty());
     let as_dee = Vault::unlock_as(dir.path(), Some(dee.id), BENS).unwrap();
     assert_eq!(names(&as_dee, Kind::Firing), ["Cone 10"]);
-    assert_eq!(names(&as_dee, Kind::Recipe), ["Shino", "Tenmoku"]);
+    assert_eq!(names(&as_dee, Kind::Recipe), ["Ben's glaze", "Shino", "Tenmoku"]);
     assert_eq!(&as_dee.attachment(photo.id).unwrap().1[..], b"tile");
     let as_ben = Vault::unlock_as(dir.path(), Some(ben.id), BENS).unwrap();
     assert!(names(&as_ben, Kind::Recipe).is_empty());

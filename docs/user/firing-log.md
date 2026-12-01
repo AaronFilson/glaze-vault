@@ -88,7 +88,7 @@ all.
 
 Choose **Add photo…** on a computer (or **Take photo** / **Choose photo…** on a phone or tablet)
 and pick a photo: JPEG, PNG or WebP, and HEIC (iPhone photos) on a Mac or iPhone. A new firing is
-saved first. Photos are made smaller to at most 2,400 pixels across before they are kept, which is
+saved first. Photos are made smaller to at most 2,560 pixels across before they are kept, which is
 plenty to see crazing and keeps the vault small. Give each a caption, and **Save**.
 
 **Remove** takes a photo off the firing; earlier revisions still have it until the firing is

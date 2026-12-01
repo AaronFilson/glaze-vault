@@ -1408,6 +1408,7 @@ dependencies = [
  "tauri-plugin-dialog",
  "tauri-plugin-fs",
  "tauri-plugin-updater",
+ "tempfile",
  "tokio",
  "uuid",
  "zeroize",

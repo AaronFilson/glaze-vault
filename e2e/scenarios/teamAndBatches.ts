@@ -106,7 +106,9 @@ export const teamAndBatchesScenarios: Scenario[] = [
         'select "Your name" "Ana"',
         ...unlock(vault.password).slice(1),
         'click "Leach 4321"',
-        'click "Mixes (1)"',
+        'click "Mixes (1)"'
+      );
+      await app.run(
         `click ${quote(`Leach 4321 ${isoDate(new Date())} · 1000 g`)} in "Mixes"`,
         'expect "[textbox \\"Lot of Custer, line 1\\" = \\"L-7\\"]"',
         'click "Mix log"'

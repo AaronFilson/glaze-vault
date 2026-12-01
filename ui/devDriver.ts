@@ -241,23 +241,27 @@ export async function runScript(
   const report: string[] = [];
   waitFor = FIND_FOR_MS;
   const lines = script.split(/\r?\n/).map((line) => line.trim());
-  for (const [index, line] of lines.entries()) {
-    if (!line || line.startsWith('#')) continue;
-    progress?.(report, line);
-    try {
-      const started = Date.now();
-      await run(line);
-      // Slow commands say how long they took, to find what makes a script slow.
-      const took = Date.now() - started;
-      report.push(`ok   ${line}${took > 1000 && !line.startsWith('wait') ? ` (${(took / 1000).toFixed(1)}s)` : ''}`);
-      // Lets React render before the next command looks.
-      await pause(50);
-    } catch (e) {
-      report.push(`FAIL ${line}: ${(e as Error).message}`);
-      const skipped = lines.slice(index + 1).filter((l) => l && !l.startsWith('#')).length;
-      if (skipped) report.push(`     ${skipped} more not run.`);
-      break;
+  try {
+    for (const [index, line] of lines.entries()) {
+      if (!line || line.startsWith('#')) continue;
+      progress?.(report, line);
+      try {
+        const started = Date.now();
+        await run(line);
+        // Slow commands say how long they took, to find what makes a script slow.
+        const took = Date.now() - started;
+        report.push(`ok   ${line}${took > 1000 && !line.startsWith('wait') ? ` (${(took / 1000).toFixed(1)}s)` : ''}`);
+        // Lets React render before the next command looks.
+        await pause(10);
+      } catch (e) {
+        report.push(`FAIL ${line}: ${(e as Error).message}`);
+        const skipped = lines.slice(index + 1).filter((l) => l && !l.startsWith('#')).length;
+        if (skipped) report.push(`     ${skipped} more not run.`);
+        break;
+      }
     }
+  } finally {
+    waitFor = FIND_FOR_MS;
   }
   return report;
 }

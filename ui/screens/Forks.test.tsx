@@ -1,6 +1,5 @@
 // @vitest-environment jsdom
-import { screen, waitFor, within } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { expect, it, vi } from 'vitest';
 import type { RecipeHead } from '../api';
 import { fakeCore, shino, show } from './recipesTestKit';
@@ -23,16 +22,15 @@ it('shows a recipe that forked, compares the versions and keeps the one chosen',
   const forked = { ...ours, forks: [{ revisionId: theirs.revisionId, savedAt: theirs.savedAt, deleted: false }] };
   const core = fakeCore({ recipes: [forked], history: [forked, theirs, shino] });
   show();
-  const user = userEvent.setup();
-  await user.click(await screen.findByRole('button', { name: 'Shino' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Shino' }));
   expect(notice().textContent).toContain('The others stay in its history');
 
-  await user.click(within(notice()).getByRole('button', { name: 'Compare…' }));
+  fireEvent.click(within(notice()).getByRole('button', { name: 'Compare…' }));
   expect((await screen.findAllByText('Shino, other version')).length).toBeGreaterThan(0);
   expect(screen.getByText('Custer Feldspar')).toBeTruthy();
-  await user.click(screen.getByRole('button', { name: 'Done' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Done' }));
 
-  await user.click(within(notice()).getByRole('button', { name: 'Keep the other' }));
+  fireEvent.click(within(notice()).getByRole('button', { name: 'Keep the other' }));
   await waitFor(() => expect(core.called('resolve_fork')).toHaveLength(1));
   expect(core.called('resolve_fork')[0].args).toEqual({
     kind: 'recipe',
@@ -48,11 +46,10 @@ it('keeps or deletes a recipe deleted on another computer', async () => {
   const gone = { ...shino, revisionId: 'revision-gone', number: 2, deleted: true };
   const core = fakeCore({ recipes: [forked], history: [forked, shino, gone] });
   show();
-  const user = userEvent.setup();
-  await user.click(await screen.findByRole('button', { name: 'Shino' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Shino' }));
   const deletedNotice = screen.getByText(/was deleted on another computer/).closest('.notice') as HTMLElement;
   expect(within(deletedNotice).queryByRole('button', { name: 'Keep the other' })).toBeNull();
-  await user.click(within(deletedNotice).getByRole('button', { name: 'Delete it' }));
+  fireEvent.click(within(deletedNotice).getByRole('button', { name: 'Delete it' }));
   await waitFor(() => expect(core.called('resolve_fork')).toHaveLength(1));
   expect(core.called('resolve_fork')[0].args).toMatchObject({ keep: 'revision-gone', others: [ours.revisionId] });
   // It goes to the deleted ones.

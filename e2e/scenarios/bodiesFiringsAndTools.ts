@@ -1,4 +1,4 @@
-import { writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { fileIn, quote, readable, recipeLines, type Scenario } from './helpers.ts';
 
 export const bodiesFiringsAndToolsScenarios: Scenario[] = [
@@ -185,8 +185,8 @@ export const bodiesFiringsAndToolsScenarios: Scenario[] = [
         'click "Add a step"',
         'type "Deflocculant added, step 1" "10"',
         'type "Specific gravity, step 1" "1.45"',
-        'expect "Deflocculant in all"',
-        'expect "Water in all"',
+        'expect "| Deflocculant in all | 10.0 g (0.50% of the dry batch) |"',
+        'expect "| Water in all | 900.0 g (45.00% of the dry batch) |"',
         'click "Save"',
         'expect "revision 1" 10000',
         'click "Mix log"'
@@ -212,16 +212,24 @@ export const bodiesFiringsAndToolsScenarios: Scenario[] = [
         'expect "Prices saved." 10000',
         `pick ${quote(firingsCsv)}`,
         'click "Export firing log as CSV…"',
-        'wait 500',
+        'expect "Saved firings.csv." 10000',
         `pick ${quote(mixesCsv)}`,
         'click "Export mix log as CSV…"',
-        'wait 500'
+        'expect "Saved mixes.csv." 10000'
       );
       await app.until(
         () => readable(firingsCsv) && readable(mixesCsv),
         10_000,
         'The firing and mix log CSV exports were not written'
       );
+      const firingsText = readFileSync(firingsCsv, 'utf8');
+      if (!firingsText.includes('Iron slip') || !firingsText.includes('Studio Porcelain')) {
+        throw new Error('The firing log CSV export lacks expected firings');
+      }
+      const mixesText = readFileSync(mixesCsv, 'utf8');
+      if (!mixesText.includes('Kiln Wash') || !mixesText.includes('Leach 4321')) {
+        throw new Error('The mix log CSV export lacks expected mixes');
+      }
       await app.run(
         'click "Back to recipes"',
         'click "Iron slip"',
@@ -239,6 +247,7 @@ export const bodiesFiringsAndToolsScenarios: Scenario[] = [
         'click "Triaxial of three"',
         'expect "# Triaxial blend"',
         'select "Steps along a side" "2 (6 tests)"',
+        'expect "Parts of each material"',
         'click "Done"',
         'expect "[button \\"Iron slip 50 · Leach 4321 50\\""',
         // Fit a glaze to our custom limit formula and save as a new recipe.
@@ -249,6 +258,7 @@ export const bodiesFiringsAndToolsScenarios: Scenario[] = [
         'type "Also try" "Talc"',
         'click "Add"',
         'click "Fit"',
+        'expect /Within Cone 6, studio\\.|As near/',
         'click "Save as a new recipe"',
         'expect "[button \\"Saved\\" (disabled)]" 10000',
         'click "Done"',

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { mockIPC } from '@tauri-apps/api/mocks';
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { App } from '../App';
 import type { Person, VaultStatus } from '../api';
@@ -87,6 +87,32 @@ describe('Setup and NewPassword decision trees', () => {
   it('offers phone backup wording when backups exist on the phone', () => {
     render(<Setup backupsOnPhone onCreated={() => {}} onRestore={() => {}} onJoin={() => {}} />);
     expect(screen.getByRole('button', { name: 'Restore from a backup on this phone' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Explore a sample vault' })).toBeNull();
+  });
+
+  it('offers a sample vault in review-demo builds and handles success and errors', async () => {
+    let fail = true;
+    mockIPC((cmd) => {
+      if (cmd === 'open_demo_vault') {
+        if (fail) throw { code: 'vault-exists', message: 'There is already a vault here.' };
+        return null;
+      }
+      return null;
+    });
+    const onDemo = vi.fn();
+    render(
+      <Setup demoAvailable onCreated={() => {}} onRestore={() => {}} onJoin={() => {}} onDemo={onDemo} />
+    );
+    const btn = screen.getByRole('button', { name: 'Explore a sample vault' });
+    expect(screen.getByText(/password: glaze demo/)).toBeTruthy();
+
+    fireEvent.click(btn);
+    expect((await screen.findByRole('alert')).textContent).toBe('There is already a vault here.');
+    expect(onDemo).not.toHaveBeenCalled();
+
+    fail = false;
+    fireEvent.click(screen.getByRole('button', { name: 'Explore a sample vault' }));
+    await waitFor(() => expect(onDemo).toHaveBeenCalledTimes(1));
   });
 });
 
@@ -103,7 +129,6 @@ describe('RecoverySheet decision trees', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Print recovery sheet' }));
     await waitFor(() => expect(print).toHaveBeenCalledTimes(1));
-    print.mockRestore();
 
     fireEvent.click(screen.getByLabelText(/I have printed or written down these words/));
     expect(cont.disabled).toBe(false);
@@ -149,7 +174,6 @@ describe('RecoverySheet decision trees', () => {
     fail = false;
     fireEvent.click(screen.getByRole('button', { name: 'Save recovery sheet as PDF…' }));
     expect(await screen.findByText(/Saved as recovery\.pdf\./)).toBeTruthy();
-    setPlatform('desktop');
   });
 });
 
@@ -316,8 +340,6 @@ describe('App top-level routing and events', () => {
         .__TAURI_INTERNALS__.runCallback(removedHandler!, { event: 'vault-removed', id: 1, payload: null });
     });
     expect(await screen.findByText(/An admin took this computer out of the vault/)).toBeTruthy();
-    cleanup();
-    setPlatform('desktop');
   });
 
   it('routes an unlocked new team member straight to FirstSignIn, and checks updates when configured', async () => {

@@ -2,7 +2,7 @@
 // of the app on an Android emulator or the iOS simulator, joining a hostd run on this computer and
 // syncing with it both ways. The admin's side is crates/hostd/examples/dev-client.rs, not a second
 // app. A phone's app gets no environment from here, so its screen and driver files are in `dev/`
-// beside its vault (dev_file in crates/app/src/lib.rs), read and written through `adb` or `simctl`.
+// beside its vault (dev_file in crates/app/src/dev_tools.rs), read and written through `adb` or `simctl`.
 import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
 import { join } from 'node:path';
 import { App } from './app.ts';
@@ -29,6 +29,7 @@ function must(command: string, args: string[], input?: string): string {
 /** The app on a phone: installed, opened and driven by the files in its `dev/` folder. */
 export class Phone extends App {
   readonly kind: PhoneKind;
+  protected override pollMs = 200;
   /** The `dev/` folder: inside the app's data for `run-as` on Android, a path here on iOS. */
   private devDir = '';
 
@@ -222,17 +223,22 @@ export const phoneScenarios: PhoneScenario[] = [
         'click "Join"'
       );
       await pairing.approved;
-      const sheet = await phone.run(
+      await phone.run(
         'expect "has joined the vault" 30000',
         'select "Your name" "Ben"',
-        `type "Password" ${quote(PASSWORD)}`,
-        'click "Unlock"',
-        'expect "Welcome, Ben" 30000',
-        `type "Your password" ${quote(BENS_PASSWORD)}`,
-        `type "Type it again" ${quote(BENS_PASSWORD)}`,
-        'click "Set my password"',
-        'expect "Your recovery key" 30000'
+        `type "Password" ${quote(PASSWORD)}`
       );
+      const unlockStart = Date.now();
+      await phone.run('click "Unlock"', 'expect "Welcome, Ben" 30000');
+      console.log(`Argon2id unlock (${phone.kind}): ${Date.now() - unlockStart} ms (including UI poll)`);
+
+      await phone.run(
+        `type "Your password" ${quote(BENS_PASSWORD)}`,
+        `type "Type it again" ${quote(BENS_PASSWORD)}`
+      );
+      const setPassStart = Date.now();
+      const sheet = await phone.run('click "Set my password"', 'expect "Your recovery key" 30000');
+      console.log(`Argon2id set password (${phone.kind}): ${Date.now() - setPassStart} ms (including UI poll)`);
       await newRecoveryKey(phone, sheet);
       await phone.run(`expect "Shino" ${SYNCED}`);
     }

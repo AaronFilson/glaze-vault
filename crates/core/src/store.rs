@@ -294,6 +294,8 @@ pub fn open(path: &Path, key: &Key) -> Result<Connection> {
         .map_err(|_| Error::Corrupt("the database key does not open the database".into()))?;
     // secure_delete zeroes what is removed, so an erased record leaves nothing in free pages.
     conn.execute_batch("PRAGMA foreign_keys = ON; PRAGMA journal_mode = WAL; PRAGMA secure_delete = ON;")?;
+    #[cfg(any(test, feature = "test-kdf"))]
+    conn.execute_batch("PRAGMA synchronous = OFF;")?;
     migrate(&conn)?;
     Ok(conn)
 }
@@ -316,15 +318,18 @@ fn migrate(conn: &Connection) -> Result<()> {
             "the vault was saved by a newer version of Glaze Vault (schema {version}); update the app"
         )));
     }
+    if version == MIGRATIONS.len() {
+        return Ok(());
+    }
+    let tx = conn.unchecked_transaction()?;
     for (index, sql) in MIGRATIONS.iter().enumerate().skip(version) {
-        let tx = conn.unchecked_transaction()?;
         tx.execute_batch(sql)?;
         for (_, fill) in FILLS.iter().filter(|(to, _)| *to == index + 1) {
             fill(&tx)?;
         }
         tx.pragma_update(None, "user_version", (index + 1) as i64)?;
-        tx.commit()?;
     }
+    tx.commit()?;
     Ok(())
 }
 

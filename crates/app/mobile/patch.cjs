@@ -130,10 +130,12 @@ function android() {
 
 function ios() {
   const apple = path.join(gen, 'apple');
-  // The snapshot cover goes beside the app's main.mm, and the Xcode project is made again so it
-  // is built.
+  // The snapshot cover and privacy manifest go beside the app's main.mm, and the Xcode project
+  // is made again so both are compiled and bundled.
   const mainMm = must(find(path.join(apple, 'Sources'), 'main.mm'), 'main.mm');
-  fs.copyFileSync(path.join(here, 'ios', 'SnapshotCover.m'), path.join(path.dirname(mainMm), 'SnapshotCover.m'));
+  const sources = path.dirname(mainMm);
+  fs.copyFileSync(path.join(here, 'ios', 'SnapshotCover.m'), path.join(sources, 'SnapshotCover.m'));
+  fs.copyFileSync(path.join(here, 'ios', 'PrivacyInfo.xcprivacy'), path.join(sources, 'PrivacyInfo.xcprivacy'));
   execFileSync('xcodegen', ['generate', '--spec', 'project.yml'], { cwd: apple, stdio: 'inherit' });
 }
 

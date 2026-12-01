@@ -1,9 +1,11 @@
 //! Syncing through the sessions and frames, in one process: a host and computers that each sync
 //! when they like, as laptops that come and go do.
 
-use glaze_vault_core::sync::{DeviceKey, Item};
+use glaze_vault_core::sync::{Chunk, DeviceKey, Item};
 use glaze_vault_core::{HostStore, Kind, Revision, Role, Vault};
-use glaze_vault_sync::{ClientMsg, Error, Frames, HostMsg, HostSession, PROTOCOL, frame, sync_in_process};
+use glaze_vault_sync::{
+    ClientMsg, ClientSession, Error, Frames, HostMsg, HostSession, PROTOCOL, frame, sync_in_process,
+};
 use serde_json::json;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
@@ -371,4 +373,73 @@ fn someone_who_first_signs_in_on_a_computer_that_joined_sees_what_they_were_give
         "collections: {:?}",
         laptop.collections().len()
     );
+}
+
+#[test]
+fn stalled_or_unexpected_photo_chunks_are_refused() {
+    let mut t = team(&[("Ben", Role::Formulator)]);
+    let firing = t.computers[0]
+        .save_in(Kind::Firing, t.shared, &json!({ "name": "Cone 6" }))
+        .unwrap()
+        .record_id;
+    let photo = t.computers[0]
+        .add_attachment(Kind::Firing, firing, "image/png", &[9; 1_500_000])
+        .unwrap();
+
+    // 1. Non-advancing ChunkTaken during upload fails instead of looping forever.
+    let device = t.computers[0].device().unwrap();
+    let mut host_side = HostSession::new(device);
+    let (mut client, mut msg) = ClientSession::start(&t.computers[0]).unwrap();
+    loop {
+        if matches!(msg, ClientMsg::PutChunk(_)) {
+            let Err(err) = client.handle(&mut t.computers[0], HostMsg::ChunkTaken { next: 0 }) else {
+                panic!("expected protocol error");
+            };
+            assert!(matches!(err, Error::Protocol(_)));
+            break;
+        }
+        let answer = host_side.handle(&mut t.host, msg).unwrap().unwrap();
+        msg = client.handle(&mut t.computers[0], answer).unwrap();
+    }
+
+    // Complete Ana's upload cleanly, then check Ben's fetching paths.
+    sync_in_process(&mut t.computers[0], &mut t.host).unwrap();
+
+    let ben_device = t.computers[1].device().unwrap();
+    let mut host_fetch = HostSession::new(ben_device);
+    let (mut client_fetch, mut msg_fetch) = ClientSession::start(&t.computers[1]).unwrap();
+    loop {
+        if matches!(msg_fetch, ClientMsg::GetChunk { .. }) {
+            // 2. Chunk with wrong id is refused without corrupting state.
+            let Err(err) = client_fetch.handle(
+                &mut t.computers[1],
+                HostMsg::Chunk(Some(Chunk {
+                    id: Uuid::new_v4(),
+                    offset: 0,
+                    total: 100,
+                    bytes: vec![1, 2, 3],
+                })),
+            ) else {
+                panic!("expected protocol error");
+            };
+            assert!(matches!(err, Error::Protocol(_)));
+
+            // 3. Empty non-terminal chunk is refused.
+            let Err(err) = client_fetch.handle(
+                &mut t.computers[1],
+                HostMsg::Chunk(Some(Chunk {
+                    id: photo.id,
+                    offset: 0,
+                    total: 1_500_000,
+                    bytes: Vec::new(),
+                })),
+            ) else {
+                panic!("expected protocol error");
+            };
+            assert!(matches!(err, Error::Protocol(_)));
+            break;
+        }
+        let answer = host_fetch.handle(&mut t.host, msg_fetch).unwrap().unwrap();
+        msg_fetch = client_fetch.handle(&mut t.computers[1], answer).unwrap();
+    }
 }

@@ -8,6 +8,7 @@ export function FiringPhotos({
   team,
   phone,
   busy,
+  readOnly = false,
   onChange,
   onAddPhoto
 }: {
@@ -15,6 +16,7 @@ export function FiringPhotos({
   team: boolean;
   phone: boolean;
   busy: boolean;
+  readOnly?: boolean;
   onChange: (photos: Photo[]) => void;
   onAddPhoto: (choose?: () => Promise<Uint8Array>) => void;
 }) {
@@ -58,7 +60,7 @@ export function FiringPhotos({
           ))}
         </div>
       )}
-      {phone ? (
+      {readOnly ? null : phone ? (
         <div className="photo-inputs">
           <PhotoInput camera disabled={busy} onFile={(file) => onAddPhoto(() => bytesOf(file))}>
             {busy ? 'Adding the photo…' : 'Take photo'}

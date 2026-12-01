@@ -7,8 +7,9 @@ warning people about an unknown developer.
 | Signing                    | What it proves                                   | Needed for               | Cost           |
 | -------------------------- | ------------------------------------------------ | ------------------------ | -------------- |
 | Updater key (Tauri)        | An update came from us, unchanged                | Self-updating, required  | Free           |
-| Apple Developer ID         | macOS: who made the app; notarized by Apple      | No Gatekeeper warning    | US$99 a year   |
+| Apple Developer ID         | macOS: who made the app; notarized by Apple      | No Gatekeeper warning    | US$99 a year (also covers iOS) |
 | Azure Artifact Signing     | Windows: who made the installer                  | Fewer SmartScreen warnings | US$9.99 a month |
+| Mobile stores (iOS / Play) | App Store Connect & Google Play signing          | Store distribution       | See [mobile-releasing.md](mobile-releasing.md) |
 
 Linux packages are not signed; that is normal for AppImage, deb and rpm downloads
 ([Tauri](https://v2.tauri.app/distribute/sign/linux/)).
@@ -42,13 +43,16 @@ by hand.
 | `APPLE_CERTIFICATE` and five more `APPLE_*` | Apple Developer Program | `set-secrets.sh apple certificate.p12` |
 | `AZURE_CLIENT_ID`, `AZURE_CLIENT_SECRET`, `AZURE_TENANT_ID`; variables `AZURE_SIGNING_*` | Azure Artifact Signing | `set-secrets.sh azure` |
 
-Phone store keys (an Android upload keystore, an App Store Connect API key) will join the same
-environment at phase 3's store release.
+Phone store keys (an Android upload keystore, Play service account, Apple Distribution
+certificate, and App Store Connect API key) join the same `release` environment: see
+[docs/mobile-releasing.md](mobile-releasing.md) for the step-by-step developer sign-up and
+store setup guide.
 
-## 1. The updater key (do this first)
+## 1. The updater key (public half already in the app)
 
-Installed copies only accept an update signed with this key. The public half goes into the app;
-the private half signs each release in CI.
+Installed copies only accept an update signed with this key. The public half is already committed
+in `crates/app/tauri.conf.json` (`plugins.updater.pubkey`); the private half signs each release in
+CI (if you are setting up a fresh CI environment or rotating the key, follow all steps below).
 
 1. Generate the key on your Mac, with a password you keep in your password manager:
 

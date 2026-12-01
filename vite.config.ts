@@ -7,7 +7,7 @@ const core = fileURLToPath(new URL('./lib/core', import.meta.url));
 const catalog = fileURLToPath(new URL('./lib/catalog', import.meta.url));
 
 // Tests of plain functions that still need a page (`@vitest-environment jsdom`).
-const JSDOM_LOGIC = ['ui/importFormats.test.ts', 'ui/export.test.ts'];
+const JSDOM_LOGIC = ['ui/importFormats.test.ts', 'ui/export.test.ts', 'ui/pdf.test.ts'];
 
 export default defineConfig({
   plugins: [react()],
@@ -32,11 +32,11 @@ export default defineConfig({
         extends: true,
         test: { name: 'logic', include: ['ui/*.test.ts'], exclude: JSDOM_LOGIC, isolate: false }
       },
-      // Screens each get a page and modules of their own: React, the fake core and the dev tools
-      // keep state in them.
+      // Screens share jsdom workers across files: `ui/testSetup.ts` clears DOM, Tauri mocks,
+      // platform, storage, timers and spies after every test.
       {
         extends: true,
-        test: { name: 'screens', include: ['ui/**/*.test.tsx', ...JSDOM_LOGIC] }
+        test: { name: 'screens', environment: 'jsdom', include: ['ui/**/*.test.tsx', ...JSDOM_LOGIC], isolate: false }
       }
     ]
   }

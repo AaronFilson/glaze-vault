@@ -117,7 +117,6 @@ describe('bar labels', () => {
     expect(labels[5]).toEqual(['LB 12 · 3', 'B 100', 'Cone 6', 'Mark']);
     // Labels name no materials, and the weights are not printed with them.
     expect(document.querySelector('.print-only')!.textContent).not.toContain('Custer Feldspar');
-    print.mockRestore();
   });
 
   it('are not offered where the blend may not be printed', () => {

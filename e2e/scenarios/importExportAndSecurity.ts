@@ -74,16 +74,16 @@ export const importExportAndSecurityScenarios: Scenario[] = [
         'click "Settings"',
         `pick ${quote(csv)}`,
         'click "Export as CSV…"',
-        'wait 500',
+        'expect "Saved recipes.csv." 10000',
         `pick ${quote(json)}`,
         'click "Export as JSON…"',
-        'wait 500',
+        'expect "Saved everything.json." 10000',
         `pick ${quote(materials)}`,
         'click "Export materials as CSV…"',
-        'wait 500',
+        'expect "Saved materials.csv." 10000',
         `pick ${quote(xml)}`,
         'click "Export as Insight XML…"',
-        'wait 500'
+        'expect "Saved recipes.xml." 10000'
       );
       await app.until(
         () => [csv, json, materials, xml].every((file) => readable(file)),
@@ -214,8 +214,7 @@ export const importExportAndSecurityScenarios: Scenario[] = [
         `type "Type it again" ${quote(NEW_PASSWORD)}`,
         'click "Set password and unlock"',
         'expect "That recovery key is not right." 30000',
-        'click "Back"',
-        ...unlock(vault.password)
+        'click "Back"'
       );
     }
   },
@@ -223,7 +222,6 @@ export const importExportAndSecurityScenarios: Scenario[] = [
     name: 'Recover with the recovery key, and unlock with the new password',
     async run(app, vault) {
       await app.run(
-        'click "Lock"',
         'click "Forgot your password?"',
         `type "Recovery words" ${quote(vault.recoveryWords.join(' '))}`,
         'expect "24 of 24 words"',

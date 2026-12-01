@@ -1,9 +1,7 @@
 // @vitest-environment jsdom
 import { renderHook } from '@testing-library/react';
-import { afterEach, expect, it, vi } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import { useBackgroundLock } from './useIdleLock';
-
-afterEach(() => vi.useRealTimers());
 
 function hide(hidden: boolean) {
   Object.defineProperty(document, 'visibilityState', {

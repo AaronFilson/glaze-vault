@@ -1,6 +1,10 @@
 # 1. A Tauri desktop app: Rust core, React and TypeScript UI
 
-Proposed, 2026-10-14.
+Proposed, 2026-10-14. Updated since: LAN transport moved into `crates/sync` ([ADR 22](0022-host-mode.md));
+the UI uses plain React state rather than TanStack Router/Query; Windows signing became Azure
+Artifact Signing; CI runs `tauri build` directly while releases use `tauri-action`; and
+`crates/app` now builds for iOS and Android on CI's macOS and Linux runners
+([ADR 26](0026-mobile-builds.md)).
 
 ## Context
 

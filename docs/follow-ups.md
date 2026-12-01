@@ -6,10 +6,12 @@ Work decided on but not done yet, with the reason it waits.
 
 - **Export classification** ([ADR 3](adr/0003-encryption-and-keys.md)): confirm with export
   counsel before the first customer release.
-- **Signing** ([docs/releasing.md](releasing.md)): generate the updater key and put its public
-  half in `tauri.conf.json` (needed before the first release, or installed copies cannot
-  update); an Apple Developer ID with notarization, Azure Artifact Signing for Windows, and App
-  Store / Google Play signing keys before builds go to anyone else.
+- **Signing and app store accounts** ([docs/releasing.md](releasing.md),
+  [docs/mobile-releasing.md](mobile-releasing.md)): upload the updater's private key to the GitHub
+  `release` environment (its public half is already committed in `crates/app/tauri.conf.json`);
+  enroll in Apple Developer Program (macOS Developer ID + notarization, and iOS App Store /
+  TestFlight), Azure Artifact Signing for Windows, and Google Play Console, then finish store
+  listings and privacy/export answers ([phase 3 stage 9](plans/phase-3-mobile.md#7-staged-delivery)).
 
 ## Next for one person ([ADR 6](adr/0006-one-person-first.md))
 
@@ -19,7 +21,7 @@ Work decided on but not done yet, with the reason it waits.
 ## Teams ([ADR 12](adr/0012-teams-on-one-computer.md))
 
 - Phase 2, the LAN host and replicas: [the plan](plans/phase-2-lan-host.md), with every default in
-  its section 8 accepted. Stages 1 to 3 are built: key epochs, the change log, tombstones and
+  its section 8 accepted. Stages 1 to 8 are built: key epochs, the change log, tombstones and
   forks ([ADR 17](adr/0017-key-epochs-change-log.md)); the directory as events and shared access
   checks ([ADR 18](adr/0018-directory-events.md)); and signed revisions, key certificates and the
   audit log ([ADR 19](adr/0019-signatures-and-audit-log.md)); and the sync core, a blind host and
@@ -53,11 +55,26 @@ body makeup, slip specific-gravity water calculations, side-by-side material com
 primary-TDS clay data sheets now live in `@glazecalc/core` (`0.2.1`) and `@glazecalc/catalog`
 (`0.2.0`), supporting zero-flux bodies, slips and triaxial blends end to end.
 
+## Phones and tablets ([phase 3 plan](plans/phase-3-mobile.md))
+
+- **Biometric unlock** (Face ID / fingerprint, [phase 3 question 3](plans/phase-3-mobile.md#8-open-questions-for-aaron)):
+  deferred out of phase 3; needs its own ADR if customers ask for it, because holding a key in
+  the Keychain/Keystore changes what a stolen, unlocked phone gives away.
+- **Native share sheet and print controller** ([ADR 33](adr/0033-getting-things-out-on-a-phone.md)):
+  currently phones save PDFs and exports through the system file picker; a direct share sheet or
+  native print controller can be added once tried on physical phones.
+
 ## Engineering
 
 - Nobody has installed the app on Windows or Linux by hand yet: CI installs each installer and
   runs its self-test (ADR 35), but no one has used an installed copy there. The first real
   release also tests the updater end to end.
+- **Physical mobile device checks:** CI tests Android (API 34 emulator) and iOS (simulator) end
+  to end, but physical iPhone/iPad and Android hardware still need verification via TestFlight and
+  Play internal testing for camera/HEIC capture, QR scanning, `FLAG_SECURE` / `SnapshotCover`,
+  iOS Local Network prompt + Bonjour, `content://` picker restore/import/export, iCloud/Auto
+  Backup restore, and real-device Argon2id unlock latency
+  ([mobile release checklist](mobile-releasing.md#testflight-physical-device-verification-checklist)).
 - Each installer is installed and opens and unlocks a vault on CI
   ([ADR 35](adr/0035-installer-smoke-test.md)); the rpm is not tried, and nothing tests a signed
   installer or the updater yet.

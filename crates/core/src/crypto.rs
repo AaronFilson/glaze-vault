@@ -304,17 +304,18 @@ mod tests {
     #[test]
     fn password_derivation_depends_on_password_and_salt() {
         let kdf = PasswordKdf {
-            memory_kib: 8 * 1024,
+            memory_kib: 64,
             passes: 1,
             lanes: 1,
             salt: vec![7; 16],
         };
-        assert_eq!(*kdf.derive("bone ash"), *kdf.derive("bone ash"));
-        assert_ne!(*kdf.derive("bone ash"), *kdf.derive("bone ash!"));
+        let base = kdf.derive("bone ash");
+        assert_eq!(*base, *kdf.derive("bone ash"));
+        assert_ne!(*base, *kdf.derive("bone ash!"));
         let other = PasswordKdf {
             salt: vec![8; 16],
             ..kdf.clone()
         };
-        assert_ne!(*kdf.derive("bone ash"), *other.derive("bone ash"));
+        assert_ne!(*base, *other.derive("bone ash"));
     }
 }

@@ -79,6 +79,9 @@ mod dpapi {
 
     /// Copies what DPAPI gave back, and frees it.
     unsafe fn take(out: CRYPT_INTEGER_BLOB) -> Zeroizing<Vec<u8>> {
+        if out.pbData.is_null() {
+            return Zeroizing::new(Vec::new());
+        }
         let bytes = Zeroizing::new(unsafe { std::slice::from_raw_parts(out.pbData, out.cbData as usize) }.to_vec());
         unsafe {
             ptr::write_bytes(out.pbData, 0, out.cbData as usize);
