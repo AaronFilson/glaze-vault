@@ -60,6 +60,10 @@ jobs:
             IOS_PROVISIONING_PROFILE_BASE64; do
             [ -n "${!name}" ] || { echo "::error::Missing $name in the release environment (docs/mobile-releasing.md)"; exit 1; }
           done
+          # The Key ID names the .p8 file, so anything but Apple's 10-character ID (a pasted path,
+          # say) breaks later steps with a less helpful error.
+          [[ "$IOS_APP_STORE_CONNECT_KEY_ID" =~ ^[A-Z0-9]{10}$ ]] || { echo "::error::IOS_APP_STORE_CONNECT_KEY_ID is not a 10-character Key ID (like 533QYBS2FA)"; exit 1; }
+          [[ "$IOS_APP_STORE_CONNECT_ISSUER_ID" =~ ^[0-9a-fA-F-]{36}$ ]] || { echo "::error::IOS_APP_STORE_CONNECT_ISSUER_ID is not an Issuer ID (a UUID)"; exit 1; }
 
           npm_version=$(node -p "require('./package.json').version")
           cargo_version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
@@ -162,6 +166,8 @@ jobs:
           IOS_SIGN_MANUAL: '1'
           IOS_CODE_SIGN_IDENTITY: ${{ env.SIGNING_IDENTITY }}
           IOS_PROVISIONING_PROFILE_SPECIFIER: ${{ env.PROFILE_NAME }}
+          IOS_MARKETING_VERSION: ${{ env.APP_VERSION }}
+          IOS_BUNDLE_VERSION: ${{ env.BUILD_NUMBER }}
         run: |
           set -euo pipefail
           npx tauri ios init --ci
@@ -176,7 +182,10 @@ jobs:
           APPLE_API_KEY_PATH: ${{ env.API_KEY_PATH }}
         run: |
           set -uo pipefail
-          args=(--ci --target aarch64 --export-method app-store-connect --build-number "$BUILD_NUMBER")
+          # Not --build-number: Tauri appends it to the version (0.1.0.1), and App Store Connect
+          # allows at most three numbers. bundleVersion sets CFBundleVersion to the build number alone.
+          args=(--ci --target aarch64 --export-method app-store-connect
+            --config "{\"bundle\":{\"iOS\":{\"bundleVersion\":\"$BUILD_NUMBER\"}}}")
           if [ "$REVIEW_DEMO" = "true" ]; then
             echo "::notice::Building with --features review-demo (App Store Review sample vault enabled)"
             args+=(--features review-demo)
