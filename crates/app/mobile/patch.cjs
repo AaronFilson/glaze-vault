@@ -212,6 +212,17 @@ function ios() {
   }
 
   execFileSync('xcodegen', ['generate', '--spec', 'project.yml'], { cwd: apple, stdio: 'inherit' });
+
+  // Release builds pin the versions App Store Connect sees: the marketing version, and a build
+  // number of at most three period-separated integers (Tauri's --build-number appends one more).
+  const marketing = process.env.IOS_MARKETING_VERSION;
+  const build = process.env.IOS_BUNDLE_VERSION;
+  if (marketing || build) {
+    const appDir = fs.readdirSync(apple).find((name) => name.endsWith('_iOS') && fs.existsSync(path.join(apple, name, 'Info.plist')));
+    const plist = must(appDir && path.join(apple, appDir, 'Info.plist'), 'The iOS app Info.plist');
+    if (marketing) execFileSync('plutil', ['-replace', 'CFBundleShortVersionString', '-string', marketing, plist], { stdio: 'inherit' });
+    if (build) execFileSync('plutil', ['-replace', 'CFBundleVersion', '-string', build, plist], { stdio: 'inherit' });
+  }
 }
 
 const which = process.argv[2];

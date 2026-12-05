@@ -53,9 +53,15 @@ case "${1:-}" in
     for f in "$p8" "$p12" "$profile"; do
       [ -f "$f" ] || { echo "No file at $f" >&2; exit 1; }
     done
+    # The Key ID is in the .p8's name (AuthKey_<KeyID>.p8), so it is taken from there.
+    key_id=$(basename "$p8" | sed -n 's/^AuthKey_\([A-Z0-9]\{10\}\)\.p8$/\1/p')
+    [ -n "$key_id" ] || key_id=$(askv "App Store Connect API Key ID (10 characters)")
+    [[ "$key_id" =~ ^[A-Z0-9]{10}$ ]] || { echo "Not a Key ID: $key_id" >&2; exit 1; }
+    issuer=$(askv "App Store Connect Issuer ID (a UUID)")
+    [[ "$issuer" =~ ^[0-9a-fA-F-]{36}$ ]] || { echo "Not an Issuer ID: $issuer" >&2; exit 1; }
     openssl base64 -A -in "$p8" | put IOS_APP_STORE_CONNECT_API_KEY_BASE64
-    askv "App Store Connect API Key ID" | put IOS_APP_STORE_CONNECT_KEY_ID
-    askv "App Store Connect Issuer ID" | put IOS_APP_STORE_CONNECT_ISSUER_ID
+    printf '%s' "$key_id" | put IOS_APP_STORE_CONNECT_KEY_ID
+    printf '%s' "$issuer" | put IOS_APP_STORE_CONNECT_ISSUER_ID
     openssl base64 -A -in "$p12" | put IOS_DISTRIBUTION_CERTIFICATE_BASE64
     ask "The .p12 password" | put IOS_DISTRIBUTION_CERTIFICATE_PASSWORD
     openssl base64 -A -in "$profile" | put IOS_PROVISIONING_PROFILE_BASE64

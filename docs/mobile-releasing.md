@@ -126,6 +126,9 @@ and uploads it to TestFlight via `xcrun altool` without triggering desktop relea
 - **App Store Review build (sample vault enabled):** in GitHub Actions → **iOS TestFlight** →
   **Run workflow**, pick an `ios-*` (or `v*`) tag in **Use workflow from**, enable **`review_demo`**
   (passes `--features review-demo`), and approve the deployment.
+- **`MAC verification failed during PKCS12 import` in CI:** the stored certificate and password
+  don't match. Run `bash scripts/release/ios-cert-secrets.sh [dist.p12]`. It tests the pair with
+  `security import` locally, as CI does, and replaces both secrets only if that works.
 - **Compliance prompt in TestFlight:** until export counsel confirms the classification and
   `ITSAppUsesNonExemptEncryption` is added to [crates/app/Info.ios.plist](../crates/app/Info.ios.plist),
   App Store Connect will show a **Manage Compliance** prompt on newly uploaded TestFlight builds.
