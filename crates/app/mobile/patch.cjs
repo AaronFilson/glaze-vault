@@ -128,6 +128,50 @@ function android() {
   }
 }
 
+function findDir(dir, name) {
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) {
+      if (entry.name === name) return full;
+      const found = findDir(full, name);
+      if (found) return found;
+    }
+  }
+  return null;
+}
+
+function patchIosSigning(projectYml) {
+  for (const name of ['APPLE_TEAM_ID', 'IOS_CODE_SIGN_IDENTITY', 'IOS_PROVISIONING_PROFILE_SPECIFIER']) {
+    if (!process.env[name]) throw new Error(`IOS_SIGN_MANUAL=1 requires ${name} in the environment.`);
+  }
+  const script = `
+require 'yaml'
+path = ARGV[0]
+team = ENV.fetch('APPLE_TEAM_ID')
+identity = ENV.fetch('IOS_CODE_SIGN_IDENTITY')
+profile = ENV.fetch('IOS_PROVISIONING_PROFILE_SPECIFIER')
+doc = YAML.load_file(path)
+(doc['targets'] || {}).each_value do |target|
+  next unless target.is_a?(Hash) && (target['type'].nil? || target['type'] == 'application')
+  settings = (target['settings'] ||= {})
+  groups = [(settings['base'] ||= {})]
+  if settings['configs'].is_a?(Hash) && settings['configs']['release'].is_a?(Hash)
+    groups << settings['configs']['release']
+  end
+  groups.each do |cfg|
+    cfg['DEVELOPMENT_TEAM'] = team
+    cfg['CODE_SIGN_STYLE'] = 'Manual'
+    cfg['CODE_SIGN_IDENTITY'] = identity
+    cfg['CODE_SIGN_IDENTITY[sdk=iphoneos*]'] = identity
+    cfg['PROVISIONING_PROFILE_SPECIFIER'] = profile
+    cfg['PROVISIONING_PROFILE_SPECIFIER[sdk=iphoneos*]'] = profile
+  end
+end
+File.write(path, YAML.dump(doc))
+`;
+  execFileSync('/usr/bin/ruby', ['-e', script, projectYml], { stdio: 'inherit' });
+}
+
 function ios() {
   const apple = path.join(gen, 'apple');
   // The snapshot cover and privacy manifest go beside the app's main.mm, and the Xcode project
@@ -136,6 +180,37 @@ function ios() {
   const sources = path.dirname(mainMm);
   fs.copyFileSync(path.join(here, 'ios', 'SnapshotCover.m'), path.join(sources, 'SnapshotCover.m'));
   fs.copyFileSync(path.join(here, 'ios', 'PrivacyInfo.xcprivacy'), path.join(sources, 'PrivacyInfo.xcprivacy'));
+
+  // Full-bleed opaque 1024x1024 AppIcon (no alpha channel, required by App Store Connect).
+  const iconSrc = path.join(here, '..', 'icons', 'ios-1024.png');
+  if (!fs.existsSync(iconSrc)) throw new Error(`Missing iOS App Store icon at ${iconSrc}`);
+  const appiconset = findDir(apple, 'AppIcon.appiconset') || path.join(apple, 'Assets.xcassets', 'AppIcon.appiconset');
+  fs.rmSync(appiconset, { recursive: true, force: true });
+  fs.mkdirSync(appiconset, { recursive: true });
+  fs.copyFileSync(iconSrc, path.join(appiconset, 'AppIcon-1024.png'));
+  fs.writeFileSync(
+    path.join(appiconset, 'Contents.json'),
+    JSON.stringify(
+      {
+        images: [
+          {
+            filename: 'AppIcon-1024.png',
+            idiom: 'universal',
+            platform: 'ios',
+            size: '1024x1024',
+          },
+        ],
+        info: { author: 'xcode', version: 1 },
+      },
+      null,
+      2
+    ) + '\n'
+  );
+
+  if (process.env.IOS_SIGN_MANUAL === '1') {
+    patchIosSigning(must(fs.existsSync(path.join(apple, 'project.yml')) && path.join(apple, 'project.yml'), 'project.yml'));
+  }
+
   execFileSync('xcodegen', ['generate', '--spec', 'project.yml'], { cwd: apple, stdio: 'inherit' });
 }
 

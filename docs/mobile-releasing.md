@@ -105,6 +105,31 @@ Glaze Vault's bundle identifier is **`com.glazecalcapp.vault`** ([crates/app/tau
    bash scripts/release/set-secrets.sh ios api-key.p8 dist.p12 appstore.mobileprovision
    ```
 
+6. Make sure the GitHub `release` environment allows `ios-*` tags (safe to re-run):
+
+   ```sh
+   bash scripts/release/github-setup.sh
+   ```
+
+### Triggering a signed iOS TestFlight build
+
+[.github/workflows/ios-testflight.yml](../.github/workflows/ios-testflight.yml) builds a signed
+release `.ipa` (using manual signing from the `release` secrets, the full-bleed opaque
+[ios-1024.png](../crates/app/icons/ios-1024.png) icon, and `github.run_number` as `CFBundleVersion`)
+and uploads it to TestFlight via `xcrun altool` without triggering desktop releases:
+
+- **Normal TestFlight build:** push an `ios-<version>-<n>` tag matching `package.json` / `Cargo.toml`,
+  then click **Review deployments → Approve and deploy** in GitHub Actions:
+  ```sh
+  git tag ios-0.1.0-1 && git push origin ios-0.1.0-1
+  ```
+- **App Store Review build (sample vault enabled):** in GitHub Actions → **iOS TestFlight** →
+  **Run workflow**, pick an `ios-*` (or `v*`) tag in **Use workflow from**, enable **`review_demo`**
+  (passes `--features review-demo`), and approve the deployment.
+- **Compliance prompt in TestFlight:** until export counsel confirms the classification and
+  `ITSAppUsesNonExemptEncryption` is added to [crates/app/Info.ios.plist](../crates/app/Info.ios.plist),
+  App Store Connect will show a **Manage Compliance** prompt on newly uploaded TestFlight builds.
+
 ### App Store Connect record & pre-filled answers
 
 1. **App Information:**
@@ -249,12 +274,16 @@ If your Play Console account is a Personal account created after November 13, 20
 
 Prepare these before submitting either store listing:
 
-- **App icon:** 512 × 512 PNG for Play Console; 1024 × 1024 PNG (no alpha) for App Store Connect
-  (source artwork is in [crates/app/icons/source.svg](../crates/app/icons/source.svg)).
+- **App icon:** 512 × 512 PNG for Play Console ([crates/app/icons/icon.png](../crates/app/icons/icon.png));
+  1024 × 1024 opaque PNG (no alpha) for App Store Connect is ready at
+  [crates/app/icons/ios-1024.png](../crates/app/icons/ios-1024.png) (full-bleed vector source in
+  [crates/app/icons/ios-source.svg](../crates/app/icons/ios-source.svg), bundled automatically into
+  iOS builds by [crates/app/mobile/patch.cjs](../crates/app/mobile/patch.cjs)).
 - **Feature graphic (Google Play):** 1024 × 500 PNG/JPEG.
 - **Screenshots:**
   - iPhone 6.9" / 6.7" (1320 × 2868 or 1290 × 2796) and iPad 13" (2064 × 2752 or 2048 × 2732)
   - Android phone (1080 × 1920+) and 7"/10" tablet screenshots
 - **Building a store-review binary with sample vault enabled:**
-  Run `tauri ios build` / `tauri android build` with `-- --features review-demo` (never pass
-  `review-demo` in normal customer builds).
+  For iOS, trigger [.github/workflows/ios-testflight.yml](../.github/workflows/ios-testflight.yml)
+  manually with **`review_demo: true`**. Locally (or for Android), pass `--features review-demo`
+  to `tauri ios build` / `tauri android build` (never pass `review-demo` in normal customer builds).
