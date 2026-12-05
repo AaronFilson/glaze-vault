@@ -1,0 +1,308 @@
+# Builds a signed iOS release .ipa and uploads it to TestFlight via App Store Connect API.
+# Triggered by pushing an `ios-*` tag (normal TestFlight build) or manually via workflow_dispatch
+# against an `ios-*` or `v*` tag (e.g., to toggle `review_demo` for App Store Review builds).
+# Uses the `release` environment, which waits for Aaron's approval and rejects branches/PRs.
+# See docs/mobile-releasing.md.
+name: iOS TestFlight
+
+on:
+  push:
+    tags: ['ios-*']
+  workflow_dispatch:
+    inputs:
+      review_demo:
+        description: 'Enable --features review-demo sample vault (App Store Review builds ONLY)'
+        type: boolean
+        default: false
+      upload_testflight:
+        description: 'Upload the signed .ipa to TestFlight via App Store Connect API'
+        type: boolean
+        default: true
+      build_number:
+        description: 'Optional CFBundleVersion (positive integer; defaults to run number)'
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+
+jobs:
+  ios-testflight:
+    name: Build & upload iOS TestFlight
+    runs-on: macos-latest
+    environment: release
+    env:
+      REVIEW_DEMO: ${{ inputs.review_demo == true && 'true' || 'false' }}
+      UPLOAD_TESTFLIGHT: ${{ github.event_name == 'push' && 'true' || (inputs.upload_testflight == true && 'true' || 'false') }}
+      BUILD_NUMBER: ${{ inputs.build_number != '' && inputs.build_number || github.run_number }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          submodules: true
+
+      - name: Check version, tag, build number, and iOS secrets
+        shell: bash
+        env:
+          IOS_APP_STORE_CONNECT_API_KEY_BASE64: ${{ secrets.IOS_APP_STORE_CONNECT_API_KEY_BASE64 }}
+          IOS_APP_STORE_CONNECT_KEY_ID: ${{ secrets.IOS_APP_STORE_CONNECT_KEY_ID }}
+          IOS_APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.IOS_APP_STORE_CONNECT_ISSUER_ID }}
+          IOS_DISTRIBUTION_CERTIFICATE_BASE64: ${{ secrets.IOS_DISTRIBUTION_CERTIFICATE_BASE64 }}
+          IOS_DISTRIBUTION_CERTIFICATE_PASSWORD: ${{ secrets.IOS_DISTRIBUTION_CERTIFICATE_PASSWORD }}
+          IOS_PROVISIONING_PROFILE_BASE64: ${{ secrets.IOS_PROVISIONING_PROFILE_BASE64 }}
+        run: |
+          set -euo pipefail
+          for name in \
+            IOS_APP_STORE_CONNECT_API_KEY_BASE64 \
+            IOS_APP_STORE_CONNECT_KEY_ID \
+            IOS_APP_STORE_CONNECT_ISSUER_ID \
+            IOS_DISTRIBUTION_CERTIFICATE_BASE64 \
+            IOS_DISTRIBUTION_CERTIFICATE_PASSWORD \
+            IOS_PROVISIONING_PROFILE_BASE64; do
+            [ -n "${!name}" ] || { echo "::error::Missing $name in the release environment (docs/mobile-releasing.md)"; exit 1; }
+          done
+
+          npm_version=$(node -p "require('./package.json').version")
+          cargo_version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
+          echo "ref=$GITHUB_REF_NAME version=$npm_version cargo=$cargo_version build=$BUILD_NUMBER review_demo=$REVIEW_DEMO upload=$UPLOAD_TESTFLIGHT"
+          [ "$npm_version" = "$cargo_version" ] || { echo "::error::package.json ($npm_version) and Cargo.toml ($cargo_version) disagree"; exit 1; }
+          [[ "$npm_version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::App Store requires X.Y.Z marketing version, got $npm_version"; exit 1; }
+          [[ "$BUILD_NUMBER" =~ ^[1-9][0-9]*$ ]] || { echo "::error::build_number must be a positive integer, got '$BUILD_NUMBER'"; exit 1; }
+
+          if [[ "$GITHUB_REF_NAME" =~ ^ios-([0-9]+\.[0-9]+\.[0-9]+)($|-) ]]; then
+            tag_version="${BASH_REMATCH[1]}"
+            [ "$tag_version" = "$npm_version" ] || { echo "::error::Tag $GITHUB_REF_NAME version ($tag_version) does not match package.json ($npm_version)"; exit 1; }
+          elif [[ "$GITHUB_REF_NAME" =~ ^v([0-9]+\.[0-9]+\.[0-9]+)$ ]]; then
+            tag_version="${BASH_REMATCH[1]}"
+            [ "$tag_version" = "$npm_version" ] || { echo "::error::Tag $GITHUB_REF_NAME version ($tag_version) does not match package.json ($npm_version)"; exit 1; }
+          fi
+          echo "APP_VERSION=$npm_version" >> "$GITHUB_ENV"
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-ios
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: ios-testflight
+
+      - name: XcodeGen for the iOS project
+        run: brew install xcodegen
+
+      - run: npm ci
+
+      - name: Install Apple Distribution certificate, provisioning profile, and API key
+        shell: bash
+        env:
+          IOS_APP_STORE_CONNECT_API_KEY_BASE64: ${{ secrets.IOS_APP_STORE_CONNECT_API_KEY_BASE64 }}
+          IOS_APP_STORE_CONNECT_KEY_ID: ${{ secrets.IOS_APP_STORE_CONNECT_KEY_ID }}
+          IOS_DISTRIBUTION_CERTIFICATE_BASE64: ${{ secrets.IOS_DISTRIBUTION_CERTIFICATE_BASE64 }}
+          IOS_DISTRIBUTION_CERTIFICATE_PASSWORD: ${{ secrets.IOS_DISTRIBUTION_CERTIFICATE_PASSWORD }}
+          IOS_PROVISIONING_PROFILE_BASE64: ${{ secrets.IOS_PROVISIONING_PROFILE_BASE64 }}
+        run: |
+          set -euo pipefail
+          KEYCHAIN_PATH="$RUNNER_TEMP/ios-signing.keychain-db"
+          KEYCHAIN_PASS=$(openssl rand -hex 24)
+
+          security create-keychain -p "$KEYCHAIN_PASS" "$KEYCHAIN_PATH"
+          security set-keychain-settings -lut 3600 "$KEYCHAIN_PATH"
+          security unlock-keychain -p "$KEYCHAIN_PASS" "$KEYCHAIN_PATH"
+          security list-keychain -d user -s "$KEYCHAIN_PATH" login.keychain-db
+          security default-keychain -d user -s "$KEYCHAIN_PATH"
+
+          printf '%s' "$IOS_DISTRIBUTION_CERTIFICATE_BASE64" | base64 --decode > "$RUNNER_TEMP/dist.p12"
+          security import "$RUNNER_TEMP/dist.p12" \
+            -k "$KEYCHAIN_PATH" \
+            -P "$IOS_DISTRIBUTION_CERTIFICATE_PASSWORD" \
+            -A -T /usr/bin/codesign -T /usr/bin/security
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$KEYCHAIN_PASS" "$KEYCHAIN_PATH"
+
+          SIGNING_IDENTITY=$(security find-identity -v -p codesigning "$KEYCHAIN_PATH" \
+            | sed -n 's/.*"\(Apple Distribution:[^"]*\)".*/\1/p' | head -1)
+          [ -n "$SIGNING_IDENTITY" ] || { echo "::error::No 'Apple Distribution' signing identity found in IOS_DISTRIBUTION_CERTIFICATE_BASE64"; exit 1; }
+
+          printf '%s' "$IOS_PROVISIONING_PROFILE_BASE64" | base64 --decode > "$RUNNER_TEMP/profile.mobileprovision"
+          security cms -D -i "$RUNNER_TEMP/profile.mobileprovision" > "$RUNNER_TEMP/profile.plist"
+
+          PROFILE_UUID=$(/usr/libexec/PlistBuddy -c "Print :UUID" "$RUNNER_TEMP/profile.plist")
+          PROFILE_NAME=$(/usr/libexec/PlistBuddy -c "Print :Name" "$RUNNER_TEMP/profile.plist")
+          TEAM_ID=$(/usr/libexec/PlistBuddy -c "Print :TeamIdentifier:0" "$RUNNER_TEMP/profile.plist")
+          APP_ID=$(/usr/libexec/PlistBuddy -c "Print :Entitlements:application-identifier" "$RUNNER_TEMP/profile.plist")
+
+          expected_app_id="${TEAM_ID}.com.glazecalcapp.vault"
+          [ "$APP_ID" = "$expected_app_id" ] || { echo "::error::Provisioning profile is for '$APP_ID', expected '$expected_app_id'"; exit 1; }
+
+          mkdir -p "$HOME/Library/MobileDevice/Provisioning Profiles"
+          cp "$RUNNER_TEMP/profile.mobileprovision" "$HOME/Library/MobileDevice/Provisioning Profiles/${PROFILE_UUID}.mobileprovision"
+
+          mkdir -p "$HOME/.appstoreconnect/private_keys"
+          API_KEY_PATH="$HOME/.appstoreconnect/private_keys/AuthKey_${IOS_APP_STORE_CONNECT_KEY_ID}.p8"
+          printf '%s' "$IOS_APP_STORE_CONNECT_API_KEY_BASE64" | base64 --decode > "$API_KEY_PATH"
+          chmod 600 "$API_KEY_PATH"
+
+          echo "Installed identity='$SIGNING_IDENTITY', profile='$PROFILE_NAME' ($PROFILE_UUID), team='$TEAM_ID'"
+          {
+            echo "KEYCHAIN_PATH=$KEYCHAIN_PATH"
+            echo "SIGNING_IDENTITY=$SIGNING_IDENTITY"
+            echo "PROFILE_UUID=$PROFILE_UUID"
+            echo "PROFILE_NAME=$PROFILE_NAME"
+            echo "TEAM_ID=$TEAM_ID"
+            echo "API_KEY_PATH=$API_KEY_PATH"
+          } >> "$GITHUB_ENV"
+
+      - name: Initialize and patch iOS Xcode project for manual release signing
+        shell: bash
+        env:
+          APPLE_DEVELOPMENT_TEAM: ${{ env.TEAM_ID }}
+          APPLE_TEAM_ID: ${{ env.TEAM_ID }}
+          IOS_SIGN_MANUAL: '1'
+          IOS_CODE_SIGN_IDENTITY: ${{ env.SIGNING_IDENTITY }}
+          IOS_PROVISIONING_PROFILE_SPECIFIER: ${{ env.PROFILE_NAME }}
+        run: |
+          set -euo pipefail
+          npx tauri ios init --ci
+          node crates/app/mobile/patch.cjs ios
+
+      - name: Build and export signed iOS .ipa
+        shell: bash
+        env:
+          APPLE_DEVELOPMENT_TEAM: ${{ env.TEAM_ID }}
+          APPLE_API_KEY: ${{ secrets.IOS_APP_STORE_CONNECT_KEY_ID }}
+          APPLE_API_ISSUER: ${{ secrets.IOS_APP_STORE_CONNECT_ISSUER_ID }}
+          APPLE_API_KEY_PATH: ${{ env.API_KEY_PATH }}
+        run: |
+          set -uo pipefail
+          args=(--ci --target aarch64 --export-method app-store-connect --build-number "$BUILD_NUMBER")
+          if [ "$REVIEW_DEMO" = "true" ]; then
+            echo "::notice::Building with --features review-demo (App Store Review sample vault enabled)"
+            args+=(--features review-demo)
+          fi
+
+          npx tauri ios build "${args[@]}" 2>&1 | tee build.log
+          tauri_status=$?
+
+          ipa=$(find crates/app/gen/apple/build "$HOME/Library/Developer/Xcode/DerivedData" -name '*.ipa' 2>/dev/null | head -1 || true)
+          if [ -z "$ipa" ]; then
+            archive=$(find crates/app/gen/apple/build "$HOME/Library/Developer/Xcode/DerivedData" -name '*.xcarchive' 2>/dev/null | head -1 || true)
+            if [ -n "$archive" ]; then
+              echo "Tauri build exited $tauri_status with archive at $archive; exporting .ipa with manual ExportOptions.plist..."
+              cat > "$RUNNER_TEMP/ExportOptions.plist" <<EOF
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0">
+          <dict>
+            <key>method</key>
+            <string>app-store-connect</string>
+            <key>signingStyle</key>
+            <string>manual</string>
+            <key>signingCertificate</key>
+            <string>Apple Distribution</string>
+            <key>teamID</key>
+            <string>${TEAM_ID}</string>
+            <key>uploadSymbols</key>
+            <true/>
+            <key>provisioningProfiles</key>
+            <dict>
+              <key>com.glazecalcapp.vault</key>
+              <string>${PROFILE_NAME}</string>
+            </dict>
+          </dict>
+          </plist>
+          EOF
+              xcodebuild -exportArchive \
+                -archivePath "$archive" \
+                -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist" \
+                -exportPath "$RUNNER_TEMP/ipa-export" 2>&1 | tee -a build.log || {
+                node .github/annotate.cjs build.log "xcodebuild -exportArchive failed"
+                exit 1
+              }
+              ipa=$(find "$RUNNER_TEMP/ipa-export" -name '*.ipa' 2>/dev/null | head -1 || true)
+            fi
+          fi
+
+          if [ -z "$ipa" ]; then
+            node .github/annotate.cjs build.log "tauri ios build failed (no .ipa produced)"
+            exit 1
+          fi
+          echo "Built signed IPA: $ipa"
+          echo "IPA_PATH=$ipa" >> "$GITHUB_ENV"
+
+      - name: Verify signed .ipa metadata, privacy manifest, icon, and code signature
+        shell: bash
+        run: |
+          set -euo pipefail
+          rm -rf "$RUNNER_TEMP/ipa-verify"
+          unzip -q "$IPA_PATH" -d "$RUNNER_TEMP/ipa-verify"
+          app=$(find "$RUNNER_TEMP/ipa-verify/Payload" -maxdepth 1 -name '*.app' | head -1)
+          [ -n "$app" ] || { echo "::error::No .app bundle inside $IPA_PATH"; exit 1; }
+          plist="$app/Info.plist"
+
+          bundle_id=$(/usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$plist")
+          short_ver=$(/usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "$plist")
+          build_ver=$(/usr/libexec/PlistBuddy -c "Print :CFBundleVersion" "$plist")
+          echo "Verified app bundle: id=$bundle_id short=$short_ver build=$build_ver"
+
+          [ "$bundle_id" = "com.glazecalcapp.vault" ] || { echo "::error::Wrong CFBundleIdentifier: $bundle_id"; exit 1; }
+          [ "$short_ver" = "$APP_VERSION" ] || { echo "::error::CFBundleShortVersionString ($short_ver) != $APP_VERSION"; exit 1; }
+          [ "$build_ver" = "$BUILD_NUMBER" ] || { echo "::error::CFBundleVersion ($build_ver) != $BUILD_NUMBER"; exit 1; }
+
+          for key in NSCameraUsageDescription NSLocalNetworkUsageDescription NSBonjourServices; do
+            /usr/libexec/PlistBuddy -c "Print :$key" "$plist" > /dev/null || { echo "::error::$key missing from $plist"; exit 1; }
+          done
+          test -f "$app/PrivacyInfo.xcprivacy" || { echo "::error::PrivacyInfo.xcprivacy missing from $app"; exit 1; }
+          test -f "$app/embedded.mobileprovision" || { echo "::error::embedded.mobileprovision missing from $app"; exit 1; }
+
+          alpha=$(sips -g hasAlpha crates/app/icons/ios-1024.png | awk '/hasAlpha:/ {print $2}')
+          [ "$alpha" = "no" ] || { echo "::error::crates/app/icons/ios-1024.png has an alpha channel ($alpha)"; exit 1; }
+
+          codesign --verify --deep --strict --verbose=2 "$app"
+
+      - name: Upload .ipa to TestFlight
+        if: env.UPLOAD_TESTFLIGHT == 'true'
+        shell: bash
+        env:
+          IOS_APP_STORE_CONNECT_KEY_ID: ${{ secrets.IOS_APP_STORE_CONNECT_KEY_ID }}
+          IOS_APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.IOS_APP_STORE_CONNECT_ISSUER_ID }}
+        run: |
+          set -euo pipefail
+          xcrun altool --upload-app \
+            --type ios \
+            --file "$IPA_PATH" \
+            --apiKey "$IOS_APP_STORE_CONNECT_KEY_ID" \
+            --apiIssuer "$IOS_APP_STORE_CONNECT_ISSUER_ID"
+
+      - name: Write job summary
+        shell: bash
+        run: |
+          {
+            echo "### iOS TestFlight Build"
+            echo ""
+            echo "- **Ref:** \`$GITHUB_REF_NAME\`"
+            echo "- **Version:** \`$APP_VERSION\` (build \`$BUILD_NUMBER\`)"
+            echo "- **Review demo mode (\`--features review-demo\`):** \`$REVIEW_DEMO\`"
+            echo "- **Uploaded to TestFlight:** \`$UPLOAD_TESTFLIGHT\`"
+            if [ "$UPLOAD_TESTFLIGHT" = "true" ]; then
+              echo ""
+              echo "Next in **App Store Connect → TestFlight**: wait ~5–15 min for Apple processing. If \`ITSAppUsesNonExemptEncryption\` is not yet set in \`crates/app/Info.ios.plist\`, complete the **Manage Compliance** prompt once export counsel confirms the classification, then add testers and run the physical-device checklist in \`docs/mobile-releasing.md\`."
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Clean up temporary signing files
+        if: always()
+        shell: bash
+        run: |
+          if [ -n "${KEYCHAIN_PATH:-}" ]; then
+            security delete-keychain "$KEYCHAIN_PATH" 2>/dev/null || true
+          fi
+          if [ -n "${PROFILE_UUID:-}" ]; then
+            rm -f "$HOME/Library/MobileDevice/Provisioning Profiles/${PROFILE_UUID}.mobileprovision"
+          fi
+          if [ -n "${API_KEY_PATH:-}" ]; then
+            rm -f "$API_KEY_PATH"
+          fi
+          rm -f "$RUNNER_TEMP/dist.p12" "$RUNNER_TEMP/profile.mobileprovision" "$RUNNER_TEMP/profile.plist" "$RUNNER_TEMP/ExportOptions.plist"
+          rm -rf "$RUNNER_TEMP/ipa-verify" "$RUNNER_TEMP/ipa-export"

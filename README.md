@@ -116,9 +116,27 @@ that encrypt and store data are built optimized, as they are for `tauri dev`.
 Every push runs the checks and end-to-end suites above on macOS, Windows and Linux, installs and
 exercises `hostd` as a real system service on all three, builds and tests the mobile apps on an
 Android emulator and iOS simulator, and builds + smoke-tests unsigned desktop installers, which
-are kept for two weeks as run artifacts. Pushing a `v*` tag builds a signed draft release with the
-updater's `latest.json`. [docs/releasing.md](docs/releasing.md) covers the updater key, Apple and
-Windows signing, and the release steps.
+are kept for two weeks as run artifacts.
+
+- **Desktop releases (`v*` tags):** Pushing a `v*` tag triggers [release.yml](.github/workflows/release.yml)
+  to build a signed draft GitHub release with the updater's `latest.json`. [docs/releasing.md](docs/releasing.md)
+  covers the updater key, Apple and Windows signing, and release steps.
+- **iOS TestFlight releases (`ios-*` tags or manual dispatch):**
+  1. Ensure the GitHub `release` environment allows `ios-*` tags (one-time: `bash scripts/release/github-setup.sh`)
+     and has the iOS signing secrets (`bash scripts/release/set-secrets.sh list`).
+  2. **Normal TestFlight build:** tag the commit and push (the `0.1.0` prefix must match `package.json` / `Cargo.toml`):
+     ```sh
+     git tag ios-0.1.0-1 && git push origin ios-0.1.0-1
+     ```
+     Then approve the `release` deployment in GitHub Actions (**Review deployments**). [ios-testflight.yml](.github/workflows/ios-testflight.yml)
+     builds a signed `.ipa` (with an automatic monotonic `CFBundleVersion` and opaque 1024×1024 icon)
+     and uploads it to TestFlight via the App Store Connect API, without triggering desktop releases.
+  3. **App Store Review build (sample vault enabled):** in GitHub Actions → **iOS TestFlight** →
+     **Run workflow**, select an `ios-*` (or `v*`) tag in **Use workflow from**, check
+     **`review_demo`** (`--features review-demo`), and approve the deployment. Never use `review_demo`
+     for normal customer builds.
+  See [docs/mobile-releasing.md](docs/mobile-releasing.md) for the full store setup, export compliance
+  checklist, and physical-device TestFlight verification steps.
 
 ## License
 

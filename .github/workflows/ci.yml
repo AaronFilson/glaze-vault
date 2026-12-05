@@ -281,6 +281,9 @@ jobs:
           done
           app=$(dirname "$plist")
           test -f "$app/PrivacyInfo.xcprivacy" || { echo "::error::PrivacyInfo.xcprivacy is missing from $app"; exit 1; }
+          test -f crates/app/gen/apple/Assets.xcassets/AppIcon.appiconset/AppIcon-1024.png || { echo "::error::AppIcon-1024.png missing from iOS asset catalog"; exit 1; }
+          alpha=$(sips -g hasAlpha crates/app/gen/apple/Assets.xcassets/AppIcon.appiconset/AppIcon-1024.png | awk '/hasAlpha:/ {print $2}')
+          [ "$alpha" = "no" ] || { echo "::error::iOS AppIcon-1024.png must not have an alpha channel ($alpha)"; exit 1; }
 
       - name: Android manifest's camera is optional
         if: matrix.name == 'Android APK'
