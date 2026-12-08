@@ -62,7 +62,7 @@ jobs:
           done
           # The Key ID names the .p8 file, so anything but Apple's 10-character ID (a pasted path,
           # say) breaks later steps with a less helpful error.
-          [[ "$IOS_APP_STORE_CONNECT_KEY_ID" =~ ^[A-Z0-9]{10}$ ]] || { echo "::error::IOS_APP_STORE_CONNECT_KEY_ID is not a 10-character Key ID (like 533QYBS2FA)"; exit 1; }
+          [[ "$IOS_APP_STORE_CONNECT_KEY_ID" =~ ^[A-Z0-9]{10}$ ]] || { echo "::error::IOS_APP_STORE_CONNECT_KEY_ID is not a 10-character Key ID (like 2X9R4H7K8P)"; exit 1; }
           [[ "$IOS_APP_STORE_CONNECT_ISSUER_ID" =~ ^[0-9a-fA-F-]{36}$ ]] || { echo "::error::IOS_APP_STORE_CONNECT_ISSUER_ID is not an Issuer ID (a UUID)"; exit 1; }
 
           npm_version=$(node -p "require('./package.json').version")
@@ -78,10 +78,13 @@ jobs:
           elif [[ "$GITHUB_REF_NAME" =~ ^v([0-9]+\.[0-9]+\.[0-9]+)$ ]]; then
             tag_version="${BASH_REMATCH[1]}"
             [ "$tag_version" = "$npm_version" ] || { echo "::error::Tag $GITHUB_REF_NAME version ($tag_version) does not match package.json ($npm_version)"; exit 1; }
+          else
+            echo "::error::iOS TestFlight must run from an ios-X.Y.Z* or vX.Y.Z tag, got '$GITHUB_REF_NAME'"
+            exit 1
           fi
           echo "APP_VERSION=$npm_version" >> "$GITHUB_ENV"
 
-      - uses: actions/setup-node@v5
+      - uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
           cache: npm
@@ -296,7 +299,7 @@ jobs:
             echo "- **Uploaded to TestFlight:** \`$UPLOAD_TESTFLIGHT\`"
             if [ "$UPLOAD_TESTFLIGHT" = "true" ]; then
               echo ""
-              echo "Next in **App Store Connect → TestFlight**: wait ~5–15 min for Apple processing. If \`ITSAppUsesNonExemptEncryption\` is not yet set in \`crates/app/Info.ios.plist\`, complete the **Manage Compliance** prompt once export counsel confirms the classification, then add testers and run the physical-device checklist in \`docs/mobile-releasing.md\`."
+              echo "Next in **App Store Connect → TestFlight**: wait ~5–15 min for Apple processing, complete the **Missing Compliance → Manage** prompt if shown, assign your testing group, and run the physical-device checklist in \`docs/mobile-releasing.md\`."
             fi
           } >> "$GITHUB_STEP_SUMMARY"
 
