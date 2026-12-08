@@ -28,7 +28,7 @@ zeroize = "1.9.1"
 
 # DPAPI for the host's key on Windows (vault/host_key.rs).
 [target.'cfg(windows)'.dependencies]
-windows-sys = { version = "0.61.2", features = ["Win32_Foundation", "Win32_Security", "Win32_Security_Cryptography"] }
+windows-sys = { version = "0.101.0", features = ["Win32_Foundation", "Win32_Security", "Win32_Security_Cryptography"] }
 
 [features]
 # Argon2id at its cheapest, for the tests of crates that build on this one (crates/sync). Never in
