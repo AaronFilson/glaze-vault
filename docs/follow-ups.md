@@ -7,11 +7,11 @@ Work decided on but not done yet, with the reason it waits.
 - **Export classification** ([ADR 3](adr/0003-encryption-and-keys.md)): confirm with export
   counsel before the first customer release.
 - **Signing and app store accounts** ([docs/releasing.md](releasing.md),
-  [docs/mobile-releasing.md](mobile-releasing.md)): upload the updater's private key to the GitHub
-  `release` environment (its public half is already committed in `crates/app/tauri.conf.json`);
-  enroll in Apple Developer Program (macOS Developer ID + notarization, and iOS App Store /
-  TestFlight), Azure Artifact Signing for Windows, and Google Play Console, then finish store
-  listings and privacy/export answers ([phase 3 stage 9](plans/phase-3-mobile.md#7-staged-delivery)).
+  [docs/mobile-releasing.md](mobile-releasing.md)): the Tauri updater key, Apple Developer Program
+  enrollment, App Store Connect iOS app record, and signed iOS TestFlight CI pipeline are live;
+  still needed are macOS Developer ID + notarization secrets, Azure Artifact Signing for Windows,
+  Google Play Console setup, and final store listings + privacy/export compliance sign-off
+  ([phase 3 stage 9](plans/phase-3-mobile.md#7-staged-delivery)).
 
 ## Next for one person ([ADR 6](adr/0006-one-person-first.md))
 

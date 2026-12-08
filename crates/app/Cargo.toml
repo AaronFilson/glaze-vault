@@ -40,7 +40,7 @@ objc2-foundation = { version = "0.3.2", default-features = false, features = ["s
 
 # Android: writing a backup where the system's file picker points, a content:// address.
 [target.'cfg(target_os = "android")'.dependencies]
-tauri-plugin-fs = "2.7.1"
+tauri-plugin-fs = "2.8.0"
 
 # Phones: scanning the admin's QR code to join.
 [target.'cfg(any(target_os = "android", target_os = "ios"))'.dependencies]
