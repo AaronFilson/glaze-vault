@@ -2,19 +2,19 @@
 # Checks an Apple Distribution .p12 and its password the way CI does (`security import` into a
 # throwaway keychain), and only if that works, puts both into the GitHub `release` environment
 # from that same file and that same typed password, so the pair cannot mismatch.
-#   bash scripts/release/ios-cert-secrets.sh [path/to/dist.p12]
+#   bash scripts/release/ios-cert-secrets.sh path/to/dist.p12
 # Touches only IOS_DISTRIBUTION_CERTIFICATE_BASE64 and IOS_DISTRIBUTION_CERTIFICATE_PASSWORD.
 # Use it when the iOS TestFlight run fails with "MAC verification failed during PKCS12 import",
 # or after re-exporting the certificate (it expires 2027-12-01). See docs/mobile-releasing.md.
 set -euo pipefail
 
-p12=${1:-$HOME/Documents/glazevaultcert.p12}
+p12=${1:?give the Apple Distribution .p12: ios-cert-secrets.sh dist.p12}
 [ -f "$p12" ] || { echo "No .p12 at $p12" >&2; exit 1; }
 
 # gh: as in set-secrets.sh. A stale GITHUB_TOKEN would override gh's own login, so it is dropped.
 unset GITHUB_TOKEN
 gh=${GH:-$(command -v gh || ls -d "$HOME"/gh_*/bin/gh 2>/dev/null | tail -1 || true)}
-[ -n "$gh" ] || { echo "Can't find gh: install it or run with GH=/path/to/gh" >&2; exit 1; }
+[ -n "$gh" ] && [ -x "${gh%% *}" -o -n "$(command -v "${gh%% *}")" ] || { echo "Can't find gh: install it or run with GH=/path/to/gh" >&2; exit 1; }
 $gh auth status >/dev/null 2>&1 || { echo "gh isn't logged in: run '$gh auth login' first" >&2; exit 1; }
 repo=${REPO:-AaronFilson/glaze-vault}
 

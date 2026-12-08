@@ -5,8 +5,10 @@ users with proprietary recipes, built on [Glazecalc](https://github.com/AaronFil
 glaze and clay-body chemistry. No account, no cloud, nothing to install on a computer but the app.
 
 > Pre-release: feature-complete across solo vaults, shared studio vaults, blind LAN sync (`hostd`),
-> and iOS/Android mobile builds, awaiting release signing keys and export-classification review
-> ([docs/releasing.md](docs/releasing.md), [docs/follow-ups.md](docs/follow-ups.md)).
+> and iOS/Android mobile builds. The Tauri updater key and signed iOS TestFlight pipeline are live;
+> physical-device verification, desktop/Google Play store signing, and export-classification review
+> remain before public release ([docs/releasing.md](docs/releasing.md),
+> [docs/mobile-releasing.md](docs/mobile-releasing.md), [docs/follow-ups.md](docs/follow-ups.md)).
 >
 > Built today: glaze and clay-body chemistry (184 standard materials, 41 additives, zero-flux bodies
 > and slips), your own materials with clay data sheets and side-by-side comparison, revisions and
@@ -37,6 +39,7 @@ glaze and clay-body chemistry. No account, no cloud, nothing to install on a com
     lib/core/           @glazecalc/core git submodule: stateless glaze and clay-body chemistry
     lib/catalog/        @glazecalc/catalog git submodule: tables, English wording and standard materials
     e2e/                end-to-end test runner and scenarios (desktop, LAN and mobile)
+    scripts/release/    release environment setup and signing-secret helpers
     docs/adr/           architecture decision records
     docs/user/          the user guide
     docs/follow-ups.md  work decided on but not done yet
@@ -122,15 +125,21 @@ are kept for two weeks as run artifacts.
   to build a signed draft GitHub release with the updater's `latest.json`. [docs/releasing.md](docs/releasing.md)
   covers the updater key, Apple and Windows signing, and release steps.
 - **iOS TestFlight releases (`ios-*` tags or manual dispatch):**
-  1. Ensure the GitHub `release` environment allows `ios-*` tags (one-time: `bash scripts/release/github-setup.sh`)
-     and has the iOS signing secrets (`bash scripts/release/set-secrets.sh list`).
+  1. One-time setup: create the iOS app record for `com.glazecalcapp.vault` in App Store Connect,
+     run `bash scripts/release/github-setup.sh` so the `release` environment and tag ruleset allow
+     `ios-*` tags, and load the 6 `IOS_*` secrets using an App Store Connect **Team Key**
+     (`bash scripts/release/set-secrets.sh ios ...`, or `bash scripts/release/ios-cert-secrets.sh dist.p12`
+     when rotating the distribution `.p12`; check with `bash scripts/release/set-secrets.sh list`).
   2. **Normal TestFlight build:** tag the commit and push (the `0.1.0` prefix must match `package.json` / `Cargo.toml`):
      ```sh
      git tag ios-0.1.0-1 && git push origin ios-0.1.0-1
      ```
      Then approve the `release` deployment in GitHub Actions (**Review deployments**). [ios-testflight.yml](.github/workflows/ios-testflight.yml)
-     builds a signed `.ipa` (with an automatic monotonic `CFBundleVersion` and opaque 1024×1024 icon)
-     and uploads it to TestFlight via the App Store Connect API, without triggering desktop releases.
+     builds a signed `.ipa` (reading `CFBundleShortVersionString` from `package.json` and setting
+     `CFBundleVersion` to the GitHub run number or optional `build_number` input), verifies its
+     bundle metadata, permission keys, `PrivacyInfo.xcprivacy`, opaque 1024×1024 icon, and code
+     signature, and uploads it to TestFlight via `xcrun altool` without triggering desktop releases.
+     Clear TestFlight's **Missing Compliance** prompt in App Store Connect once Apple finishes processing.
   3. **App Store Review build (sample vault enabled):** in GitHub Actions → **iOS TestFlight** →
      **Run workflow**, select an `ios-*` (or `v*`) tag in **Use workflow from**, check
      **`review_demo`** (`--features review-demo`), and approve the deployment. Never use `review_demo`

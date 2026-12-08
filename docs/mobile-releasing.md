@@ -96,14 +96,28 @@ Glaze Vault's bundle identifier is **`com.glazecalcapp.vault`** ([crates/app/tau
    copy.
 3. Create an **App Store** provisioning profile for `com.glazecalcapp.vault` using that
    distribution certificate, and download the `.mobileprovision` file.
-4. In **App Store Connect → Users and Access → Integrations → App Store Connect API**, generate a
-   Team Key with **App Manager** role, download the `.p8` file (can only be downloaded once!), and
-   note the **Key ID** and **Issuer ID**.
+4. In **App Store Connect → Users and Access → Integrations → App Store Connect API → Team Keys**,
+   generate a **Team Key** with **App Manager** (or **Admin**) role, download the `.p8` file (can
+   only be downloaded once!), and note the **Key ID** (10 characters) and **Issuer ID** (the
+   36-character UUID shown above the keys table).
+   - **Individual accounts:** still use the **Team Keys** tab (not an *Individual* API key under
+     your user profile—Individual keys have no Issuer ID and do not work with
+     `xcrun altool --apiIssuer`).
 5. Put these into the GitHub `release` environment:
 
    ```sh
    bash scripts/release/set-secrets.sh ios api-key.p8 dist.p12 appstore.mobileprovision
    ```
+
+   - To update a single secret later without re-uploading everything:
+     ```sh
+     printf '%s' '<VALUE>' | gh secret set <SECRET_NAME> --repo AaronFilson/glaze-vault --env release
+     ```
+   - To verify the `.p8` + Key ID + Issuer ID locally before waiting on a CI build (with
+     `AuthKey_<KEY_ID>.p8` in `~/.appstoreconnect/private_keys/`, `chmod 600`):
+     ```sh
+     xcrun altool --list-apps --apiKey "<KEY_ID>" --apiIssuer "<ISSUER_UUID>"
+     ```
 
 6. Make sure the GitHub `release` environment allows `ios-*` tags (safe to re-run):
 
@@ -111,29 +125,16 @@ Glaze Vault's bundle identifier is **`com.glazecalcapp.vault`** ([crates/app/tau
    bash scripts/release/github-setup.sh
    ```
 
-### Triggering a signed iOS TestFlight build
-
-[.github/workflows/ios-testflight.yml](../.github/workflows/ios-testflight.yml) builds a signed
-release `.ipa` (using manual signing from the `release` secrets, the full-bleed opaque
-[ios-1024.png](../crates/app/icons/ios-1024.png) icon, and `github.run_number` as `CFBundleVersion`)
-and uploads it to TestFlight via `xcrun altool` without triggering desktop releases:
-
-- **Normal TestFlight build:** push an `ios-<version>-<n>` tag matching `package.json` / `Cargo.toml`,
-  then click **Review deployments → Approve and deploy** in GitHub Actions:
-  ```sh
-  git tag ios-0.1.0-1 && git push origin ios-0.1.0-1
-  ```
-- **App Store Review build (sample vault enabled):** in GitHub Actions → **iOS TestFlight** →
-  **Run workflow**, pick an `ios-*` (or `v*`) tag in **Use workflow from**, enable **`review_demo`**
-  (passes `--features review-demo`), and approve the deployment.
-- **`MAC verification failed during PKCS12 import` in CI:** the stored certificate and password
-  don't match. Run `bash scripts/release/ios-cert-secrets.sh [dist.p12]`. It tests the pair with
-  `security import` locally, as CI does, and replaces both secrets only if that works.
-- **Compliance prompt in TestFlight:** until export counsel confirms the classification and
-  `ITSAppUsesNonExemptEncryption` is added to [crates/app/Info.ios.plist](../crates/app/Info.ios.plist),
-  App Store Connect will show a **Manage Compliance** prompt on newly uploaded TestFlight builds.
-
 ### App Store Connect record & pre-filled answers
+
+Create the iOS app record in **App Store Connect → Apps → `+` → New App** (platform **iOS**,
+Bundle ID **`com.glazecalcapp.vault`**, SKU e.g. `glaze-vault`) **before** pushing your first
+`ios-*` tag—registering the Bundle ID in the Developer portal alone is not enough, and without the
+App Store Connect app record `xcrun altool` fails with
+`Cannot determine the Apple ID from Bundle ID 'com.glazecalcapp.vault' and platform 'IOS'`. The
+rest of the store listing below (screenshots, description, App Privacy, DSA declaration, and
+review notes) can stay blank during internal TestFlight and only needs to be completed before
+App Store Review:
 
 1. **App Information:**
    - **Name:** `Glaze Vault`
@@ -141,8 +142,11 @@ and uploads it to TestFlight via `xcrun altool` without triggering desktop relea
    - **Category:** Productivity (Primary) / Utilities or Reference (Secondary)
    - **Privacy Policy URL:** `https://github.com/AaronFilson/glaze-vault/blob/main/PRIVACY.md`
    - **Support URL:** `https://github.com/AaronFilson/glaze-vault/issues`
-2. **App Privacy:** Choose **No, we do not collect data from this app** (*Data Not Collected*). This
-   matches [PRIVACY.md](../PRIVACY.md) and
+   - **App Encryption Documentation:** leave blank unless distributing on the App Store in France
+     (requires a French ANSSI declaration); Glaze Vault uses only standard published algorithms, so
+     no U.S. BIS CCATS upload is needed.
+2. **App Privacy:** Choose **No, we do not collect data from this app** (*Data Not Collected*),
+   then click **Publish**. This matches [PRIVACY.md](../PRIVACY.md) and
    [crates/app/mobile/ios/PrivacyInfo.xcprivacy](../crates/app/mobile/ios/PrivacyInfo.xcprivacy).
 3. **Privacy Manifest:** Already bundled automatically by
    [crates/app/mobile/patch.cjs](../crates/app/mobile/patch.cjs) (`PrivacyInfo.xcprivacy` declares
@@ -170,6 +174,33 @@ and uploads it to TestFlight via `xcrun altool` without triggering desktop relea
      >
      > **Local Network permission:** Used only when a user joins a shared vault hosted on their own
      > local network (`_glazevault._tcp` over TLS 1.3). Standalone vaults never use the network.
+
+### Triggering a signed iOS TestFlight build
+
+[.github/workflows/ios-testflight.yml](../.github/workflows/ios-testflight.yml) builds a signed
+release `.ipa` (using manual signing from the `release` secrets, the full-bleed opaque
+[ios-1024.png](../crates/app/icons/ios-1024.png) icon, `package.json` as
+`CFBundleShortVersionString`, and `github.run_number` as `CFBundleVersion`) and uploads it to
+TestFlight via `xcrun altool` without triggering desktop releases:
+
+- **Normal TestFlight build:** push an `ios-<version>-<n>` tag matching `package.json` / `Cargo.toml`,
+  then click **Review deployments → Approve and deploy** in GitHub Actions:
+  ```sh
+  git tag ios-0.1.0-1 && git push origin ios-0.1.0-1
+  ```
+- **App Store Review build (sample vault enabled):** in GitHub Actions → **iOS TestFlight** →
+  **Run workflow**, pick an `ios-*` (or `v*`) tag in **Use workflow from**, enable **`review_demo`**
+  (passes `--features review-demo`), and approve the deployment.
+- **`MAC verification failed during PKCS12 import` in CI:** the stored certificate and password
+  don't match. Run `bash scripts/release/ios-cert-secrets.sh dist.p12`. It tests the pair with
+  `security import` locally, as CI does, and replaces both secrets only if that works.
+- **Compliance prompt in TestFlight (`Missing Compliance → Manage`):** until export counsel
+  confirms the final public-release classification (Step 4 above), newly uploaded TestFlight builds
+  wait on the **Manage** prompt. Technically, Glaze Vault implements **"Standard encryption
+  algorithms instead of, or in addition to, using or accessing the encryption within Apple's
+  operating system"** (no proprietary algorithms); answering **No** to French App Store
+  availability clears TestFlight immediately without uploading an ANSSI declaration to **App
+  Encryption Documentation**.
 
 ### TestFlight physical-device verification checklist
 
