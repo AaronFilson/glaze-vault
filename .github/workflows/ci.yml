@@ -166,7 +166,7 @@ jobs:
         include:
           - name: Android APK
             os: ubuntu-latest
-            targets: aarch64-linux-android,x86_64-linux-android
+            targets: aarch64-linux-android,armv7-linux-androideabi,x86_64-linux-android
             cache_key: mobile-android-apk
           - name: Android E2E
             os: ubuntu-latest
@@ -229,6 +229,14 @@ jobs:
             echo "AR_aarch64_linux_android=$bin/llvm-ar"
             echo "RANLIB_aarch64_linux_android=$bin/llvm-ranlib"
             echo "CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER=$bin/aarch64-linux-android24-clang"
+            echo "CC_armv7_linux_androideabi=$bin/armv7a-linux-androideabi24-clang"
+            echo "AR_armv7_linux_androideabi=$bin/llvm-ar"
+            echo "RANLIB_armv7_linux_androideabi=$bin/llvm-ranlib"
+            echo "CARGO_TARGET_ARMV7_LINUX_ANDROIDEABI_LINKER=$bin/armv7a-linux-androideabi24-clang"
+            echo "CC_x86_64_linux_android=$bin/x86_64-linux-android24-clang"
+            echo "AR_x86_64_linux_android=$bin/llvm-ar"
+            echo "RANLIB_x86_64_linux_android=$bin/llvm-ranlib"
+            echo "CARGO_TARGET_X86_64_LINUX_ANDROID_LINKER=$bin/x86_64-linux-android24-clang"
           } >> "$GITHUB_ENV"
           echo "$bin" >> "$GITHUB_PATH"
 
@@ -249,7 +257,7 @@ jobs:
           set -o pipefail
           npx tauri android init --ci
           node crates/app/mobile/patch.cjs android
-          npx tauri android build --ci --apk --target aarch64 x86_64 2>&1 | tee build.log || {
+          npx tauri android build --ci --apk --target aarch64 armv7 x86_64 2>&1 | tee build.log || {
             node .github/annotate.cjs build.log "tauri android build failed"
             exit 1
           }
@@ -285,10 +293,64 @@ jobs:
           alpha=$(sips -g hasAlpha crates/app/gen/apple/Assets.xcassets/AppIcon.appiconset/AppIcon-1024.png | awk '/hasAlpha:/ {print $2}')
           [ "$alpha" = "no" ] || { echo "::error::iOS AppIcon-1024.png must not have an alpha channel ($alpha)"; exit 1; }
 
-      - name: Android manifest's camera is optional
+      - name: Android manifest, launcher icons, Play graphics, and 16 KB ELF alignment
         if: matrix.name == 'Android APK'
         shell: bash
-        run: grep -q 'android.hardware.camera.any" android:required="false"' crates/app/gen/android/app/src/main/AndroidManifest.xml
+        run: |
+          set -euo pipefail
+          manifest="crates/app/gen/android/app/src/main/AndroidManifest.xml"
+          grep -q 'android.hardware.camera.any" android:required="false"' "$manifest"
+          grep -q 'android.hardware.wifi" android:required="false"' "$manifest"
+          grep -q 'android:roundIcon="@mipmap/ic_launcher_round"' "$manifest"
+          ! grep -q 'LEANBACK_LAUNCHER' "$manifest"
+          grep -q 'targetSdk = 36' crates/app/gen/android/app/build.gradle.kts
+          grep -q '#2F6F6A' crates/app/gen/android/app/src/main/res/values/ic_launcher_background.xml
+          test -f crates/app/gen/android/app/src/main/res/mipmap-xxxhdpi/ic_launcher_monochrome.png
+
+          apk=$(find crates/app/gen/android/app/build/outputs/apk -name '*.apk' | head -1)
+          test -n "$apk" || { echo "::error::No release APK found"; exit 1; }
+          rm -rf "$RUNNER_TEMP/apk-verify"
+          unzip -q "$apk" -d "$RUNNER_TEMP/apk-verify"
+          node -e '
+            const fs = require("node:fs"), path = require("node:path");
+            for (const [f, w, h] of [
+              ["crates/app/icons/play-512.png", 512, 512],
+              ["crates/app/icons/play-feature-1024x500.png", 1024, 500],
+            ]) {
+              const b = fs.readFileSync(f);
+              if (b.readUInt32BE(16) !== w || b.readUInt32BE(20) !== h) {
+                throw new Error(`${f} has wrong dimensions`);
+              }
+            }
+            const root = process.argv[1];
+            let checked = 0;
+            for (const abi of ["arm64-v8a", "x86_64"]) {
+              const dir = path.join(root, "lib", abi);
+              if (!fs.existsSync(dir)) continue;
+              for (const file of fs.readdirSync(dir).filter((f) => f.endsWith(".so"))) {
+                const buf = fs.readFileSync(path.join(dir, file));
+                if (buf.readUInt32BE(0) !== 0x7f454c46 || buf[4] !== 2) {
+                  throw new Error(`${abi}/${file} is not a 64-bit ELF binary`);
+                }
+                const phoff = Number(buf.readBigUInt64LE(32));
+                const phentsize = buf.readUInt16LE(54);
+                const phnum = buf.readUInt16LE(56);
+                for (let i = 0; i < phnum; i++) {
+                  const off = phoff + i * phentsize;
+                  if (buf.readUInt32LE(off) === 1) {
+                    const align = Number(buf.readBigUInt64LE(off + 48));
+                    if (align < 0x4000) {
+                      throw new Error(`${abi}/${file} PT_LOAD #${i} alignment is 0x${align.toString(16)} (< 0x4000 / 16 KB)`);
+                    }
+                  }
+                }
+                checked++;
+              }
+            }
+            if (checked === 0) throw new Error("No 64-bit .so files found in release APK");
+            console.log(`Verified 16 KB ELF alignment across ${checked} 64-bit .so files.`);
+          ' "$RUNNER_TEMP/apk-verify"
+          rm -rf "$RUNNER_TEMP/apk-verify"
 
       - uses: actions/upload-artifact@v7
         if: matrix.name == 'Android APK'

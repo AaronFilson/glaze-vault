@@ -1,0 +1,7 @@
+{
+  "default": "ios-source.svg",
+  "bg_color": "#2f6f6a",
+  "android_fg": "android-fg.svg",
+  "android_fg_scale": 92,
+  "android_monochrome": "android-monochrome.svg"
+}

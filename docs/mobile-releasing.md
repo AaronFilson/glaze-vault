@@ -237,63 +237,163 @@ Glaze Vault's application ID is **`com.glazecalcapp.vault`**.
      -keyalg RSA -keysize 2048 -validity 10000
    ```
 
-2. In **Google Play Console**, create the app (`Glaze Vault`, default language English, App, Free)
-   and enroll in **Play App Signing** (recommended: Google holds the app signing key and you sign
-   `.aab` uploads with `glaze-vault-upload.jks`).
-3. Create a **Google Cloud Service Account** linked to your Play Console (**Setup → API access** or
-   Google Cloud IAM → Service Accounts → JSON key) with **Release Manager** permission for CI
-   uploads to the Internal Testing track.
-4. Store the secrets in the GitHub `release` environment:
+2. In **Google Play Console → All apps → Create app**, create the app (`Glaze Vault`, default
+   language **English (United States)**, **App**, **Free**) and accept the declarations. Google
+   Play automatically uses **Play App Signing** when you upload your first `.aab` (Google holds the
+   production app-signing key and verifies uploads signed by `glaze-vault-upload.jks`).
+3. Create a **Google Cloud Service Account** and grant it Play Console release access:
+   1. In [Google Cloud Console](https://console.cloud.google.com/), create or select a project,
+      open **APIs & Services → Library**, and **Enable** the **Google Play Android Developer API**.
+   2. Open **IAM & Admin → Service Accounts → Create service account** (e.g. `glaze-vault-play-ci`),
+      skip optional Cloud IAM project roles, open the service account's **Keys** tab → **Add key →
+      Create new key → JSON**, and save `play-service-account.json`. Copy its
+      `...@...iam.gserviceaccount.com` email address.
+   3. In **Google Play Console → Users and permissions → Invite new users** (do Step 2 first so
+      `Glaze Vault` exists in the app picker), paste that service account email, add
+      **`Glaze Vault`** under **App permissions**, check the **Releases** permissions (**Release to
+      production, exclude devices, and use Play App Signing**, **Release apps to testing tracks**,
+      and **Manage testing tracks and edit tester lists** — or **Admin** for the app), and click
+      **Invite user → Send invite** (service accounts accept immediately; if the Play API caches a
+      `403` right after inviting, wait a few minutes or toggle an app permission and save to flush
+      Play's auth cache).
+4. Make sure the GitHub `release` environment and tag ruleset allow `android-*` tags (safe to
+   re-run):
+
+   ```sh
+   bash scripts/release/github-setup.sh
+   ```
+
+5. Store and locally verify the 5 `ANDROID_*` secrets in the GitHub `release` environment:
 
    ```sh
    bash scripts/release/set-secrets.sh android glaze-vault-upload.jks play-service-account.json
    ```
 
-### Play Console declarations
+   - If you ever rotate or re-upload just the keystore secrets without touching
+     `ANDROID_PLAY_SERVICE_ACCOUNT_JSON`:
+     ```sh
+     bash scripts/release/android-keystore-secrets.sh glaze-vault-upload.jks upload
+     ```
 
-- **Trader Status (EU/UK DSA):** New Play Console accounts must submit this declaration
-  immediately. Because Glaze Vault is completely free with no in-app purchases, subscriptions, or
-  ads, declare **Non-trader** so Google Play does **not** publish your personal street address or
-  phone number (only your legal name, country, public developer contact email, and a standard
-  EU/UK notice that consumer trader rights do not apply). Use a permanent public contact email you
-  plan to keep.
+### Play Console App content & store listing answers
+
+Complete these under **Policy and programs → App content** and **Grow → Store presence → Main store
+listing**:
+
+- **Trader Status (EU/UK DSA):** Declare **Non-trader** (free, MIT-licensed software with no paid
+  download, in-app purchases, subscriptions, or ads) so Google Play does **not** publish your
+  personal street address or phone number (only your legal name, country, and public developer
+  contact email). Use a permanent public contact email you plan to keep.
 - **Privacy Policy URL:** `https://github.com/AaronFilson/glaze-vault/blob/main/PRIVACY.md`
+- **App Access:**
+  - For normal builds: choose **All functionality in my app is available without any access
+    restrictions** (or if explaining initial setup, note that Glaze Vault has no accounts or cloud
+    servers—tap **Create vault** on the Setup screen to create a local vault on device).
+  - If submitting a `--features review-demo` build: choose **All or some functionality in my app is
+    restricted** and add instructions to tap **Explore a sample vault** on the Setup screen
+    (password if it locks: `glaze demo`).
+- **Ads:** **No, my app does not contain ads.**
+- **Content Rating (IARC):** Category **Utility, Productivity, Communication, or Other**; answer
+  **No** to all violence/sexuality/gambling/user-generated internet content sharing/location
+  sharing/digital purchases prompts.
+- **Target Audience and Content:** Select **18 and over** only (ceramics formulation and studio
+  operations tool; selecting under-18 brackets triggers Families Policy requirements).
 - **Data Safety:**
   - Does your app collect or share any of the required user data types? **No.**
-  - Is all user data encrypted in transit? **Yes** (TLS 1.3 when syncing with a local host).
-- **App Access:** If submitting a build with `--features review-demo`, provide instructions for
-  tapping **Explore a sample vault** (or creating a standalone vault — no login server exists).
-- **Permissions / Device compatibility:**
-  - `android.hardware.camera.any` and `android.hardware.wifi` are marked `required="false"` in
-    [crates/app/mobile/patch.cjs](../crates/app/mobile/patch.cjs), so tablets/Chromebooks without a
-    camera or Wi-Fi remain eligible.
+  - Is all user data encrypted in transit? **Yes** (TLS 1.3 when syncing with a local LAN host).
+- **Advertising ID:** **No** (the app does not include or use `AD_ID`).
+- **Government apps / Financial features / Health apps / News apps:** **No** to all four.
+- **Store settings & Main store listing:**
+  - **App category:** App → **Productivity**
+  - **Contact details:** Public developer support email; Website:
+    `https://github.com/AaronFilson/glaze-vault`
+  - **App name:** `Glaze Vault`
+  - **Short description (<= 80 chars):**
+    `Encrypted ceramic glaze & clay recipes, UMF chemistry, firing & mix logs.`
+  - **App icon (512 × 512):** upload [crates/app/icons/play-512.png](../crates/app/icons/play-512.png)
+  - **Feature graphic (1024 × 500):** upload
+    [crates/app/icons/play-feature-1024x500.png](../crates/app/icons/play-feature-1024x500.png)
+- **Permissions / Device compatibility notes:**
+  - `android.hardware.camera.any` and `android.hardware.wifi` are marked `required="false"` and
+    Tauri's template `LEANBACK_LAUNCHER` Android TV category is stripped in
+    [crates/app/mobile/patch.cjs](../crates/app/mobile/patch.cjs), so phones, tablets, and
+    Chromebooks without a camera or Wi-Fi remain eligible without triggering Android TV banner
+    checks.
   - `CHANGE_WIFI_MULTICAST_STATE` is used solely for LAN `_glazevault._tcp` discovery while the app
     is in the foreground.
-  - Note: `FLAG_SECURE` in `MainActivity.kt` protects recipes in the Android recent-apps switcher,
-    which also means Play Console's automated **Pre-launch report** screenshots will appear blank —
-    that is expected, not an error.
+  - `targetSdk` is pinned to **`36`** (Android 16, Google Play's required target API level, with
+    `compileSdk = 37`) in [crates/app/mobile/patch.cjs](../crates/app/mobile/patch.cjs) so Android 17
+    devices continue allowing LAN `hostd` sync via `INTERNET` without silently dropping local
+    packets under API 37's `ACCESS_LOCAL_NETWORK` runtime gate.
+  - All 64-bit native `.so` libraries (`arm64-v8a` and `x86_64`) are linked and verified in CI for
+    Android 15/16 **16 KB memory page-size alignment** (`PT_LOAD >= 0x4000`).
+  - Expected Play Console informational notices (non-blocking):
+    - `FLAG_SECURE` in `MainActivity.kt` protects recipes in the Android recent-apps switcher, so
+      Play Console's automated **Pre-launch report** screenshots will appear blank.
+    - Play Console may show a yellow informational notice that native `.so` debug symbols were not
+      uploaded; that is normal and does not block testing or production rollout.
 
-### Running the 12-tester / 14-day closed test (Individual accounts only)
+### Triggering a signed Android Google Play build
 
-If your Play Console account is a Personal account created after November 13, 2023:
+[.github/workflows/android-play.yml](../.github/workflows/android-play.yml) builds a signed
+universal release `.aab` (`arm64-v8a`, `armeabi-v7a`, `x86_64`), installs Glaze Vault's adaptive +
+monochrome launcher icons ([crates/app/icons/android-icon.json](../crates/app/icons/android-icon.json)),
+pins `versionName` from `package.json` and a monotonic `versionCode` (`MMmmppRRRR`), verifies
+manifest rules, 16 KB ELF alignment, and `jarsigner` signatures, and uploads to Google Play via
+[.github/upload-play.cjs](../.github/upload-play.cjs):
 
-1. Build a signed Android App Bundle (`.aab`) and upload it to a **Closed testing** track in Play
-   Console (using a Google Group or email list).
+1. **One-time first `.aab` manual upload (Play App Signing bootstrap):**
+   Google Play's Developer Publishing API returns `404 Package not found` until the **very first**
+   signed `.aab` for `com.glazecalcapp.vault` has been uploaded once by hand in the Play Console UI:
+   - Push `git tag android-0.1.0-1 && git push origin android-0.1.0-1`:
+     - Either cancel that auto-triggered run before approving and use **Actions → Android Google Play
+       → Run workflow** on `android-0.1.0-1` with **`upload_play` unchecked** (which automatically
+       saves the signed `.aab` artifact and finishes green), **or** simply approve the
+       `android-0.1.0-1` run (the Play API step will exit with `404`, and the workflow automatically
+       saves the signed `.aab` artifact on failure so you do not have to rebuild).
+   - Download `glaze-vault-0.1.0-...-signed-aab` from the run's **Artifacts**, open **Play Console →
+     Testing → Internal testing → Create new release**, upload that `.aab` (enrolling in Play App
+     Signing), and save/roll out to internal testers.
+2. **Normal Internal Testing build (every build after the first):**
+   Push an `android-<version>-<n>` tag matching `package.json` / `Cargo.toml`, then click
+   **Review deployments → Approve and deploy** in GitHub Actions:
+   ```sh
+   git tag android-0.1.0-2 && git push origin android-0.1.0-2
+   ```
+   (While the Play Console app is still in initial `Draft` status before all store questionnaires
+   are finished, `upload-play.cjs` automatically falls back from `completed` to a `draft` release on
+   the track so the upload still succeeds.)
+3. **Closed Testing (`alpha`) or Store Review (`review_demo`) build:**
+   In GitHub Actions → **Android Google Play** → **Run workflow**, pick an `android-*` (or `v*`) tag
+   in **Use workflow from**, set **`track`** to `alpha` (Closed testing) or check **`review_demo`**
+   (only for Play Review sample-vault builds, never for customer releases), and approve the
+   deployment.
+
+### Running the 12-tester / 14-day closed test (Individual accounts)
+
+Because your Play Console account is an Individual / Personal account:
+
+1. Upload or promote a signed `.aab` (without `review_demo`) to the **Closed testing (`alpha`)**
+   track in Play Console, configure a tester email list or Google Group, and submit the closed track
+   for review (Google typically reviews initial closed-track setup in 1–3 days).
 2. **Recruit 15–18 real testers** (not 12!) with real Android phones. The rule requires **12 testers
    opted in continuously for 14 consecutive days**; if you start with 12 and one person uninstalls or
    leaves on day 9, the 14-day clock resets.
-3. Ask testers to:
-   - Opt in via the Play Store web/app link,
-   - Install the app on a real Android device,
-   - Actually open it and try creating a vault / recipe / firing photo / backup a few times across
-     the 14-day window (Google checks engagement, not just opt-in emails), and
+3. Once the closed-testing track review is approved, send testers the **Join on Android / Join on the
+   web** opt-in link and ask them to:
+   - Opt in via the Play Store link,
+   - Install Glaze Vault on a real Android device,
+   - Open it and try creating a vault / recipe / firing photo / backup a few times across the 14-day
+     window (Google checks engagement, not just opt-in emails), and
    - Leave it installed until Production access is approved.
 4. After 14 continuous days, click **Apply for production** in the Play Console dashboard and answer
-   the short questionnaire about your closed test and app readiness.
+   the short questionnaire about how you recruited testers, gathered feedback, and verified readiness.
 
 ### Android physical-device verification checklist
 
 - [ ] Recent-apps switcher hides screen contents (`FLAG_SECURE`).
+- [ ] Home-screen launcher icon shows the Glaze Vault jar (including Android 13+ themed monochrome
+      icons if enabled).
 - [ ] **Take photo** opens the Android camera; **Choose photo…** picks a gallery photo; both resize
       and save cleanly.
 - [ ] **Back up now…**, **Restore from a backup → Choose backup file…**, **Import**, CSV export,
@@ -308,16 +408,27 @@ If your Play Console account is a Personal account created after November 13, 20
 
 Prepare these before submitting either store listing:
 
-- **App icon:** 512 × 512 PNG for Play Console ([crates/app/icons/icon.png](../crates/app/icons/icon.png));
-  1024 × 1024 opaque PNG (no alpha) for App Store Connect is ready at
-  [crates/app/icons/ios-1024.png](../crates/app/icons/ios-1024.png) (full-bleed vector source in
-  [crates/app/icons/ios-source.svg](../crates/app/icons/ios-source.svg), bundled automatically into
-  iOS builds by [crates/app/mobile/patch.cjs](../crates/app/mobile/patch.cjs)).
-- **Feature graphic (Google Play):** 1024 × 500 PNG/JPEG.
+- **App icons:**
+  - **Google Play Console (512 × 512 full-bleed PNG):** ready at
+    [crates/app/icons/play-512.png](../crates/app/icons/play-512.png) (Android adaptive + monochrome
+    launcher mipmaps are generated automatically from
+    [crates/app/icons/android-icon.json](../crates/app/icons/android-icon.json) during
+    `node crates/app/mobile/patch.cjs android`).
+  - **App Store Connect (1024 × 1024 opaque PNG, no alpha):** ready at
+    [crates/app/icons/ios-1024.png](../crates/app/icons/ios-1024.png) (full-bleed vector source in
+    [crates/app/icons/ios-source.svg](../crates/app/icons/ios-source.svg), bundled automatically into
+    iOS builds by [crates/app/mobile/patch.cjs](../crates/app/mobile/patch.cjs)).
+- **Feature graphic (Google Play, 1024 × 500 PNG):** ready at
+  [crates/app/icons/play-feature-1024x500.png](../crates/app/icons/play-feature-1024x500.png)
+  (vector source in [crates/app/icons/play-feature-source.svg](../crates/app/icons/play-feature-source.svg)).
 - **Screenshots:**
   - iPhone 6.9" / 6.7" (1320 × 2868 or 1290 × 2796) and iPad 13" (2064 × 2752 or 2048 × 2732)
-  - Android phone (1080 × 1920+) and 7"/10" tablet screenshots
+  - Android phone (1080 × 1920+, 2–8 screenshots, 16:9 or 9:16) and optional 7"/10" tablet
+    screenshots. Tip: because `FLAG_SECURE` blocks screenshots on Android hardware, take clean
+    phone/tablet screenshots from the desktop dev server or Vitest/Playwright viewport at 390 × 844
+    and 800 × 1280 (or via `adb` in a debug/emulator session without `FLAG_SECURE`).
 - **Building a store-review binary with sample vault enabled:**
-  For iOS, trigger [.github/workflows/ios-testflight.yml](../.github/workflows/ios-testflight.yml)
-  manually with **`review_demo: true`**. Locally (or for Android), pass `--features review-demo`
-  to `tauri ios build` / `tauri android build` (never pass `review-demo` in normal customer builds).
+  Trigger [.github/workflows/ios-testflight.yml](../.github/workflows/ios-testflight.yml) or
+  [.github/workflows/android-play.yml](../.github/workflows/android-play.yml) manually with
+  **`review_demo: true`**. Locally, pass `--features review-demo` to `tauri ios build` /
+  `tauri android build` (never pass `review-demo` in normal customer builds).

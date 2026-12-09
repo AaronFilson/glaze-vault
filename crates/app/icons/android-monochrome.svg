@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <!-- Single-color silhouette with glaze-drip line and keyhole cutout for Android 13+ themed icons. -->
+  <defs>
+    <mask id="cutouts">
+      <rect width="1024" height="1024" fill="#fff"/>
+      <path d="M388 264h248" fill="none" stroke="#000" stroke-width="18" stroke-linecap="round"/>
+      <path d="M792 476L778 488c-26 24-40 6-58 26-14 16-10 56-34 56s-22-40-46-40-24 70-52 70-26-62-52-62-26 34-50 34-20-44-46-44-30 26-54 18c-24-8-26-36-48-40 20-74 64-136 128-178" fill="none" stroke="#000" stroke-width="24" stroke-linecap="round" stroke-linejoin="round"/>
+      <circle cx="512" cy="640" r="46" fill="#000"/>
+      <path d="M490 668h44l20 94h-84z" fill="#000"/>
+    </mask>
+  </defs>
+  <g mask="url(#cutouts)" fill="#000">
+    <path d="M392 236h240v52c0 18 10 34 26 44 88 54 142 150 142 256 0 166-128 236-288 236S224 754 224 588c0-106 54-202 142-256 16-10 26-26 26-44z"/>
+    <rect x="372" y="208" width="280" height="56" rx="20"/>
+  </g>
+</svg>

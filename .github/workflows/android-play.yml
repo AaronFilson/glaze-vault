@@ -1,0 +1,390 @@
+# Builds a signed universal Android release App Bundle (.aab) and uploads it to Google Play.
+# Triggered by pushing an `android-*` tag (normal Internal Testing build) or manually via
+# workflow_dispatch against an `android-*` or `v*` tag (e.g. to target the `alpha` Closed Testing
+# track for the 12-tester / 14-day gate, enable `review_demo` for Play Review, or export the very
+# first signed .aab artifact to bootstrap Play App Signing in Play Console).
+# Uses the `release` environment, which waits for Aaron's approval and rejects branches/PRs.
+# See docs/mobile-releasing.md.
+name: Android Google Play
+
+on:
+  push:
+    tags: ['android-*']
+  workflow_dispatch:
+    inputs:
+      track:
+        description: 'Google Play track (use alpha for the 12-tester / 14-day Closed Test)'
+        type: choice
+        options:
+          - internal
+          - alpha
+          - beta
+          - production
+        default: internal
+      release_status:
+        description: 'Release status on track (auto falls back to draft while Play app is in Draft state)'
+        type: choice
+        options:
+          - auto
+          - completed
+          - draft
+        default: auto
+      review_demo:
+        description: 'Enable --features review-demo sample vault (Play Review / App Access builds ONLY)'
+        type: boolean
+        default: false
+      upload_play:
+        description: 'Upload the signed .aab to Google Play via service account'
+        type: boolean
+        default: true
+      keep_aab_artifact:
+        description: 'Save signed .aab as a 3-day workflow artifact (use for first manual Play Console upload)'
+        type: boolean
+        default: false
+      version_code:
+        description: 'Optional Android versionCode integer (defaults to MMmmppRRRR from version + run number)'
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+
+jobs:
+  android-play:
+    name: Build & upload Android Google Play
+    runs-on: ubuntu-latest
+    environment: release
+    env:
+      PLAY_TRACK: ${{ github.event_name == 'push' && 'internal' || inputs.track }}
+      PLAY_RELEASE_STATUS: ${{ github.event_name == 'push' && 'auto' || inputs.release_status }}
+      REVIEW_DEMO: ${{ inputs.review_demo == true && 'true' || 'false' }}
+      UPLOAD_PLAY: ${{ github.event_name == 'push' && 'true' || (inputs.upload_play == true && 'true' || 'false') }}
+      KEEP_AAB_ARTIFACT: ${{ (inputs.keep_aab_artifact == true || (github.event_name == 'workflow_dispatch' && inputs.upload_play != true)) && 'true' || 'false' }}
+      INPUT_VERSION_CODE: ${{ inputs.version_code }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          submodules: true
+
+      - name: Check version, tag, versionCode, and Android secrets
+        shell: bash
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          ANDROID_PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.ANDROID_PLAY_SERVICE_ACCOUNT_JSON }}
+        run: |
+          set -euo pipefail
+          for name in \
+            ANDROID_KEYSTORE_BASE64 \
+            ANDROID_KEYSTORE_PASSWORD \
+            ANDROID_KEY_ALIAS \
+            ANDROID_KEY_PASSWORD; do
+            [ -n "${!name}" ] || { echo "::error::Missing $name in the release environment (docs/mobile-releasing.md)"; exit 1; }
+          done
+          if [ "$UPLOAD_PLAY" = "true" ]; then
+            [ -n "$ANDROID_PLAY_SERVICE_ACCOUNT_JSON" ] || {
+              echo "::error::Missing ANDROID_PLAY_SERVICE_ACCOUNT_JSON in the release environment (or run with upload_play=false and keep_aab_artifact=true for the first manual Play Console upload)"
+              exit 1
+            }
+            node -e '
+              const j = JSON.parse(process.env.ANDROID_PLAY_SERVICE_ACCOUNT_JSON);
+              if (j.type !== "service_account" || !j.client_email || !j.private_key) {
+                console.error("::error::ANDROID_PLAY_SERVICE_ACCOUNT_JSON is not a valid Google Cloud service_account key");
+                process.exit(1);
+              }
+              console.log("Verified Google Play service account JSON for:", j.client_email);
+            '
+          fi
+
+          npm_version=$(node -p "require('./package.json').version")
+          cargo_version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
+          [ "$npm_version" = "$cargo_version" ] || { echo "::error::package.json ($npm_version) and Cargo.toml ($cargo_version) disagree"; exit 1; }
+          [[ "$npm_version" =~ ^([0-9]+)\.([0-9]+)\.([0-9]+)$ ]] || { echo "::error::Google Play release expects X.Y.Z version, got $npm_version"; exit 1; }
+          ver_major="${BASH_REMATCH[1]}"
+          ver_minor="${BASH_REMATCH[2]}"
+          ver_patch="${BASH_REMATCH[3]}"
+
+          if [[ "$GITHUB_REF_NAME" =~ ^android-([0-9]+\.[0-9]+\.[0-9]+)($|-) ]]; then
+            tag_version="${BASH_REMATCH[1]}"
+            [ "$tag_version" = "$npm_version" ] || { echo "::error::Tag $GITHUB_REF_NAME version ($tag_version) does not match package.json ($npm_version)"; exit 1; }
+          elif [[ "$GITHUB_REF_NAME" =~ ^v([0-9]+\.[0-9]+\.[0-9]+)$ ]]; then
+            tag_version="${BASH_REMATCH[1]}"
+            [ "$tag_version" = "$npm_version" ] || { echo "::error::Tag $GITHUB_REF_NAME version ($tag_version) does not match package.json ($npm_version)"; exit 1; }
+          else
+            echo "::error::Android Google Play must run from an android-X.Y.Z* or vX.Y.Z tag, got '$GITHUB_REF_NAME'"
+            exit 1
+          fi
+
+          if [ -n "$INPUT_VERSION_CODE" ]; then
+            version_code="$INPUT_VERSION_CODE"
+          else
+            # Monotonic across versions and never collides with Tauri's local default (1000 for 0.1.0):
+            # e.g. 0.1.0 + run 1 => 1000001; 0.2.0 + run 5 => 2000005; 1.0.0 + run 12 => 100000012.
+            version_code=$(( 10#$ver_major * 100000000 + 10#$ver_minor * 1000000 + 10#$ver_patch * 10000 + GITHUB_RUN_NUMBER ))
+          fi
+          [[ "$version_code" =~ ^[1-9][0-9]*$ ]] || { echo "::error::versionCode must be a positive integer, got '$version_code'"; exit 1; }
+          [ "$version_code" -le 2100000000 ] || { echo "::error::versionCode $version_code exceeds Google Play maximum (2100000000)"; exit 1; }
+
+          echo "ref=$GITHUB_REF_NAME version=$npm_version versionCode=$version_code track=$PLAY_TRACK status=$PLAY_RELEASE_STATUS review_demo=$REVIEW_DEMO upload=$UPLOAD_PLAY artifact=$KEEP_AAB_ARTIFACT"
+          {
+            echo "APP_VERSION=$npm_version"
+            echo "VERSION_CODE=$version_code"
+          } >> "$GITHUB_ENV"
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android,armv7-linux-androideabi,x86_64-linux-android
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: android-play
+
+      - name: Java for Gradle and keystore verification
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Cache Gradle
+        uses: actions/cache@v6
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ runner.os }}-${{ hashFiles('crates/app/Cargo.toml', 'package-lock.json') }}
+          restore-keys: |
+            gradle-${{ runner.os }}-
+
+      - name: Decode and verify Android upload keystore
+        shell: bash
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          KEYSTORE_PATH="$RUNNER_TEMP/upload-keystore.jks"
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE_PATH"
+          chmod 600 "$KEYSTORE_PATH"
+
+          entry_info=$(keytool -list -v -keystore "$KEYSTORE_PATH" -storepass:env ANDROID_KEYSTORE_PASSWORD -alias "$ANDROID_KEY_ALIAS")
+          echo "$entry_info" | grep -q "PrivateKeyEntry" || {
+            echo "::error::Alias '$ANDROID_KEY_ALIAS' in ANDROID_KEYSTORE_BASE64 is not a PrivateKeyEntry"
+            exit 1
+          }
+          mkdir -p "$RUNNER_TEMP/ks-probe"
+          printf 'ok\n' > "$RUNNER_TEMP/ks-probe/probe.txt"
+          jar cf "$RUNNER_TEMP/ks-probe/probe.jar" -C "$RUNNER_TEMP/ks-probe" probe.txt
+          jarsigner -keystore "$KEYSTORE_PATH" \
+            -storepass:env ANDROID_KEYSTORE_PASSWORD \
+            -keypass:env ANDROID_KEY_PASSWORD \
+            "$RUNNER_TEMP/ks-probe/probe.jar" "$ANDROID_KEY_ALIAS" >/dev/null
+          rm -rf "$RUNNER_TEMP/ks-probe"
+
+          echo "Verified upload keystore and private key alias '$ANDROID_KEY_ALIAS'."
+          expected_fp=$(printf '%s\n' "$entry_info" | awk '/SHA256:/ {print $2; exit}')
+          [ -n "$expected_fp" ] || { echo "::error::Could not read SHA256 certificate fingerprint from upload keystore"; exit 1; }
+          {
+            echo "KEYSTORE_PATH=$KEYSTORE_PATH"
+            echo "EXPECTED_CERT_SHA256=$expected_fp"
+          } >> "$GITHUB_ENV"
+
+      - name: Configure Android NDK for aarch64, armv7, and x86_64
+        shell: bash
+        run: |
+          set -euo pipefail
+          bin="$ANDROID_NDK_LATEST_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin"
+          {
+            echo "NDK_HOME=$ANDROID_NDK_LATEST_HOME"
+            echo "ANDROID_NDK_ROOT=$ANDROID_NDK_LATEST_HOME"
+            echo "CC_aarch64_linux_android=$bin/aarch64-linux-android24-clang"
+            echo "AR_aarch64_linux_android=$bin/llvm-ar"
+            echo "RANLIB_aarch64_linux_android=$bin/llvm-ranlib"
+            echo "CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER=$bin/aarch64-linux-android24-clang"
+            echo "CC_armv7_linux_androideabi=$bin/armv7a-linux-androideabi24-clang"
+            echo "AR_armv7_linux_androideabi=$bin/llvm-ar"
+            echo "RANLIB_armv7_linux_androideabi=$bin/llvm-ranlib"
+            echo "CARGO_TARGET_ARMV7_LINUX_ANDROIDEABI_LINKER=$bin/armv7a-linux-androideabi24-clang"
+            echo "CC_x86_64_linux_android=$bin/x86_64-linux-android24-clang"
+            echo "AR_x86_64_linux_android=$bin/llvm-ar"
+            echo "RANLIB_x86_64_linux_android=$bin/llvm-ranlib"
+            echo "CARGO_TARGET_X86_64_LINUX_ANDROID_LINKER=$bin/x86_64-linux-android24-clang"
+          } >> "$GITHUB_ENV"
+          echo "$bin" >> "$GITHUB_PATH"
+
+      - run: npm ci
+
+      - name: Initialize and patch Android project for release signing
+        shell: bash
+        env:
+          ANDROID_SIGN_RELEASE: '1'
+          ANDROID_KEYSTORE_PATH: ${{ env.KEYSTORE_PATH }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          ANDROID_VERSION_NAME: ${{ env.APP_VERSION }}
+          ANDROID_VERSION_CODE: ${{ env.VERSION_CODE }}
+        run: |
+          set -euo pipefail
+          npx tauri android init --ci
+          node crates/app/mobile/patch.cjs android
+
+      - name: Build signed universal Android App Bundle (.aab)
+        shell: bash
+        env:
+          ANDROID_KEYSTORE_PATH: ${{ env.KEYSTORE_PATH }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          set -o pipefail
+          args=(--ci --aab --target aarch64 armv7 x86_64
+            --config "{\"bundle\":{\"android\":{\"versionCode\":$VERSION_CODE}}}")
+          if [ "$REVIEW_DEMO" = "true" ]; then
+            echo "::notice::Building with --features review-demo (Google Play Review sample vault enabled)"
+            args+=(--features review-demo)
+          fi
+
+          npx tauri android build "${args[@]}" 2>&1 | tee build.log || {
+            node .github/annotate.cjs build.log "tauri android build --aab failed"
+            exit 1
+          }
+
+          aab=$(find crates/app/gen/android/app/build/outputs/bundle -name '*.aab' 2>/dev/null | head -1 || true)
+          if [ -z "$aab" ]; then
+            node .github/annotate.cjs build.log "tauri android build produced no .aab"
+            exit 1
+          fi
+          echo "Built signed AAB: $aab"
+          echo "AAB_PATH=$aab" >> "$GITHUB_ENV"
+
+      - name: Verify signed .aab metadata, ABIs, 16 KB page alignment, icons, and signature
+        shell: bash
+        run: |
+          set -euo pipefail
+          merged=$(find crates/app/gen/android/app/build/intermediates -path '*merged_manifest*' -path '*Release*' -name 'AndroidManifest.xml' | head -1)
+          [ -n "$merged" ] || { echo "::error::No merged release AndroidManifest.xml found"; exit 1; }
+          grep -q 'package="com.glazecalcapp.vault"' "$merged" || { echo "::error::Wrong package in $merged"; exit 1; }
+          grep -q 'android:targetSdkVersion="36"' "$merged" || { echo "::error::targetSdkVersion != 36 in $merged"; exit 1; }
+          grep -q "android:versionName=\"$APP_VERSION\"" "$merged" || { echo "::error::versionName != $APP_VERSION in $merged"; exit 1; }
+          grep -q "android:versionCode=\"$VERSION_CODE\"" "$merged" || { echo "::error::versionCode != $VERSION_CODE in $merged"; exit 1; }
+          grep -q 'android.hardware.camera.any" android:required="false"' "$merged" || { echo "::error::camera not optional in $merged"; exit 1; }
+          grep -q 'android.hardware.wifi" android:required="false"' "$merged" || { echo "::error::wifi not optional in $merged"; exit 1; }
+          grep -q 'android.permission.CHANGE_WIFI_MULTICAST_STATE' "$merged" || { echo "::error::multicast permission missing in $merged"; exit 1; }
+          ! grep -q 'LEANBACK_LAUNCHER' "$merged" || { echo "::error::Unexpected LEANBACK_LAUNCHER in $merged"; exit 1; }
+          ! grep -qE 'READ_MEDIA_IMAGES|READ_MEDIA_VIDEO|AD_ID|ACCESS_LOCAL_NETWORK' "$merged" || {
+            echo "::error::Unexpected restricted permission in $merged"
+            exit 1
+          }
+
+          rm -rf "$RUNNER_TEMP/aab-verify"
+          unzip -q "$AAB_PATH" -d "$RUNNER_TEMP/aab-verify"
+          for abi in arm64-v8a armeabi-v7a x86_64; do
+            test -f "$RUNNER_TEMP/aab-verify/base/lib/$abi/libglaze_vault_app.so" || {
+              echo "::error::Missing libglaze_vault_app.so for ABI $abi inside $AAB_PATH"
+              exit 1
+            }
+          done
+          test -f "$RUNNER_TEMP/aab-verify/base/res/mipmap-xxxhdpi-v4/ic_launcher_monochrome.png" \
+            || test -f "$RUNNER_TEMP/aab-verify/base/res/mipmap-xxxhdpi/ic_launcher_monochrome.png" \
+            || { echo "::error::Glaze Vault monochrome adaptive launcher icon missing from $AAB_PATH"; exit 1; }
+
+          # Google Play requires 16 KB (0x4000) ELF PT_LOAD alignment on all 64-bit native libraries.
+          node -e '
+            const fs = require("node:fs"), path = require("node:path");
+            const root = process.argv[1];
+            for (const abi of ["arm64-v8a", "x86_64"]) {
+              const dir = path.join(root, "base", "lib", abi);
+              for (const file of fs.readdirSync(dir).filter((f) => f.endsWith(".so"))) {
+                const buf = fs.readFileSync(path.join(dir, file));
+                if (buf.readUInt32BE(0) !== 0x7f454c46 || buf[4] !== 2) {
+                  throw new Error(`${abi}/${file} is not a 64-bit ELF binary`);
+                }
+                const phoff = Number(buf.readBigUInt64LE(32));
+                const phentsize = buf.readUInt16LE(54);
+                const phnum = buf.readUInt16LE(56);
+                let loads = 0;
+                for (let i = 0; i < phnum; i++) {
+                  const off = phoff + i * phentsize;
+                  if (buf.readUInt32LE(off) === 1) {
+                    loads++;
+                    const align = Number(buf.readBigUInt64LE(off + 48));
+                    if (align < 0x4000) {
+                      throw new Error(`${abi}/${file} PT_LOAD #${i} alignment is 0x${align.toString(16)} (< 0x4000 / 16 KB)`);
+                    }
+                  }
+                }
+                if (loads === 0) throw new Error(`${abi}/${file} had no PT_LOAD segments`);
+                console.log(`16 KB ELF check OK: ${abi}/${file} (${loads} PT_LOAD segments >= 0x4000)`);
+              }
+            }
+          ' "$RUNNER_TEMP/aab-verify"
+
+          # Note: do not pass `-strict` to jarsigner, because Android upload keystores are self-signed
+          # (no public CA chain or TSA timestamp), which `-strict` turns into a non-zero exit code.
+          verify_out=$(jarsigner -verify "$AAB_PATH")
+          echo "$verify_out" | grep -q "jar verified." || { echo "::error::jarsigner verification failed for $AAB_PATH: $verify_out"; exit 1; }
+          ! echo "$verify_out" | grep -q "jar is unsigned" || { echo "::error::$AAB_PATH is unsigned"; exit 1; }
+
+          cert_out=$(keytool -printcert -jarfile "$AAB_PATH")
+          ! echo "$cert_out" | grep -q "CN=Android Debug" || { echo "::error::$AAB_PATH is signed with Android Debug key"; exit 1; }
+          aab_fp=$(printf '%s\n' "$cert_out" | awk '/SHA256:/ {print $2; exit}')
+          [ "$aab_fp" = "$EXPECTED_CERT_SHA256" ] || {
+            echo "::error::AAB signer SHA256 ($aab_fp) does not match upload keystore SHA256 ($EXPECTED_CERT_SHA256)"
+            exit 1
+          }
+          echo "Verified AAB signature matches upload keystore SHA256 ($aab_fp)."
+
+      - name: Upload .aab to Google Play
+        if: env.UPLOAD_PLAY == 'true'
+        shell: bash
+        env:
+          ANDROID_PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.ANDROID_PLAY_SERVICE_ACCOUNT_JSON }}
+        run: node .github/upload-play.cjs
+
+      - name: Save signed .aab workflow artifact (when requested or if Play upload was not bootstrapped yet)
+        if: (success() && env.KEEP_AAB_ARTIFACT == 'true') || (failure() && env.AAB_PATH != '')
+        uses: actions/upload-artifact@v7
+        with:
+          name: glaze-vault-${{ env.APP_VERSION }}-${{ env.VERSION_CODE }}-signed-aab
+          if-no-files-found: error
+          retention-days: 3
+          path: ${{ env.AAB_PATH }}
+
+      - name: Write job summary
+        shell: bash
+        run: |
+          {
+            echo "### Android Google Play Build"
+            echo ""
+            echo "- **Ref:** \`$GITHUB_REF_NAME\`"
+            echo "- **Version:** \`$APP_VERSION\` (\`versionCode: $VERSION_CODE\`)"
+            echo "- **ABIs:** \`arm64-v8a\`, \`armeabi-v7a\`, \`x86_64\` (16 KB ELF aligned)"
+            echo "- **Review demo mode (\`--features review-demo\`):** \`$REVIEW_DEMO\`"
+            echo "- **Uploaded to Google Play:** \`$UPLOAD_PLAY\` (track: \`$PLAY_TRACK\`, status: \`${PLAY_COMMITTED_STATUS:-n/a}\`)"
+            echo "- **Saved signed \`.aab\` workflow artifact:** \`$KEEP_AAB_ARTIFACT\`"
+            if [ "$UPLOAD_PLAY" = "true" ]; then
+              echo ""
+              echo "Next in **Google Play Console**: confirm the release on track \`$PLAY_TRACK\` (roll out if saved as \`draft\`), run the physical-device checklist in \`docs/mobile-releasing.md\`, and—on Individual Play accounts—promote to **Closed testing** (\`alpha\`) with 15–18 testers opted in for 14 continuous days before applying for Production."
+            elif [ "$KEEP_AAB_ARTIFACT" = "true" ]; then
+              echo ""
+              echo "Download the signed \`.aab\` from this run's **Artifacts** and upload it once in **Google Play Console → Testing → Internal testing → Create new release** to enroll \`com.glazecalcapp.vault\` in Play App Signing. After that first upload, \`android-*\` tags can upload directly via the service account."
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Clean up temporary signing files
+        if: always()
+        shell: bash
+        run: |
+          if [ -n "${KEYSTORE_PATH:-}" ]; then
+            rm -f "$KEYSTORE_PATH"
+          fi
+          rm -rf "$RUNNER_TEMP/ks-probe" "$RUNNER_TEMP/aab-verify"

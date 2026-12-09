@@ -3,10 +3,11 @@
 // `node crates/app/mobile/patch.cjs android` or `… ios`. Running it again changes nothing more.
 const { execFileSync } = require('node:child_process');
 const fs = require('node:fs');
+const os = require('node:os');
 const path = require('node:path');
 
 const here = __dirname;
-const gen = path.join(here, '..', 'gen');
+const gen = process.env.GLAZE_VAULT_GEN_DIR || path.join(here, '..', 'gen');
 
 function find(dir, name) {
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
@@ -34,19 +35,128 @@ function setAttribute(manifest, name, value) {
   return manifest.replace(open[0], tag);
 }
 
+function patchAndroidIcons(main) {
+  const manifest = path.join(here, '..', 'icons', 'android-icon.json');
+  if (!fs.existsSync(manifest)) throw new Error(`Missing Android icon manifest at ${manifest}`);
+  const tauriCli = path.join(path.dirname(require.resolve('@tauri-apps/cli/package.json')), 'tauri.js');
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'gv-android-icons-'));
+  try {
+    execFileSync(process.execPath, [tauriCli, 'icon', manifest, '-o', tmp], { stdio: 'pipe' });
+    const res = path.join(main, 'res');
+    fs.cpSync(path.join(tmp, 'android'), res, { recursive: true, force: true });
+    const icXml = path.join(res, 'mipmap-anydpi-v26', 'ic_launcher.xml');
+    if (fs.existsSync(icXml)) {
+      fs.copyFileSync(icXml, path.join(res, 'mipmap-anydpi-v26', 'ic_launcher_round.xml'));
+    }
+    // Remove Tauri's template vector drawables so only Glaze Vault's mipmaps exist.
+    for (const rel of [
+      ['drawable', 'ic_launcher_background.xml'],
+      ['drawable-v24', 'ic_launcher_foreground.xml'],
+    ]) {
+      fs.rmSync(path.join(res, ...rel), { force: true });
+    }
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+}
+
+function patchAndroidGradle(androidDir) {
+  const sign = process.env.ANDROID_SIGN_RELEASE === '1';
+  const versionName = process.env.ANDROID_VERSION_NAME;
+  const versionCode = process.env.ANDROID_VERSION_CODE;
+
+  const gradlePath = must(
+    fs.existsSync(path.join(androidDir, 'app', 'build.gradle.kts')) && path.join(androidDir, 'app', 'build.gradle.kts'),
+    'android/app/build.gradle.kts'
+  );
+  let gradle = fs.readFileSync(gradlePath, 'utf8');
+
+  // Tauri 2.13 templates default to targetSdk = 37 (Android 17), which silently blocks all LAN
+  // sockets and mDNS in release builds unless ACCESS_LOCAL_NETWORK is declared and requested at
+  // runtime. Pinning targetSdk = 36 (while keeping compileSdk = 37) satisfies Google Play's
+  // Android 16 target requirement and preserves LAN hostd sync on Android 17 devices.
+  if (!/targetSdk\s*=\s*[0-9]+/.test(gradle)) {
+    throw new Error(`Could not find targetSdk in ${gradlePath}`);
+  }
+  gradle = gradle.replace(/targetSdk\s*=\s*[0-9]+/, 'targetSdk = 36');
+
+  if (versionName) {
+    if (!/^[0-9]+\.[0-9]+\.[0-9]+$/.test(versionName)) {
+      throw new Error(`ANDROID_VERSION_NAME must be X.Y.Z, got '${versionName}'`);
+    }
+    if (!/versionName\s*=\s*[^\n]+/.test(gradle)) {
+      throw new Error(`Could not find versionName in ${gradlePath}`);
+    }
+    gradle = gradle.replace(/versionName\s*=\s*[^\n]+/, `versionName = "${versionName}"`);
+  }
+
+  if (versionCode) {
+    if (!/^[1-9][0-9]*$/.test(versionCode)) {
+      throw new Error(`ANDROID_VERSION_CODE must be a positive integer, got '${versionCode}'`);
+    }
+    if (!/versionCode\s*=\s*[^\n]+/.test(gradle)) {
+      throw new Error(`Could not find versionCode in ${gradlePath}`);
+    }
+    gradle = gradle.replace(/versionCode\s*=\s*[^\n]+/, `versionCode = ${versionCode}`);
+  }
+
+  if (sign) {
+    for (const name of ['ANDROID_KEYSTORE_PATH', 'ANDROID_KEYSTORE_PASSWORD', 'ANDROID_KEY_ALIAS', 'ANDROID_KEY_PASSWORD']) {
+      if (!process.env[name]) throw new Error(`ANDROID_SIGN_RELEASE=1 requires ${name} in the environment.`);
+    }
+    if (!fs.existsSync(process.env.ANDROID_KEYSTORE_PATH)) {
+      throw new Error(`ANDROID_KEYSTORE_PATH does not exist: ${process.env.ANDROID_KEYSTORE_PATH}`);
+    }
+    if (!gradle.includes('signingConfigs {')) {
+      const signingBlock =
+        '    signingConfigs {\n' +
+        '        create("release") {\n' +
+        '            storeFile = file(System.getenv("ANDROID_KEYSTORE_PATH") ?: error("Missing ANDROID_KEYSTORE_PATH"))\n' +
+        '            storePassword = System.getenv("ANDROID_KEYSTORE_PASSWORD") ?: error("Missing ANDROID_KEYSTORE_PASSWORD")\n' +
+        '            keyAlias = System.getenv("ANDROID_KEY_ALIAS") ?: error("Missing ANDROID_KEY_ALIAS")\n' +
+        '            keyPassword = System.getenv("ANDROID_KEY_PASSWORD") ?: error("Missing ANDROID_KEY_PASSWORD")\n' +
+        '        }\n' +
+        '    }\n';
+      if (!/^    buildTypes \{/m.test(gradle)) {
+        throw new Error(`Could not find buildTypes block in ${gradlePath}`);
+      }
+      gradle = gradle.replace(/^    buildTypes \{/m, `${signingBlock}    buildTypes {`);
+    }
+    if (!gradle.includes('signingConfigs.getByName("release")')) {
+      if (!/getByName\("release"\)\s*\{/.test(gradle)) {
+        throw new Error(`Could not find getByName("release") block in ${gradlePath}`);
+      }
+      gradle = gradle.replace(
+        /(getByName\("release"\)\s*\{\n)/,
+        '$1            signingConfig = signingConfigs.getByName("release")\n'
+      );
+    }
+  }
+
+  fs.writeFileSync(gradlePath, gradle);
+}
+
 function android() {
-  const main = path.join(gen, 'android', 'app', 'src', 'main');
+  const androidDir = path.join(gen, 'android');
+  const main = path.join(androidDir, 'app', 'src', 'main');
   // Backups: only the finished backups folder, never the live vault.
   const xml = path.join(main, 'res', 'xml');
   fs.mkdirSync(xml, { recursive: true });
   for (const file of ['backup_rules.xml', 'data_extraction_rules.xml']) {
     fs.copyFileSync(path.join(here, 'android', file), path.join(xml, file));
   }
+  patchAndroidIcons(main);
+
   const manifestPath = must(fs.existsSync(path.join(main, 'AndroidManifest.xml')) && path.join(main, 'AndroidManifest.xml'), 'AndroidManifest.xml');
   let manifest = fs.readFileSync(manifestPath, 'utf8');
   manifest = setAttribute(manifest, 'android:allowBackup', 'true');
   manifest = setAttribute(manifest, 'android:fullBackupContent', '@xml/backup_rules');
   manifest = setAttribute(manifest, 'android:dataExtractionRules', '@xml/data_extraction_rules');
+  manifest = setAttribute(manifest, 'android:roundIcon', '@mipmap/ic_launcher_round');
+  // Glaze Vault targets phones, tablets, and Chromebooks—not Android TV. Leaving Tauri's template
+  // LEANBACK_LAUNCHER intent makes Play Console warn about a missing TV banner drawable.
+  manifest = manifest.replace(/\s*<!-- AndroidTV support -->\s*<category android:name="android\.intent\.category\.LEANBACK_LAUNCHER"\s*\/>/g, '');
+  manifest = manifest.replace(/\s*<category android:name="android\.intent\.category\.LEANBACK_LAUNCHER"\s*\/>/g, '');
   // The scanner plugin asks for a camera, which would keep the app off devices without one: the
   // code can be typed instead (docs/adr/0029-phones-as-replicas.md).
   if (!manifest.includes('android.hardware.camera.any')) {
@@ -71,6 +181,8 @@ function android() {
     manifest = manifest.replace(/(\s*)<application\b/, `$1${wifi}$1<application`);
   }
   fs.writeFileSync(manifestPath, manifest);
+
+  patchAndroidGradle(androidDir);
 
   // FLAG_SECURE: no recipe in the recent apps picture, and no screenshots.
   const activityPath = must(find(path.join(main, 'java'), 'MainActivity.kt'), 'MainActivity.kt');
