@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 500" width="1024" height="500">
+  <!-- Google Play 1024x500 Feature Graphic source for Glaze Vault. -->
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#245854"/>
+      <stop offset="55%" stop-color="#2f6f6a"/>
+      <stop offset="100%" stop-color="#1d4744"/>
+    </linearGradient>
+    <linearGradient id="card" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#39807a" stop-opacity="0.42"/>
+      <stop offset="100%" stop-color="#193d3a" stop-opacity="0.55"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="1024" height="500" fill="url(#bg)"/>
+
+  <!-- Subtle ceramic UMF / triaxial background grid curves -->
+  <circle cx="196" cy="250" r="212" fill="none" stroke="#efe6d6" stroke-opacity="0.08" stroke-width="2"/>
+  <circle cx="196" cy="250" r="162" fill="#193e3b" fill-opacity="0.32" stroke="#efe6d6" stroke-opacity="0.14" stroke-width="2"/>
+
+  <!-- Glaze jar emblem on the left -->
+  <g transform="translate(26, 80) scale(0.332)">
+    <path d="M392 236h240v52c0 18 10 34 26 44 88 54 142 150 142 256 0 166-128 236-288 236S224 754 224 588c0-106 54-202 142-256 16-10 26-26 26-44z" fill="#efe6d6"/>
+    <path d="M366 332c16-10 26-26 26-44v-52h240v52c0 18 10 34 26 44 58 36 100 92 120 156-26 24-40 6-58 26-14 16-10 56-34 56s-22-40-46-40-24 70-52 70-26-62-52-62-26 34-50 34-20-44-46-44-30 26-54 18c-24-8-26-36-48-40 20-74 64-136 128-178z" fill="#18423f"/>
+    <rect x="372" y="208" width="280" height="56" rx="20" fill="#efe6d6"/>
+    <circle cx="512" cy="640" r="44" fill="#2f6f6a"/>
+    <path d="M492 668h40l18 92h-76z" fill="#2f6f6a"/>
+  </g>
+
+  <!-- Typography & feature pills on the right -->
+  <text x="398" y="182" fill="#f7f5f2" font-family="Segoe UI, -apple-system, Arial, sans-serif" font-size="66" font-weight="700" letter-spacing="-0.5">Glaze Vault</text>
+  <text x="400" y="236" fill="#efe6d6" font-family="Segoe UI, -apple-system, Arial, sans-serif" font-size="24" font-weight="600">Encrypted glaze &amp; clay recipes on your own devices</text>
+  <text x="400" y="280" fill="#d3e6e4" font-family="Segoe UI, -apple-system, Arial, sans-serif" font-size="20" font-weight="400">UMF chemistry • Firing &amp; mix logs • Blind LAN studio sync</text>
+
+  <!-- Feature pills -->
+  <g transform="translate(400, 322)">
+    <rect x="0" y="0" width="154" height="42" rx="21" fill="url(#card)" stroke="#efe6d6" stroke-opacity="0.28" stroke-width="1.5"/>
+    <text x="77" y="27" text-anchor="middle" fill="#efe6d6" font-family="Segoe UI, -apple-system, Arial, sans-serif" font-size="17" font-weight="600">No Cloud</text>
+
+    <rect x="170" y="0" width="184" height="42" rx="21" fill="url(#card)" stroke="#efe6d6" stroke-opacity="0.28" stroke-width="1.5"/>
+    <text x="262" y="27" text-anchor="middle" fill="#efe6d6" font-family="Segoe UI, -apple-system, Arial, sans-serif" font-size="17" font-weight="600">SQLCipher AES-256</text>
+
+    <rect x="370" y="0" width="170" height="42" rx="21" fill="url(#card)" stroke="#efe6d6" stroke-opacity="0.28" stroke-width="1.5"/>
+    <text x="455" y="27" text-anchor="middle" fill="#efe6d6" font-family="Segoe UI, -apple-system, Arial, sans-serif" font-size="17" font-weight="600">Glazecalc Core</text>
+  </g>
+</svg>

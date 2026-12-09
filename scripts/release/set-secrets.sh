@@ -12,14 +12,14 @@ set -euo pipefail
 # gh: $GH if given, else gh on the PATH, else the copy in ~/gh_*/bin. A stale GITHUB_TOKEN in the
 # environment would override gh's own login, so it is dropped.
 unset GITHUB_TOKEN
-gh=${GH:-$(command -v gh || ls -d "$HOME"/gh_*/bin/gh 2>/dev/null | tail -1 || true)}
-[ -n "$gh" ] && [ -x "${gh%% *}" -o -n "$(command -v "${gh%% *}")" ] || { echo "Can't find gh: install it or run with GH=/path/to/gh" >&2; exit 1; }
-$gh auth status >/dev/null 2>&1 || { echo "gh isn't logged in: run '$gh auth login' first" >&2; exit 1; }
+gh=${GH:-$(command -v gh 2>/dev/null || ls -d "$HOME"/gh_*/bin/gh 2>/dev/null | tail -1 || true)}
+[ -n "$gh" ] && { [ -x "$gh" ] || command -v "$gh" >/dev/null 2>&1; } || { echo "Can't find gh: install it or run with GH=/path/to/gh" >&2; exit 1; }
+"$gh" auth status >/dev/null 2>&1 || { echo "gh isn't logged in: run '\"$gh\" auth login' first" >&2; exit 1; }
 repo=${REPO:-AaronFilson/glaze-vault}
-put() { $gh secret set "$1" --repo "$repo" --env release; }       # value from stdin
-var() { $gh variable set "$1" --repo "$repo" --env release --body "$2"; }
-ask() { local v; read -r -s -p "$1: " v; echo >&2; printf '%s' "$v"; }
-askv() { local v; read -r -p "$1: " v; printf '%s' "$v"; }
+put() { "$gh" secret set "$1" --repo "$repo" --env release; }     # value from stdin
+var() { "$gh" variable set "$1" --repo "$repo" --env release --body "$2"; }
+ask() { local v; IFS= read -r -s -p "$1: " v; v=${v%$'\r'}; echo >&2; printf '%s' "$v"; }
+askv() { local v; IFS= read -r -p "$1: " v; v=${v%$'\r'}; printf '%s' "$v"; }
 
 case "${1:-}" in
   updater)
@@ -72,14 +72,43 @@ case "${1:-}" in
     for f in "$keystore" "$sa"; do
       [ -f "$f" ] || { echo "No file at $f" >&2; exit 1; }
     done
+    node -e '
+      const j = JSON.parse(require("node:fs").readFileSync(process.argv[1], "utf8"));
+      if (j.type !== "service_account" || !j.client_email || !j.private_key) {
+        console.error("Not a Google Cloud service_account JSON key (needs type, client_email, private_key).");
+        process.exit(1);
+      }
+      console.log("Service account:", j.client_email);
+    ' "$sa"
+    ks_pass=$(ask "Upload keystore password")
+    alias_name=$(askv "Upload key alias (e.g. upload)")
+    [ -n "$alias_name" ] || { echo "Key alias cannot be empty" >&2; exit 1; }
+    key_pass=$(ask "Upload key password (press Enter if same as keystore password)")
+    [ -n "$key_pass" ] || key_pass="$ks_pass"
+    if command -v keytool >/dev/null 2>&1; then
+      echo "Verifying keystore password, alias '$alias_name', and key password with keytool..."
+      tmp_dir=$(mktemp -d /tmp/gv-ks-check.XXXXXX)
+      trap 'rm -rf "$tmp_dir"' EXIT
+      GV_KS_PASS="$ks_pass" keytool -list -v -keystore "$keystore" -storepass:env GV_KS_PASS -alias "$alias_name" | grep -q "PrivateKeyEntry" || {
+        echo "Alias '$alias_name' in $keystore is not a PrivateKeyEntry" >&2
+        exit 1
+      }
+      GV_KS_PASS="$ks_pass" GV_KEY_PASS="$key_pass" keytool -importkeystore \
+        -srckeystore "$keystore" -srcstorepass:env GV_KS_PASS -srckeypass:env GV_KEY_PASS -srcalias "$alias_name" \
+        -destkeystore "$tmp_dir/probe.p12" -deststoretype PKCS12 \
+        -deststorepass throwaway123 -destkeypass throwaway123 -noprompt >/dev/null
+      rm -rf "$tmp_dir"
+      trap - EXIT
+    fi
     openssl base64 -A -in "$keystore" | put ANDROID_KEYSTORE_BASE64
-    ask "Upload keystore password" | put ANDROID_KEYSTORE_PASSWORD
-    askv "Upload key alias (e.g. upload)" | put ANDROID_KEY_ALIAS
-    ask "Upload key password" | put ANDROID_KEY_PASSWORD
+    printf '%s' "$ks_pass" | put ANDROID_KEYSTORE_PASSWORD
+    printf '%s' "$alias_name" | put ANDROID_KEY_ALIAS
+    printf '%s' "$key_pass" | put ANDROID_KEY_PASSWORD
+    unset ks_pass key_pass
     put ANDROID_PLAY_SERVICE_ACCOUNT_JSON < "$sa"
     echo "Keep your offline backup of $keystore safe; delete $sa from this disk if unneeded." ;;
   list)
-    echo "Secrets:"; $gh secret list --repo "$repo" --env release
-    echo "Variables:"; $gh variable list --repo "$repo" --env release ;;
+    echo "Secrets:"; "$gh" secret list --repo "$repo" --env release
+    echo "Variables:"; "$gh" variable list --repo "$repo" --env release ;;
   *) sed -n '2,9p' "$0"; exit 1 ;;
 esac

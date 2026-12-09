@@ -5,9 +5,10 @@ users with proprietary recipes, built on [Glazecalc](https://github.com/AaronFil
 glaze and clay-body chemistry. No account, no cloud, nothing to install on a computer but the app.
 
 > Pre-release: feature-complete across solo vaults, shared studio vaults, blind LAN sync (`hostd`),
-> and iOS/Android mobile builds. The Tauri updater key and signed iOS TestFlight pipeline are live;
-> physical-device verification, desktop/Google Play store signing, and export-classification review
-> remain before public release ([docs/releasing.md](docs/releasing.md),
+> and iOS/Android mobile builds. The Tauri updater key, signed iOS TestFlight pipeline, and signed
+> Android Google Play pipeline are in place; physical-device verification, Play Console secrets and
+> 14-day closed testing, desktop code signing, and export-classification review remain before public
+> release ([docs/releasing.md](docs/releasing.md),
 > [docs/mobile-releasing.md](docs/mobile-releasing.md), [docs/follow-ups.md](docs/follow-ups.md)).
 >
 > Built today: glaze and clay-body chemistry (184 standard materials, 41 additives, zero-flux bodies
@@ -146,6 +147,32 @@ are kept for two weeks as run artifacts.
      for normal customer builds.
   See [docs/mobile-releasing.md](docs/mobile-releasing.md) for the full store setup, export compliance
   checklist, and physical-device TestFlight verification steps.
+- **Android Google Play releases (`android-*` tags or manual dispatch):**
+  1. One-time setup: generate an upload keystore (`glaze-vault-upload.jks`), create the `Glaze Vault`
+     app in Google Play Console, enable the **Google Play Android Developer API** in Google Cloud and
+     grant a service account **Release manager** access under **Play Console → Users and permissions**,
+     run `bash scripts/release/github-setup.sh` so the `release` environment and tag ruleset allow
+     `android-*` tags, and load the 5 `ANDROID_*` secrets (`bash scripts/release/set-secrets.sh android glaze-vault-upload.jks play-service-account.json`,
+     or `bash scripts/release/android-keystore-secrets.sh glaze-vault-upload.jks` when rotating the
+     keystore).
+  2. **First Play App Signing bootstrap build:** Google Play requires the very first `.aab` for a new
+     package (`com.glazecalcapp.vault`) to be uploaded once manually in Play Console. Push
+     `android-0.1.0-1`, then either cancel the auto-triggered push run and dispatch **Android Google
+     Play → Run workflow** on `android-0.1.0-1` with **`upload_play` unchecked** (or approve the push
+     run directly—the signed `.aab` artifact is saved automatically either way), download the signed
+     `.aab` from the run's **Artifacts**, and upload it once in **Play Console → Testing → Internal
+     testing → Create new release**.
+  3. **Normal Google Play build:** tag the commit and push (the `0.1.0` prefix must match `package.json` / `Cargo.toml`):
+     ```sh
+     git tag android-0.1.0-2 && git push origin android-0.1.0-2
+     ```
+     Then approve the `release` deployment in GitHub Actions. [android-play.yml](.github/workflows/android-play.yml)
+     builds a signed universal `.aab` (`arm64-v8a`, `armeabi-v7a`, `x86_64`), verifies its merged
+     manifest, adaptive launcher icons, 16 KB ELF `PT_LOAD` segment alignment, and `jarsigner`
+     signature, and uploads it to Google Play (`internal` by default, or `alpha` via **Run workflow**
+     for the 12-tester / 14-day closed test; check **`review_demo`** only for store-review builds).
+  See [docs/mobile-releasing.md](docs/mobile-releasing.md) for the Play Console questionnaires,
+  closed-test checklist, and physical-device verification steps.
 
 ## License
 

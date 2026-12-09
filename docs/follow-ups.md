@@ -8,10 +8,11 @@ Work decided on but not done yet, with the reason it waits.
   counsel before the first customer release.
 - **Signing and app store accounts** ([docs/releasing.md](releasing.md),
   [docs/mobile-releasing.md](mobile-releasing.md)): the Tauri updater key, Apple Developer Program
-  enrollment, App Store Connect iOS app record, and signed iOS TestFlight CI pipeline are live;
-  still needed are macOS Developer ID + notarization secrets, Azure Artifact Signing for Windows,
-  Google Play Console setup, and final store listings + privacy/export compliance sign-off
-  ([phase 3 stage 9](plans/phase-3-mobile.md#7-staged-delivery)).
+  enrollment, App Store Connect iOS app record, Google Play Console Individual account, and signed
+  iOS TestFlight + Android Google Play CI pipelines are in place; still needed are macOS Developer
+  ID + notarization secrets, Azure Artifact Signing for Windows, Android upload keystore + Play
+  service-account secrets, the 12-tester / 14-day Play closed test, and final store listings +
+  privacy/export compliance sign-off ([phase 3 stage 9](plans/phase-3-mobile.md#7-staged-delivery)).
 
 ## Next for one person ([ADR 6](adr/0006-one-person-first.md))
 
@@ -63,6 +64,11 @@ primary-TDS clay data sheets now live in `@glazecalc/core` (`0.2.1`) and `@glaze
 - **Native share sheet and print controller** ([ADR 33](adr/0033-getting-things-out-on-a-phone.md)):
   currently phones save PDFs and exports through the system file picker; a direct share sheet or
   native print controller can be added once tried on physical phones.
+- **Android 17 (`targetSdk = 37`) `ACCESS_LOCAL_NETWORK` prompt:** Android builds currently pin
+  `targetSdk = 36` (Android 16) in `crates/app/mobile/patch.cjs` so LAN `hostd` sync and multicast
+  discovery remain implicitly allowed under `INTERNET`; before Google Play requires `targetSdk = 37`
+  (late 2027), add an explicit `ACCESS_LOCAL_NETWORK` runtime permission request when joining or
+  syncing with a LAN host on Android 17+.
 
 ## Engineering
 

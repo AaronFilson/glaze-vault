@@ -13,9 +13,9 @@ p12=${1:?give the Apple Distribution .p12: ios-cert-secrets.sh dist.p12}
 
 # gh: as in set-secrets.sh. A stale GITHUB_TOKEN would override gh's own login, so it is dropped.
 unset GITHUB_TOKEN
-gh=${GH:-$(command -v gh || ls -d "$HOME"/gh_*/bin/gh 2>/dev/null | tail -1 || true)}
-[ -n "$gh" ] && [ -x "${gh%% *}" -o -n "$(command -v "${gh%% *}")" ] || { echo "Can't find gh: install it or run with GH=/path/to/gh" >&2; exit 1; }
-$gh auth status >/dev/null 2>&1 || { echo "gh isn't logged in: run '$gh auth login' first" >&2; exit 1; }
+gh=${GH:-$(command -v gh 2>/dev/null || ls -d "$HOME"/gh_*/bin/gh 2>/dev/null | tail -1 || true)}
+[ -n "$gh" ] && { [ -x "$gh" ] || command -v "$gh" >/dev/null 2>&1; } || { echo "Can't find gh: install it or run with GH=/path/to/gh" >&2; exit 1; }
+"$gh" auth status >/dev/null 2>&1 || { echo "gh isn't logged in: run '\"$gh\" auth login' first" >&2; exit 1; }
 repo=${REPO:-AaronFilson/glaze-vault}
 
 keychain=$(mktemp -u /tmp/gv-cert-check.XXXXXX).keychain-db
@@ -47,8 +47,8 @@ if ! security find-identity -v -p codesigning "$keychain" | grep -q '"Apple Dist
 fi
 
 echo "3/3 Import OK: replacing both secrets in the '$repo' release environment..."
-printf '%s' "$password" | $gh secret set IOS_DISTRIBUTION_CERTIFICATE_PASSWORD --repo "$repo" --env release
-openssl base64 -A -in "$p12" | $gh secret set IOS_DISTRIBUTION_CERTIFICATE_BASE64 --repo "$repo" --env release
+printf '%s' "$password" | "$gh" secret set IOS_DISTRIBUTION_CERTIFICATE_PASSWORD --repo "$repo" --env release
+openssl base64 -A -in "$p12" | "$gh" secret set IOS_DISTRIBUTION_CERTIFICATE_BASE64 --repo "$repo" --env release
 unset password
 
 echo "Done. Re-run the failed iOS TestFlight run in GitHub Actions and approve the deployment."
