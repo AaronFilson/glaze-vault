@@ -66,4 +66,5 @@ Windows, an installer window may show its progress; if Glaze Vault was installed
 Windows asks for an administrator.
 
 If your organization installs software for you, it may have turned the check off, and will
-install new versions itself.
+install new versions itself. On an iPhone, iPad or Android device, updates are delivered by
+TestFlight / the App Store or Google Play instead, so the app makes no update check of its own.

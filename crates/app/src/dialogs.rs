@@ -33,8 +33,18 @@ fn dev_picked() -> Option<PathBuf> {
 
 #[cfg(debug_assertions)]
 #[tauri::command(async)]
-pub(crate) fn dev_pick(path: String) {
-    *DEV_PICK.lock().unwrap() = Some(PathBuf::from(path));
+pub(crate) fn dev_pick(state: tauri::State<'_, crate::AppState>, path: String) {
+    let p = PathBuf::from(&path);
+    let resolved = if p.is_absolute() {
+        p
+    } else {
+        state
+            .dir
+            .parent()
+            .map(|parent| parent.join("dev").join(&p))
+            .unwrap_or(p)
+    };
+    *DEV_PICK.lock().unwrap() = Some(resolved);
 }
 
 /// Asks where to save, then writes `bytes` there. Returns the file name, or None if the person

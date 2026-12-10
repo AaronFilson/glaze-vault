@@ -1,15 +1,29 @@
-# Mobile developer sign-up and store release
+# Mobile store releases (iOS & Android)
 
-How to sign up for Apple and Google developer accounts **today**, what waits on approvals or
-counsel, and how Glaze Vault ships to TestFlight, the App Store, and Google Play. Desktop signing
-and `.dmg`/`.msi`/`.exe`/`.deb`/`.rpm` releases live in [docs/releasing.md](releasing.md).
+How Glaze Vault ships to **iOS TestFlight / the App Store** and **Google Play**, what is already
+live in store testing, what remains before public launch, and the full account/key setup reference.
+Desktop signing and `.dmg`/`.msi`/`.exe`/`.deb`/`.rpm` releases live in
+[docs/releasing.md](releasing.md).
+
+> **Current mobile release status:**
+> - **Live in store testing (`0.1.0`):** Apple Developer Program and Google Play Console
+>   (Individual / Non-trader) accounts are active; `com.glazecalcapp.vault` is registered on both
+>   stores with Play App Signing enrolled; all 6 `IOS_*` and 5 `ANDROID_*` secrets are loaded in
+>   GitHub's `release` environment; and signed `0.1.0` builds are published on **iOS TestFlight**
+>   and **Google Play Internal Testing**.
+> - **Remaining before public App Store & Google Play Production launch:**
+>   1. Confirm U.S. export classification with counsel (§1 Step 4).
+>   2. Finish the physical-device verification checklists on iOS (§2) and Android (§3).
+>   3. Upload phone/tablet store screenshots and complete Main Store Listing / App Store metadata (§4).
+>   4. Run the **12-tester / 14-day Google Play Closed Test** (`alpha` track, §3) so Production
+>      access unlocks on Google Play, then submit both apps for store review.
 
 ---
 
-## 1. What to do today (start these in parallel)
+## 1. Account setup & export compliance reference
 
-Store identity checks and closed-testing clocks take days to weeks. Doing these four items today
-starts every wait timer at once:
+Steps 1–3 below are complete for `AaronFilson/glaze-vault` and kept here as reference; **Step 4
+(export classification)** still gates public customer release:
 
 ### Step 1: Decide Individual vs. Organization account
 
@@ -27,7 +41,7 @@ starts every wait timer at once:
 > your home street address and personal phone number stay private on Google Play, and use a
 > permanent public developer contact email. (Only use an **Organization** account if you already
 > have an LLC/company with a D-U-N-S number—or plan to monetize via the stores later, which
-> requires Trader status.) Start lining up 15–18 Android testers today for the 14-day closed test.
+> requires Trader status.) Line up 15–18 Android testers early for the 14-day closed test.
 
 ### Step 2: Enroll in the Apple Developer Program (US\$99/year)
 
@@ -77,9 +91,11 @@ cryptography rather than only calling Apple/Android OS TLS APIs:
 
 ---
 
-## 2. iOS: App Store Connect & TestFlight (once Apple approves)
+## 2. iOS: App Store Connect & TestFlight
 
 Glaze Vault's bundle identifier is **`com.glazecalcapp.vault`** ([crates/app/tauri.conf.json](../crates/app/tauri.conf.json)).
+TestFlight builds are live; the subsections below cover certificate rotation, store metadata for
+App Store Review, triggering new builds, and the physical-device checklist.
 
 ### Identifiers and certificates
 
@@ -186,7 +202,7 @@ TestFlight via `xcrun altool` without triggering desktop releases:
 - **Normal TestFlight build:** push an `ios-<version>-<n>` tag matching `package.json` / `Cargo.toml`,
   then click **Review deployments → Approve and deploy** in GitHub Actions:
   ```sh
-  git tag ios-0.1.0-1 && git push origin ios-0.1.0-1
+  git tag ios-0.1.0-3 && git push origin ios-0.1.0-3
   ```
 - **App Store Review build (sample vault enabled):** in GitHub Actions → **iOS TestFlight** →
   **Run workflow**, pick an `ios-*` (or `v*`) tag in **Use workflow from**, enable **`review_demo`**
@@ -223,9 +239,12 @@ Before submitting to App Store Review, test these real-device behaviors on a phy
 
 ---
 
-## 3. Android: Google Play Console (once Google verifies your identity)
+## 3. Android: Google Play Console
 
-Glaze Vault's application ID is **`com.glazecalcapp.vault`**.
+Glaze Vault's application ID is **`com.glazecalcapp.vault`**, enrolled in **Play App Signing** with
+Internal Testing live. The subsections below cover keystore/service-account reference, Play Console
+questionnaires, triggering new `android-*` builds, the 12-tester / 14-day Closed Test, and the
+physical-device checklist.
 
 ### Signing keys and Play service account
 
@@ -327,22 +346,26 @@ listing**:
     packets under API 37's `ACCESS_LOCAL_NETWORK` runtime gate.
   - All 64-bit native `.so` libraries (`arm64-v8a` and `x86_64`) are linked and verified in CI for
     Android 15/16 **16 KB memory page-size alignment** (`PT_LOAD >= 0x4000`).
-  - Expected Play Console informational notices (non-blocking):
-    - `FLAG_SECURE` in `MainActivity.kt` protects recipes in the Android recent-apps switcher, so
-      Play Console's automated **Pre-launch report** screenshots will appear blank.
-    - Play Console may show a yellow informational notice that native `.so` debug symbols were not
-      uploaded; that is normal and does not block testing or production rollout.
+  - Native debug symbols (`ndk.debugSymbolLevel = "FULL"` with Rust `line-tables-only` DWARF line
+    tables) and R8 mapping files are automatically bundled into the `.aab`'s `BUNDLE-METADATA`
+    (while `base/lib/*.so` stays stripped for end-user downloads), so Play Console symbolizes Rust,
+    C, and Kotlin crash/ANR stack traces out of the box.
+  - Note: `FLAG_SECURE` in `MainActivity.kt` protects recipes in the Android recent-apps switcher,
+    so Play Console's automated **Pre-launch report** screenshots will appear blank — that is
+    expected, not an error.
 
 ### Triggering a signed Android Google Play build
 
 [.github/workflows/android-play.yml](../.github/workflows/android-play.yml) builds a signed
-universal release `.aab` (`arm64-v8a`, `armeabi-v7a`, `x86_64`), installs Glaze Vault's adaptive +
-monochrome launcher icons ([crates/app/icons/android-icon.json](../crates/app/icons/android-icon.json)),
-pins `versionName` from `package.json` and a monotonic `versionCode` (`MMmmppRRRR`), verifies
-manifest rules, 16 KB ELF alignment, and `jarsigner` signatures, and uploads to Google Play via
+universal release `.aab` (`arm64-v8a`, `armeabi-v7a`, `x86_64`) with bundled native debug symbols
+(`.so.dbg`), installs Glaze Vault's adaptive + monochrome launcher icons
+([crates/app/icons/android-icon.json](../crates/app/icons/android-icon.json)), pins `versionName`
+from `package.json` and a monotonic `versionCode` (`MMmmppRRRR`), verifies manifest rules, 16 KB
+ELF alignment, and `jarsigner` + upload-keystore `SHA256` signatures, and uploads to Google Play via
 [.github/upload-play.cjs](../.github/upload-play.cjs):
 
-1. **One-time first `.aab` manual upload (Play App Signing bootstrap):**
+1. **One-time first `.aab` manual upload (Play App Signing bootstrap — *completed for
+   `com.glazecalcapp.vault` with `android-0.1.0-1`; kept for reference*):**
    Google Play's Developer Publishing API returns `404 Package not found` until the **very first**
    signed `.aab` for `com.glazecalcapp.vault` has been uploaded once by hand in the Play Console UI:
    - Push `git tag android-0.1.0-1 && git push origin android-0.1.0-1`:

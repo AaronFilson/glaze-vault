@@ -100,6 +100,18 @@ function patchAndroidGradle(androidDir) {
     gradle = gradle.replace(/versionCode\s*=\s*[^\n]+/, `versionCode = ${versionCode}`);
   }
 
+  // Bundle native debug symbols (.so.dbg) into release .aab BUNDLE-METADATA so Google Play Console
+  // symbolizes Rust/C crash and ANR stack traces without increasing customer APK download size.
+  if (!gradle.includes('debugSymbolLevel')) {
+    if (!/getByName\("release"\)\s*\{/.test(gradle)) {
+      throw new Error(`Could not find getByName("release") block in ${gradlePath}`);
+    }
+    gradle = gradle.replace(
+      /(getByName\("release"\)\s*\{\n)/,
+      '$1            ndk {\n                debugSymbolLevel = "FULL"\n            }\n'
+    );
+  }
+
   if (sign) {
     for (const name of ['ANDROID_KEYSTORE_PATH', 'ANDROID_KEYSTORE_PASSWORD', 'ANDROID_KEY_ALIAS', 'ANDROID_KEY_PASSWORD']) {
       if (!process.env[name]) throw new Error(`ANDROID_SIGN_RELEASE=1 requires ${name} in the environment.`);

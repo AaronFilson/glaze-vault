@@ -6,12 +6,12 @@ Work decided on but not done yet, with the reason it waits.
 
 - **Export classification** ([ADR 3](adr/0003-encryption-and-keys.md)): confirm with export
   counsel before the first customer release.
-- **Signing and app store accounts** ([docs/releasing.md](releasing.md),
+- **Signing and app store releases** ([docs/releasing.md](releasing.md),
   [docs/mobile-releasing.md](mobile-releasing.md)): the Tauri updater key, Apple Developer Program
-  enrollment, App Store Connect iOS app record, Google Play Console Individual account, and signed
-  iOS TestFlight + Android Google Play CI pipelines are in place; still needed are macOS Developer
-  ID + notarization secrets, Azure Artifact Signing for Windows, Android upload keystore + Play
-  service-account secrets, the 12-tester / 14-day Play closed test, and final store listings +
+  and Google Play Console accounts, App Store Connect and Play Console app records (with Play App
+  Signing), and signed `0.1.0` builds in **iOS TestFlight** and **Google Play Internal Testing**
+  are live; still needed are macOS Developer ID + notarization secrets, Azure Artifact Signing for
+  Windows, the 12-tester / 14-day Google Play closed test, store listing screenshots, and final
   privacy/export compliance sign-off ([phase 3 stage 9](plans/phase-3-mobile.md#7-staged-delivery)).
 
 ## Next for one person ([ADR 6](adr/0006-one-person-first.md))
@@ -76,10 +76,12 @@ primary-TDS clay data sheets now live in `@glazecalc/core` (`0.2.1`) and `@glaze
   runs its self-test (ADR 35), but no one has used an installed copy there. The first real
   release also tests the updater end to end.
 - **Physical mobile device checks:** CI tests Android (API 34 emulator) and iOS (simulator) end
-  to end, but physical iPhone/iPad and Android hardware still need verification via TestFlight and
-  Play internal testing for camera/HEIC capture, QR scanning, `FLAG_SECURE` / `SnapshotCover`,
-  iOS Local Network prompt + Bonjour, `content://` picker restore/import/export, iCloud/Auto
-  Backup restore, and real-device Argon2id unlock latency
+  to end, and `0.1.0` builds are now in **iOS TestFlight** and **Google Play Internal Testing**
+  (initial Android hardware testing already caught and fixed raw-bytes `postMessage` IPC for PDFs
+  and firing photos plus cloud SAF write mode fallback); remaining physical iPhone/iPad and Android
+  hardware checks cover camera/HEIC capture, QR scanning, `FLAG_SECURE` / `SnapshotCover`, iOS
+  Local Network prompt + Bonjour, `content://` picker restore/import/export, iCloud/Auto Backup
+  restore, and real-device Argon2id unlock latency
   ([mobile release checklist](mobile-releasing.md#testflight-physical-device-verification-checklist)).
 - Each installer is installed and opens and unlocks a vault on CI
   ([ADR 35](adr/0035-installer-smoke-test.md)); the rpm is not tried, and nothing tests a signed

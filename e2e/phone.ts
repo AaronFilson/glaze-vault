@@ -81,6 +81,17 @@ export class Phone extends App {
     return read.status === 0 ? read.stdout : '';
   }
 
+  /** Reads a file saved inside `dev/` (such as a scripted PDF pick) to verify its written contents. */
+  readDevFile(name: string): string {
+    if (!this.devDir) return '';
+    const file = `${this.devDir}/${name}`;
+    const read =
+      this.kind === 'android'
+        ? spawnSync('adb', ['exec-out', 'run-as', ID, 'cat', file], { encoding: 'latin1', maxBuffer: 16 << 20 })
+        : spawnSync('cat', [file], { encoding: 'latin1', maxBuffer: 16 << 20 });
+    return read.status === 0 ? read.stdout : '';
+  }
+
   protected override send(script: string) {
     const tmp = `${this.devDir}/drive.txt.tmp`;
     const file = `${this.devDir}/drive.txt`;
@@ -239,6 +250,17 @@ export const phoneScenarios: PhoneScenario[] = [
       const setPassStart = Date.now();
       const sheet = await phone.run('click "Set my password"', 'expect "Your recovery key" 30000');
       console.log(`Argon2id set password (${phone.kind}): ${Date.now() - setPassStart} ms (including UI poll)`);
+      // Verify saving the recovery sheet PDF works across mobile IPC (Android sends Uint8Array over
+      // postMessage as JSON bytes; iOS sends raw bytes over the custom protocol).
+      await phone.run(
+        'pick "recovery.pdf"',
+        'click "Save recovery sheet as PDF…"',
+        'expect "Saved as recovery.pdf." 15000'
+      );
+      const pdfText = phone.readDevFile('recovery.pdf');
+      if (!pdfText.startsWith('%PDF-1.4') || !pdfText.includes('Glaze Vault recovery sheet')) {
+        throw new Error(`Expected valid recovery sheet PDF on ${phone.kind}, got ${pdfText.slice(0, 120)}`);
+      }
       await newRecoveryKey(phone, sheet);
       await phone.run(`expect "Shino" ${SYNCED}`);
     }
