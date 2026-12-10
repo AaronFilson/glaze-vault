@@ -463,12 +463,13 @@ export const api = {
   limitSets: () => invoke<Revision<LimitsContent>[]>('list_records', { kind: 'limits' }),
   priceLists: () => invoke<Revision<PricesContent>[]>('list_records', { kind: 'prices' }),
   /** Asks for a photo and returns its bytes; empty if cancelled. */
-  choosePhoto: () => invoke<ArrayBuffer>('choose_photo').then((buffer) => new Uint8Array(buffer)),
+  choosePhoto: () => invoke<ArrayBuffer | number[]>('choose_photo').then((bytes) => new Uint8Array(bytes)),
   addAttachment: (kind: Kind, recordId: string, mediaType: string, bytes: Uint8Array) =>
     invoke<Attachment>('add_attachment', bytes, {
       headers: { kind, 'record-id': recordId, 'media-type': mediaType }
     }),
-  attachment: (id: string) => invoke<ArrayBuffer>('get_attachment', { id }),
+  attachment: (id: string) =>
+    invoke<ArrayBuffer | number[]>('get_attachment', { id }).then((bytes) => new Uint8Array(bytes)),
   /** Who signed an attachment and whether it checks; null for one kept before signing (ADR 19). */
   attachmentSigned: (id: string) => invoke<PhotoSigned | null>('get_attachment_signed', { id }),
   saveMaterial: (parent: string | null, content: MaterialContent, collection: string | null = null) =>

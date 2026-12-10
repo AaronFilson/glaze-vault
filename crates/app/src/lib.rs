@@ -403,14 +403,33 @@ fn choose_photo(window: WebviewWindow, state: State<AppState>) -> CommandResult<
     Ok(tauri::ipc::Response::new(fs::read(&path).map_err(file_error)?))
 }
 
+/// Extracts raw bytes from a Tauri IPC request body. Desktop and iOS send `Uint8Array` payloads
+/// over the custom protocol as `InvokeBody::Raw`, whereas Android's WebView lacks POST body
+/// interception and sends `Uint8Array` payloads over `postMessage` as a JSON array of byte values.
+fn request_bytes<'a>(
+    body: &'a tauri::ipc::InvokeBody,
+    missing_message: &'static str,
+) -> CommandResult<std::borrow::Cow<'a, [u8]>> {
+    match body {
+        tauri::ipc::InvokeBody::Raw(bytes) => Ok(std::borrow::Cow::Borrowed(bytes.as_slice())),
+        tauri::ipc::InvokeBody::Json(serde_json::Value::Array(items)) => {
+            let mut out = Vec::with_capacity(items.len());
+            for item in items {
+                let byte = item
+                    .as_u64()
+                    .and_then(|n| u8::try_from(n).ok())
+                    .ok_or_else(|| CommandError::new("bad-request", missing_message))?;
+                out.push(byte);
+            }
+            Ok(std::borrow::Cow::Owned(out))
+        }
+        _ => Err(CommandError::new("bad-request", missing_message)),
+    }
+}
+
 #[tauri::command(async)]
 fn add_attachment(state: State<AppState>, request: tauri::ipc::Request<'_>) -> CommandResult<Attachment> {
-    let tauri::ipc::InvokeBody::Raw(bytes) = request.body() else {
-        return Err(CommandError::new(
-            "bad-request",
-            "The attachment came without its bytes.",
-        ));
-    };
+    let bytes = request_bytes(request.body(), "The attachment came without its bytes.")?;
     if bytes.len() > MAX_ATTACHMENT_BYTES {
         return Err(Error::TooLarge.into());
     }
@@ -428,7 +447,7 @@ fn add_attachment(state: State<AppState>, request: tauri::ipc::Request<'_>) -> C
         Uuid::parse_str(&header("record-id")?).map_err(|_| CommandError::new("bad-request", "Unknown record."))?;
     let media_type = header("media-type")?;
     with_vault(&state, |vault| {
-        vault.add_attachment(kind, record_id, &media_type, bytes)
+        vault.add_attachment(kind, record_id, &media_type, &bytes)
     })
 }
 
@@ -529,9 +548,7 @@ fn save_export(
 
 #[tauri::command(async)]
 fn save_pdf(window: WebviewWindow, request: tauri::ipc::Request<'_>) -> CommandResult<Option<String>> {
-    let tauri::ipc::InvokeBody::Raw(bytes) = request.body() else {
-        return Err(CommandError::new("bad-request", "The PDF came without its bytes."));
-    };
+    let bytes = request_bytes(request.body(), "The PDF came without its bytes.")?;
     if !bytes.starts_with(b"%PDF-") {
         return Err(CommandError::new("bad-request", "That is not a PDF."));
     }
@@ -543,7 +560,7 @@ fn save_pdf(window: WebviewWindow, request: tauri::ipc::Request<'_>) -> CommandR
         .filter(|name| !name.contains(['/', '\\']) && name.ends_with(".pdf"))
         .map(|name| name.into_owned())
         .unwrap_or_else(|| "Glaze Vault.pdf".to_owned());
-    save_picked(&window, &name, "PDF", "pdf", bytes)
+    save_picked(&window, &name, "PDF", "pdf", &bytes)
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -700,4 +717,38 @@ pub fn run() {
         ])
         .run(context)
         .expect("error while running Glaze Vault");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::request_bytes;
+    use tauri::ipc::InvokeBody;
+
+    #[test]
+    fn request_bytes_accepts_raw_and_android_json_byte_arrays() {
+        let raw = InvokeBody::Raw(b"%PDF-1.4\n".to_vec());
+        assert_eq!(request_bytes(&raw, "missing").unwrap().as_ref(), b"%PDF-1.4\n");
+
+        // Android WebView postMessage serializes Uint8Array payloads as JSON number arrays.
+        let android_json = InvokeBody::Json(serde_json::json!([37, 80, 68, 70, 45, 49, 46, 52]));
+        assert_eq!(request_bytes(&android_json, "missing").unwrap().as_ref(), b"%PDF-1.4");
+
+        let empty_json = InvokeBody::Json(serde_json::json!([]));
+        assert!(request_bytes(&empty_json, "missing").unwrap().is_empty());
+    }
+
+    #[test]
+    fn request_bytes_rejects_non_byte_json_payloads() {
+        for bad in [
+            serde_json::json!([256]),
+            serde_json::json!([-1]),
+            serde_json::json!(["37"]),
+            serde_json::json!({ "0": 37 }),
+            serde_json::json!(null),
+        ] {
+            let err = request_bytes(&InvokeBody::Json(bad), "The PDF came without its bytes.").unwrap_err();
+            assert_eq!(err.code, "bad-request");
+            assert_eq!(err.message, "The PDF came without its bytes.");
+        }
+    }
 }

@@ -100,6 +100,28 @@ pub(crate) fn clean_staged_dir(dir: &Path) {
     }
 }
 
+/// Opens a `content://` destination chosen via Android's `ACTION_CREATE_DOCUMENT` picker for
+/// writing. Tries `"wt"` (write + truncate) first for local storage providers, and falls back to
+/// `"w"` for cloud `DocumentsProvider`s (such as Google Drive) that reject `"wt"`.
+#[cfg(target_os = "android")]
+fn open_picked_for_write(
+    window: &tauri::WebviewWindow,
+    picked: tauri_plugin_dialog::FilePath,
+) -> std::io::Result<std::fs::File> {
+    use tauri_plugin_fs::{FsExt, OpenOptions};
+
+    let mut wt = OpenOptions::new();
+    wt.write(true).truncate(true);
+    match window.fs().open(picked.clone(), wt) {
+        Ok(file) => Ok(file),
+        Err(_) => {
+            let mut w = OpenOptions::new();
+            w.write(true);
+            window.fs().open(picked, w)
+        }
+    }
+}
+
 /// Android: a backup saved where the person chose in the system's file picker, which hands back
 /// a `content://` address rather than a path. Runs the blocking picker before locking the vault,
 /// writes in the app's cache under a safe name, then copies there. Returns None if cancelled.
@@ -109,15 +131,15 @@ pub fn back_up_to_picked(
     state: &crate::AppState,
     suggested_name: &str,
 ) -> Result<Option<glaze_vault_core::LastBackup>, crate::CommandError> {
+    use std::io::Write;
     use tauri::Manager;
     use tauri_plugin_dialog::{DialogExt, FilePath};
-    use tauri_plugin_fs::{FsExt, OpenOptions};
 
     let Some(picked) = window
         .dialog()
         .file()
         .set_file_name(suggested_name)
-        .add_filter("Glaze Vault backup", &[glaze_vault_core::BACKUP_EXTENSION])
+        .add_filter("Glaze Vault backup", &["application/octet-stream"])
         .blocking_save_file()
     else {
         return Ok(None);
@@ -131,12 +153,10 @@ pub fn back_up_to_picked(
     let staged = cache.join(safe_name);
     let made = crate::with_vault(state, |vault| vault.back_up(&staged));
     let copied = made.as_ref().ok().map(|_| {
-        let mut options = OpenOptions::new();
-        options.write(true).truncate(true);
-        window
-            .fs()
-            .open(picked, options)
-            .and_then(|mut out| std::io::copy(&mut std::fs::File::open(&staged)?, &mut out))
+        open_picked_for_write(window, picked).and_then(|mut out| {
+            std::io::copy(&mut std::fs::File::open(&staged)?, &mut out)?;
+            out.flush()
+        })
     });
     let _ = std::fs::remove_file(&staged);
     let last = made?;
@@ -150,21 +170,19 @@ pub fn back_up_to_picked(
 pub fn read_picked_bytes(
     window: &tauri::WebviewWindow,
     title: &str,
-    kind: &str,
-    extensions: &[&str],
+    _kind: &str,
+    _extensions: &[&str],
     max_bytes: u64,
     too_large_message: &str,
 ) -> crate::CommandResult<Option<(String, Vec<u8>)>> {
     use tauri_plugin_dialog::{DialogExt, FilePath};
     use tauri_plugin_fs::{FsExt, OpenOptions};
 
-    let Some(picked) = window
-        .dialog()
-        .file()
-        .set_title(title)
-        .add_filter(kind, extensions)
-        .blocking_pick_file()
-    else {
+    // Omit `.add_filter(...)` on Android: `DialogPlugin` maps known extensions via `MimeTypeMap`
+    // into `Intent.EXTRA_MIME_TYPES` and silently drops custom ceramic extensions (`.glz`, `.mat`,
+    // `.rcx`), which greys those files out in Android's `DocumentsUI` picker. Leaving filters empty
+    // sets `intent.type = "*/*"` so every import format is selectable.
+    let Some(picked) = window.dialog().file().set_title(title).blocking_pick_file() else {
         return Ok(None);
     };
     if let FilePath::Path(path) = &picked {
@@ -247,13 +265,19 @@ pub fn write_to_picked(
 ) -> Result<Option<String>, crate::CommandError> {
     use std::io::Write;
     use tauri_plugin_dialog::{DialogExt, FilePath};
-    use tauri_plugin_fs::{FsExt, OpenOptions};
 
+    let mime = match extension {
+        "pdf" => "application/pdf",
+        "csv" => "text/csv",
+        "json" => "application/json",
+        "xml" => "text/xml",
+        _ => "application/octet-stream",
+    };
     let Some(picked) = window
         .dialog()
         .file()
         .set_file_name(suggested_name)
-        .add_filter(kind, &[extension])
+        .add_filter(kind, &[mime])
         .blocking_save_file()
     else {
         return Ok(None);
@@ -261,12 +285,11 @@ pub fn write_to_picked(
     if let FilePath::Path(path) = &picked {
         std::fs::write(path, bytes).map_err(crate::file_error)?;
     } else {
-        let mut options = OpenOptions::new();
-        options.write(true).truncate(true);
-        window
-            .fs()
-            .open(picked, options)
-            .and_then(|mut out| out.write_all(bytes))
+        open_picked_for_write(window, picked)
+            .and_then(|mut out| {
+                out.write_all(bytes)?;
+                out.flush()
+            })
             .map_err(crate::file_error)?;
     }
     Ok(Some(suggested_name.to_owned()))

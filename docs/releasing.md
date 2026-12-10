@@ -1,8 +1,8 @@
 # Releasing and signing
 
-How a version of Glaze Vault gets from a tag to installed copies, and the three kinds of signing
-involved. Only the first is needed for updates to work; the other two stop the operating system
-warning people about an unknown developer.
+How a version of Glaze Vault gets from a tag to installed copies, and the signing keys involved. On
+desktop, only the updater key is needed for self-updates to work; Apple and Microsoft signing stop
+the operating system warning people about an unknown developer.
 
 | Signing                    | What it proves                                   | Needed for               | Cost           |
 | -------------------------- | ------------------------------------------------ | ------------------------ | -------------- |
@@ -17,12 +17,14 @@ Linux packages are not signed; that is normal for AppImage, deb and rpm download
 ## Where the keys live
 
 Every signing secret lives in GitHub, as a secret of the repository's **`release` environment**,
-not as a plain repository secret. The environment only runs for `v*` tags, and each release
-waits for Aaron to approve it under the run's **Review deployments**. So a branch, a pull request
-or a changed workflow cannot read the keys, and nothing is signed without that click. A ruleset
-lets only repository admins create, move or delete `v*` tags.
+not as a plain repository secret. The environment only runs for `v*`, `ios-*`, and `android-*`
+tags, and each release waits for Aaron to approve it under the run's **Review deployments**. So a
+branch, a pull request or a changed workflow cannot read the keys, and nothing is signed without
+that click. A ruleset lets only repository admins create, move or delete `v*`, `ios-*`, and
+`android-*` tags.
 
-Set this up once, from the repository folder, with `gh` logged in as Aaron:
+Set this up once (or re-run safely when tag rules change), from the repository folder, with `gh`
+logged in as Aaron:
 
 ```sh
 bash scripts/release/github-setup.sh
@@ -37,16 +39,16 @@ uses the keys, not their backup. Keep each key file and password offline too (an
 drive and the password manager); a lost updater key means every installed copy is reinstalled
 by hand.
 
-| Secret or variable (environment `release`) | From | Set with |
-| ------------------------------------------ | ---- | -------- |
-| `TAURI_SIGNING_PRIVATE_KEY`, `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` | `npx tauri signer generate` | `set-secrets.sh updater` |
-| `APPLE_CERTIFICATE` and five more `APPLE_*` | Apple Developer Program | `set-secrets.sh apple certificate.p12` |
-| `AZURE_CLIENT_ID`, `AZURE_CLIENT_SECRET`, `AZURE_TENANT_ID`; variables `AZURE_SIGNING_*` | Azure Artifact Signing | `set-secrets.sh azure` |
+| Secret or variable (environment `release`) | From | Set with | Status |
+| ------------------------------------------ | ---- | -------- | ------ |
+| `TAURI_SIGNING_PRIVATE_KEY`, `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` | `npx tauri signer generate` | `set-secrets.sh updater` | Live |
+| `IOS_APP_STORE_CONNECT_*` (3) and `IOS_DISTRIBUTION_*` / `IOS_PROVISIONING_*` (3) | Apple Developer & App Store Connect | `set-secrets.sh ios ...` / `ios-cert-secrets.sh` | Live (TestFlight) |
+| `ANDROID_KEY*` (4) and `ANDROID_PLAY_SERVICE_ACCOUNT_JSON` | Upload keystore & Google Play API | `set-secrets.sh android ...` / `android-keystore-secrets.sh` | Live (Play Internal Testing) |
+| `APPLE_CERTIFICATE` and five more `APPLE_*` | Apple Developer Program | `set-secrets.sh apple certificate.p12` | Needed for macOS desktop notarization |
+| `AZURE_CLIENT_ID`, `AZURE_CLIENT_SECRET`, `AZURE_TENANT_ID`; variables `AZURE_SIGNING_*` | Azure Artifact Signing | `set-secrets.sh azure` | Needed for Windows desktop signing |
 
-Phone store keys (an Android upload keystore, Play service account, Apple Distribution
-certificate, and App Store Connect API key) join the same `release` environment: see
-[docs/mobile-releasing.md](mobile-releasing.md) for the step-by-step developer sign-up and
-store setup guide.
+See [docs/mobile-releasing.md](mobile-releasing.md) for the iOS TestFlight and Google Play release
+pipelines, store questionnaires, and physical-device checklists.
 
 ## 1. The updater key (public half already in the app)
 

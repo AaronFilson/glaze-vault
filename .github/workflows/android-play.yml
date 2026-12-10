@@ -244,6 +244,9 @@ jobs:
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          # Emit DWARF line tables so AGP extracts .so.dbg symbols with Rust file:line info into
+          # BUNDLE-METADATA/com.android.tools.build.debugsymbols/ (AGP still strips base/lib/*.so).
+          CARGO_PROFILE_RELEASE_DEBUG: line-tables-only
         run: |
           set -o pipefail
           args=(--ci --aab --target aarch64 armv7 x86_64
@@ -272,18 +275,26 @@ jobs:
           set -euo pipefail
           merged=$(find crates/app/gen/android/app/build/intermediates -path '*merged_manifest*' -path '*Release*' -name 'AndroidManifest.xml' | head -1)
           [ -n "$merged" ] || { echo "::error::No merged release AndroidManifest.xml found"; exit 1; }
-          grep -q 'package="com.glazecalcapp.vault"' "$merged" || { echo "::error::Wrong package in $merged"; exit 1; }
-          grep -q 'android:targetSdkVersion="36"' "$merged" || { echo "::error::targetSdkVersion != 36 in $merged"; exit 1; }
-          grep -q "android:versionName=\"$APP_VERSION\"" "$merged" || { echo "::error::versionName != $APP_VERSION in $merged"; exit 1; }
-          grep -q "android:versionCode=\"$VERSION_CODE\"" "$merged" || { echo "::error::versionCode != $VERSION_CODE in $merged"; exit 1; }
-          grep -q 'android.hardware.camera.any" android:required="false"' "$merged" || { echo "::error::camera not optional in $merged"; exit 1; }
-          grep -q 'android.hardware.wifi" android:required="false"' "$merged" || { echo "::error::wifi not optional in $merged"; exit 1; }
-          grep -q 'android.permission.CHANGE_WIFI_MULTICAST_STATE' "$merged" || { echo "::error::multicast permission missing in $merged"; exit 1; }
-          ! grep -q 'LEANBACK_LAUNCHER' "$merged" || { echo "::error::Unexpected LEANBACK_LAUNCHER in $merged"; exit 1; }
-          ! grep -qE 'READ_MEDIA_IMAGES|READ_MEDIA_VIDEO|AD_ID|ACCESS_LOCAL_NETWORK' "$merged" || {
-            echo "::error::Unexpected restricted permission in $merged"
-            exit 1
-          }
+          node -e '
+            const xml = require("node:fs").readFileSync(process.argv[1], "utf8");
+            const check = (cond, msg) => { if (!cond) { console.error(`::error::${msg}`); process.exit(1); } };
+            const hasOptionalFeature = (feat) => {
+              const tags = xml.match(/<uses-feature\b[^>]*>/gs) || [];
+              return tags.some((t) => t.includes(`android:name="${feat}"`) && t.includes(`android:required="false"`));
+            };
+            check(xml.includes(`package="com.glazecalcapp.vault"`), "Wrong package in merged AndroidManifest.xml");
+            check(xml.includes(`android:targetSdkVersion="36"`), "targetSdkVersion != 36 in merged AndroidManifest.xml");
+            check(xml.includes(`android:versionName="${process.env.APP_VERSION}"`), `versionName != ${process.env.APP_VERSION}`);
+            check(xml.includes(`android:versionCode="${process.env.VERSION_CODE}"`), `versionCode != ${process.env.VERSION_CODE}`);
+            check(hasOptionalFeature("android.hardware.camera.any"), "android.hardware.camera.any is not optional in merged AndroidManifest.xml");
+            check(hasOptionalFeature("android.hardware.wifi"), "android.hardware.wifi is not optional in merged AndroidManifest.xml");
+            check(xml.includes(`android.permission.CHANGE_WIFI_MULTICAST_STATE`), "multicast permission missing in merged AndroidManifest.xml");
+            check(!xml.includes("LEANBACK_LAUNCHER"), "Unexpected LEANBACK_LAUNCHER in merged AndroidManifest.xml");
+            for (const bad of ["READ_MEDIA_IMAGES", "READ_MEDIA_VIDEO", "AD_ID", "ACCESS_LOCAL_NETWORK"]) {
+              check(!xml.includes(bad), `Unexpected restricted permission ${bad} in merged AndroidManifest.xml`);
+            }
+            console.log("Verified merged release AndroidManifest.xml:", process.argv[1]);
+          ' "$merged"
 
           rm -rf "$RUNNER_TEMP/aab-verify"
           unzip -q "$AAB_PATH" -d "$RUNNER_TEMP/aab-verify"
@@ -292,6 +303,12 @@ jobs:
               echo "::error::Missing libglaze_vault_app.so for ABI $abi inside $AAB_PATH"
               exit 1
             }
+            test -f "$RUNNER_TEMP/aab-verify/BUNDLE-METADATA/com.android.tools.build.debugsymbols/$abi/libglaze_vault_app.so.dbg" \
+              || test -f "$RUNNER_TEMP/aab-verify/BUNDLE-METADATA/com.android.tools.build.debugsymbols/$abi/libglaze_vault_app.so.sym" \
+              || {
+                echo "::error::Missing bundled native debug symbols for ABI $abi inside $AAB_PATH"
+                exit 1
+              }
           done
           test -f "$RUNNER_TEMP/aab-verify/base/res/mipmap-xxxhdpi-v4/ic_launcher_monochrome.png" \
             || test -f "$RUNNER_TEMP/aab-verify/base/res/mipmap-xxxhdpi/ic_launcher_monochrome.png" \
@@ -367,7 +384,7 @@ jobs:
             echo ""
             echo "- **Ref:** \`$GITHUB_REF_NAME\`"
             echo "- **Version:** \`$APP_VERSION\` (\`versionCode: $VERSION_CODE\`)"
-            echo "- **ABIs:** \`arm64-v8a\`, \`armeabi-v7a\`, \`x86_64\` (16 KB ELF aligned)"
+            echo "- **ABIs:** \`arm64-v8a\`, \`armeabi-v7a\`, \`x86_64\` (16 KB ELF aligned, native debug symbols bundled)"
             echo "- **Review demo mode (\`--features review-demo\`):** \`$REVIEW_DEMO\`"
             echo "- **Uploaded to Google Play:** \`$UPLOAD_PLAY\` (track: \`$PLAY_TRACK\`, status: \`${PLAY_COMMITTED_STATUS:-n/a}\`)"
             echo "- **Saved signed \`.aab\` workflow artifact:** \`$KEEP_AAB_ARTIFACT\`"

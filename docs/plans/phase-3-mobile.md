@@ -292,8 +292,9 @@ the typed path.
 ### 6.4 By hand
 
 The dev Mac runs macOS 12, which builds Android and runs the emulator but cannot build for
-current iOS (docs/follow-ups.md). iOS by hand needs a newer Mac or a device and TestFlight, once
-there is an account.
+current iOS (docs/follow-ups.md). Physical-device verification now runs through signed CI builds
+published to **iOS TestFlight** and **Google Play Internal Testing**
+([docs/mobile-releasing.md](../mobile-releasing.md)).
 
 ---
 
@@ -311,7 +312,7 @@ Sizes as in the phase 2 plan: S under 500 lines changed, M 500 to 1,500, L 1,500
 | 6 | **Camera and photos** | "Take photo", HEIC to JPEG, scaling, EXIF stripped, photos on demand by default. ADR 32. **Built** ([ADR 32](../adr/0032-photos-on-a-phone.md)): a phone takes and chooses photos with file inputs in the page, so Android's `content://` picks never reach the core; the inputs take JPEG and PNG, so iOS hands over JPEG and no HEIC conversion was needed; any JPEG with metadata is drawn again. | Test tiles from the kiln room. | S |
 | 7 | **Getting things out** | CSV through the share sheet; printing by PDF or the native controller. **Built** ([ADR 33](../adr/0033-getting-things-out-on-a-phone.md)): printing is a PDF the page makes of the paper a computer prints, saved through the file picker; CSV through the same picker, with Android's `content://` addresses written by `tauri-plugin-fs`; no share sheet or native print controller yet, as neither could be tried; the recovery sheet saves as a PDF. | Parity with desktop's exports. | M |
 | 8 | **Mobile end-to-end** | The emulator and simulator smoke suites in CI, the dev driver by file. Change ADR 11. **Built** ([ADR 11](../adr/0011-end-to-end-tests.md#phones-2026-11-03-phase-3-stage-8)): the admin's side is the dev client, not a second app; on a phone the dev files are in `dev/` beside the vault; the page's dev tools come with `VITE_GLAZE_DEV_TOOLS=1`; Argon2 timing on phones is still not measured. | Keeps it working. | M |
-| 9 | **Store release** | Developer accounts, signing, App Store Connect and Play Console listings, privacy labels, export compliance answers, TestFlight and Play internal testing. Waits for Aaron (section 8, question 8). See [docs/mobile-releasing.md](../mobile-releasing.md). | Customers can install it. | — |
+| 9 | **Store release** | Developer accounts, signing, App Store Connect and Play Console listings, privacy labels, export compliance answers, TestFlight and Play internal testing. **In store testing (2026-12-09):** Apple Developer Program and Google Play Console accounts are active; signed CI pipelines (`ios-testflight.yml`, `android-play.yml`) and `0.1.0` builds are live in **iOS TestFlight** and **Google Play Internal Testing** (with Play App Signing, 16 KB ELF alignment, and bundled native debug symbols); physical-device checklists, the 12-tester / 14-day Play closed test, store listing screenshots, and export-classification sign-off remain before public launch. See [docs/mobile-releasing.md](../mobile-releasing.md). | Customers can install it. | — |
 
 **Post-stage-8 cleanup (2026-11-29):** Android `content://` reading is now supported for backup restore and import (`choose_backup`, `choose_import`); the `--features review-demo` sample vault is implemented for store-review builds (question 7); iOS bundles `PrivacyInfo.xcprivacy` and discloses both QR pairing and test-tile photos in `NSCameraUsageDescription`; `e2e/phone.ts` logs emulator/simulator Argon2id timing; [PRIVACY.md](../../PRIVACY.md), [docs/mobile-releasing.md](../mobile-releasing.md), and `ios`/`android` helpers in `scripts/release/set-secrets.sh` are ready for Stage 9; and section 9's ADR 1 and `docs/follow-ups.md` updates are complete.
 
