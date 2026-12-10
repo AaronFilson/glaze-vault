@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: ['**']
+    branches: [main]
   pull_request:
   workflow_dispatch:
 
@@ -10,7 +10,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -43,10 +43,17 @@ jobs:
 
   check:
     name: Check (${{ matrix.os }})
+    needs: ui
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-latest, windows-latest, ubuntu-latest]
+        include:
+          - os: macos-latest
+            targets: aarch64-apple-darwin,x86_64-apple-darwin
+          - os: windows-latest
+            targets: ''
+          - os: ubuntu-latest
+            targets: ''
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v5
@@ -61,6 +68,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: clippy, rustfmt
+          targets: ${{ matrix.targets }}
 
       - uses: Swatinem/rust-cache@v2
         with:
@@ -118,14 +126,60 @@ jobs:
         run: |
           if [ "$RUNNER_OS" = Linux ]; then xvfb-run -a npm run e2e -- --suite all; else npm run e2e -- --suite all; fi
 
+      # macOS host-service and universal .dmg installer checks run here on the same macOS runner
+      # (instead of separate matrix legs) so each CI run acquires at most 2 macOS arm64 runners
+      # (this job + Mobile (iOS)), staying well clear of GitHub's 5-concurrent-macOS-runner limit.
+      - name: Build hostd and the dev client (macOS service check)
+        if: runner.os == 'macOS'
+        run: cargo build --locked -p glaze-vault-hostd --bins --examples
+
+      - name: Host service — install, sync, uninstall (macOS)
+        if: runner.os == 'macOS'
+        shell: bash
+        env:
+          GLAZE_PASSWORD: smoke test password
+        run: |
+          pkill -x hostd || true
+          bash .github/host-service.sh
+          sudo rm -f /usr/local/bin/hostd
+
+      - name: Build hostd for the macOS universal installer
+        if: runner.os == 'macOS'
+        shell: bash
+        run: node .github/sidecar.cjs --target universal-apple-darwin
+
+      - name: Build macOS universal installer
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          set -o pipefail
+          npx tauri build --ci --config crates/app/tauri.sidecar.conf.json --target universal-apple-darwin 2>&1 | tee build.log || {
+            node .github/annotate.cjs build.log "tauri build failed"
+            exit 1
+          }
+
+      - name: Install and open the macOS universal installer
+        if: runner.os == 'macOS'
+        shell: bash
+        run: node .github/smoke-installer.cjs
+
+      - uses: actions/upload-artifact@v7
+        if: runner.os == 'macOS'
+        with:
+          name: Glaze Vault macOS universal
+          if-no-files-found: error
+          retention-days: 14
+          path: target/**/release/bundle/dmg/*.dmg
+
   # Installs hostd as a real service on each system, syncs with it, and removes it
-  # (docs/adr/0022-host-mode.md): what `tauri dev` and the tests cannot reach.
+  # (docs/adr/0022-host-mode.md): what `tauri dev` and the tests cannot reach. macOS runs above in
+  # Check (macos-latest) to avoid acquiring a third macOS runner.
   host-service:
     name: Host service (${{ matrix.os }})
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-latest, windows-latest, ubuntu-latest]
+        os: [windows-latest, ubuntu-latest]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v5
@@ -160,6 +214,7 @@ jobs:
   # given Glaze Vault's changes by crates/app/mobile/patch.cjs (docs/adr/0027-phones.md).
   mobile:
     name: Mobile (${{ matrix.name }})
+    needs: ui
     strategy:
       fail-fast: false
       matrix:
@@ -407,17 +462,15 @@ jobs:
           xcrun simctl bootstatus "$device"
           E2E_PHONE_APP="$app" npm run e2e -- --suite ios
 
-  # Unsigned installers for every push, to try on each system. Releases are built by release.yml.
+  # Unsigned installers for Windows and Linux, to try on each system (macOS universal is built and
+  # smoke-tested at the end of Check (macos-latest) above). Releases are built by release.yml.
   bundle:
     name: Installers (${{ matrix.name }})
+    needs: ui
     strategy:
       fail-fast: false
       matrix:
         include:
-          - name: macOS universal
-            os: macos-latest
-            args: --target universal-apple-darwin
-            targets: aarch64-apple-darwin,x86_64-apple-darwin
           - name: Windows
             os: windows-latest
             args: ''

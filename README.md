@@ -118,10 +118,10 @@ that encrypt and store data are built optimized, as they are for `tauri dev`.
 
 ## CI and releases
 
-Every push runs the checks and end-to-end suites above on macOS, Windows and Linux, installs and
-exercises `hostd` as a real system service on all three, builds and tests the mobile apps on an
-Android emulator and iOS simulator, and builds + smoke-tests unsigned desktop installers, which
-are kept for two weeks as run artifacts.
+Every pull request and push to `main` runs the checks and end-to-end suites above on macOS, Windows
+and Linux, installs and exercises `hostd` as a real system service on all three, builds and tests
+the mobile apps on an Android emulator and iOS simulator, and builds + smoke-tests unsigned desktop
+installers, which are kept for two weeks as run artifacts.
 
 - **Desktop releases (`v*` tags):** Pushing a `v*` tag triggers [release.yml](.github/workflows/release.yml)
   to build a signed draft GitHub release with the updater's `latest.json`. [docs/releasing.md](docs/releasing.md)

@@ -194,5 +194,6 @@ administrator; it suits IT departments, which often turn update checks off in Se
 deploy new versions themselves. On Linux, updating a `.deb` or `.rpm` install asks for the
 computer's password; an AppImage updates in place.
 
-Every push also builds unsigned installers for each system in CI (the **Installers** jobs). Find
-them under the run's **Artifacts**, for trying on a computer before a release.
+Every pull request and push to `main` also builds unsigned installers for each system in CI
+(**Installers** for Windows/Linux and **Check (macos-latest)** for macOS). Find them under the
+run's **Artifacts**, for trying on a computer before a release.
