@@ -9,6 +9,7 @@ import {
   type Role,
   type Team
 } from '../api';
+import { Icon } from '../Icon';
 import { collectionLabel, editableCollections } from '../team';
 import { ManagedPeople, PersonQuestion, type Question } from './ManagedPeople';
 import { CHANGEABLE, CollectionName, customLabel, RoleEditor, ROLES, roleChoices } from './TeamRoles';
@@ -312,25 +313,49 @@ export function People({
               ))}
               <td>
                 {person.id !== access.me.id && (
-                  <div className="row">
+                  <div className="row-actions">
                     {person.admin ? (
-                      <button type="button" className="link" onClick={() => setAsking({ person: person.id, action: 'unadmin' })}>
-                        Take admin away…
+                      <button
+                        type="button"
+                        className="ghost icon-only"
+                        aria-label="Take admin away…"
+                        data-tip="Take admin away…"
+                        data-tip-side="left"
+                        onClick={() => setAsking({ person: person.id, action: 'unadmin' })}
+                      >
+                        <Icon name="user" />
                       </button>
                     ) : (
-                      <button type="button" className="link" onClick={() => setAsking({ person: person.id, action: 'admin' })}>
-                        Make admin…
+                      <button
+                        type="button"
+                        className="ghost icon-only"
+                        aria-label="Make admin…"
+                        data-tip="Make admin…"
+                        data-tip-side="left"
+                        onClick={() => setAsking({ person: person.id, action: 'admin' })}
+                      >
+                        <Icon name="shield" />
                       </button>
                     )}
-                    <button type="button" className="link" onClick={() => setAsking({ person: person.id, action: 'reset' })}>
-                      Reset password…
+                    <button
+                      type="button"
+                      className="ghost icon-only"
+                      aria-label="Reset password…"
+                      data-tip="Reset password…"
+                      data-tip-side="left"
+                      onClick={() => setAsking({ person: person.id, action: 'reset' })}
+                    >
+                      <Icon name="key" />
                     </button>
                     <button
                       type="button"
-                      className="link danger"
+                      className="ghost danger icon-only"
+                      aria-label="Remove…"
+                      data-tip="Remove…"
+                      data-tip-side="left"
                       onClick={() => setAsking({ person: person.id, action: person.admin ? 'remove-admin' : 'remove' })}
                     >
-                      Remove…
+                      <Icon name="trash" />
                     </button>
                   </div>
                 )}
@@ -452,11 +477,11 @@ export function People({
       <p className="hint">
         Besides the roles above, you can make your own. Each changes what you tick. With <strong>Reads recipes’
         chemistry</strong> it reads everything in the collections it is given on, as a chemist does; without it, only
-        recipes’ names and details, and firings with their photos, and it can change nothing but firings. A role that
+        recipes’ names and details, and firings with their photos, and it can change nothing but firings. A role that{' '}
         <strong>Manages people</strong> gives and takes away the other roles on its collections. A change to a role
         applies to everyone who has it, from their next sign-in.
       </p>
-      <ul className="plain-list">
+      <ul className="plain-list roles">
         {roles.map((role) => (
           <RoleEditor
             key={role.id}

@@ -1,6 +1,6 @@
 # Printing
 
-Open a recipe and choose **Print…** at the top of the window. Choose what to print, then
+Open a recipe and choose **Print…**, beside **Save** at the top of the recipe. Choose what to print, then
 **Print**. Your computer's print dialog opens, where you can choose a printer, or save a PDF. On a
 [phone or tablet](phones.md), **Print** makes a PDF and opens the system file picker so you can
 save it, then print or share it from Files or Drive.

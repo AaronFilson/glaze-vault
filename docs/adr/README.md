@@ -43,3 +43,4 @@ Each one is written once; a later change gets a new record that replaces the old
 | [0036](0036-photo-pieces-audit-and-phone-discovery.md) | Photo pieces in place, more of the audit log, and phones that find the host | 2026-11-03 |
 | [0037](0037-moving-the-host.md)                | Moving the host to another computer by its `.gvhost` file      | 2026-11-03 |
 | [0038](0038-hardening-hostd.md)                | hostd under a user of its own, its key protected, and MSI updates | 2026-11-03 |
+| [0039](0039-workbench-look.md)                 | The workbench look: Glazecalc's palette, icons, panels and Appearance | 2026-12-13 |

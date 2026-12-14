@@ -1,7 +1,12 @@
 # Recipes and their chemistry
 
 When your vault is open, your recipes are listed on the left, the recipe you are working on is in
-the middle, and its unity formula is on the right. On a narrow window they are stacked instead.
+the middle, and its unity formula is on the right. Each scrolls on its own, so the list and the
+unity formula stay beside a long recipe. On a narrow window they are stacked instead. Each recipe
+in the list shows its type, cone and surface under its name.
+
+The recipe's name, **Save**, **Compare…**, **Print…** and **Delete…** stay at the top of the
+middle, with whether it is saved. Its details, materials and notes are each in a panel below.
 
 ## Writing a recipe
 
@@ -10,11 +15,12 @@ the middle, and its unity formula is on the right. On a narrow window they are s
 3. For each material, start typing its name and choose it from the list, then type its amount.
    Amounts can be grams, pounds, parts or percent: the calculation only uses the proportions.
    Decimals can be written `12.5` or `12,5`.
-4. **Add material** adds a line, and **×** removes one.
+4. **Add material** adds a line, and the **×** at the end of a line removes it. Under the lines,
+   **Total** adds up the base, and what is added on top.
 5. Tick **Added** on a line that goes on top of the rest, such as grog, a colorant or a
    suspender: see [Additions](#additions).
 6. Add any notes: application, results.
-7. Choose **Save**.
+7. Choose **Save**, or press ⌘S (Ctrl+S on Windows and Linux).
 
 ### Details
 
@@ -129,8 +135,8 @@ present, the glaze unity formula is still there too, folded under **Unity formul
 ## Saving and revisions
 
 Every save keeps the recipe as it was before, and adds a new **revision**: nothing you save is
-ever overwritten. Below the Save button you see when the recipe was saved and its revision
-number. If you switch to another recipe or lock the vault with unsaved changes, Glaze Vault asks
+ever overwritten. Under the recipe's name you see when it was saved and its revision number, or
+**Unsaved changes**. If you switch to another recipe or lock the vault with unsaved changes, Glaze Vault asks
 first: **Save**, **Discard changes**, or **Keep editing**.
 
 Unsaved changes are kept, encrypted, a second after you stop typing. If the vault
@@ -143,7 +149,7 @@ To print a recipe or a batch sheet, see [Printing](printing.md).
 
 ### Earlier revisions
 
-Once a recipe has been saved more than once, **Earlier revisions** below the Save button lists
+Once a recipe has been saved more than once, **Earlier revisions**, at the foot of the recipe, lists
 them, with when each was saved and, in a shared vault, who saved it (see
 [who did what](audit-log.md#who-saved-a-revision)). Choose one to see it as it was, with its unity
 formula; you can print it too. It cannot be changed.

@@ -1,13 +1,28 @@
 # Settings
 
-Choose **Settings** at the top of the window when the vault is open. Choose **Back to recipes**
-to return; anything you were editing is still there.
+Choose **Settings** (the gear at the top right of the window) when the vault is open. Choose
+**Back to recipes**, or **Recipes** at the top, to return; anything you were editing is still
+there. On a wide window, the list of sections beside them jumps to one.
 
 ## Sharing, or People
 
 On a vault for one, **Sharing** lets others sign in with their own passwords. Once it is shared,
 **People** is where admins add people, give them roles and make collections. See
 [Sharing a vault with others](sharing.md).
+
+## Appearance
+
+How Glaze Vault looks on this computer:
+
+- **Theme**: **Like this computer** follows the computer's light or dark mode; or choose **Light**
+  or **Dark**.
+- **Color**: the color of buttons, links and what is chosen, named for a glaze: **Celadon** to
+  begin with, or **Tenmoku**, **Cobalt**, **Oxblood**, **Shino** or **Ash**.
+- **Spacing**: **Compact** fits more on the screen; **Comfortable** is the default.
+
+These are kept on the computer, not in the vault, so the lock screen looks the same, and each
+computer (and each person's account on it) can have its own. Printed pages are always black on
+white.
 
 ## Locking by itself
 

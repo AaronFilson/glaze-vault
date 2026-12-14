@@ -894,6 +894,16 @@ fieldset.plain:disabled button {
   grid-template-areas: 'bar bar bar' 'notices notices notices' 'side editor analysis';
 }
 
+/* A smaller window: narrower panes either side of the record. */
+@media (min-width: 901px) and (max-width: 1200px) {
+  .shell {
+    grid-template-columns: 15rem minmax(0, 1fr) auto;
+  }
+  .analysis {
+    width: 18rem;
+  }
+}
+
 /* On a computer, the panes scroll on their own under the bar, so the list and the chemistry stay in
  * view beside a long recipe. */
 @media (min-width: 901px) {
@@ -2682,6 +2692,22 @@ label.button {
 .role-editor {
   border-top: 1px solid var(--line);
   padding-top: 0.5rem;
+}
+
+ul.roles {
+  list-style: none;
+  padding-left: 0;
+}
+
+/* A row's own actions, as icons with their words in tooltips (the people table). */
+.row-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.2rem;
+}
+
+.compare-table.people td {
+  vertical-align: middle;
 }
 
 .role-editor fieldset legend {

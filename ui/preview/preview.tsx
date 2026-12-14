@@ -308,7 +308,12 @@ mockIPC(
       case 'my_access':
         return access;
       case 'team':
-        return { people: people.map((p) => ({ ...p, grants: [] })), collections: access.collections };
+        return {
+          people,
+          grants: people.flatMap((p) =>
+            access.collections.map((c) => ({ person: p.id, collection: c.id, role: p.admin ? 'admin' : 'chemist' }))
+          )
+        };
       case 'list_records':
         return byKind[a.kind as string] ?? [];
       case 'deleted_records':
@@ -332,11 +337,35 @@ mockIPC(
       case 'get_draft':
         return null;
       case 'network_status':
-        return { replica: params.get('replica') === '1', hostHere: false, hostAddress: null, canHost: true, defaultPort: 47917, device: null };
+        return {
+          replica: params.get('replica') === '1',
+          hostHere: false,
+          hostAddress: null,
+          canHost: true,
+          defaultPort: 47917,
+          device: null,
+          hostMovedHere: false,
+          hostRetired: false
+        };
       case 'sync_status':
-        return params.get('replica') === '1'
-          ? { replica: true, syncing: false, lastSynced: now - 4 * 60 * 1000, error: null, host: 'studio-mac' }
-          : { replica: false };
+        return {
+          replica: params.get('replica') === '1',
+          syncing: false,
+          lastSynced: now - 4 * 60 * 1000,
+          error: null,
+          watching: true,
+          waiting: 0,
+          refused: 0,
+          photosWaiting: 0
+        };
+      case 'prepare_join':
+        return { fingerprint: 'K7QF-2M9X-PL4D', suggestedName: 'Studio laptop' };
+      case 'discover_hosts':
+        return [{ name: 'Studio Mac', address: '192.168.1.20:47917' }];
+      case 'host_backups':
+        return [];
+      case 'offline_policy':
+        return { nagDays: 14, limitDays: null, byRole: [] };
       case 'checkouts':
         return [];
       case 'custom_roles':
