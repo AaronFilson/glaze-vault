@@ -599,6 +599,16 @@ label.button:focus-within {
   outline-offset: 2px;
 }
 
+/* Words with more to say on hover: a dotted underline, and the rest in a tooltip. */
+.help {
+  cursor: help;
+}
+
+th.help {
+  text-decoration: underline dotted;
+  text-underline-offset: 0.25em;
+}
+
 /* A tooltip for what an icon means, on hover or keyboard focus (data-tip). */
 [data-tip] {
   position: relative;
@@ -2336,6 +2346,48 @@ details.fold[open] > summary {
   }
 }
 
+/* A batch to weigh out, on screen (on paper, the print rules above). */
+@media screen {
+  .paper-table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 0.5rem 0;
+  }
+  .paper-table th,
+  .paper-table td {
+    padding: 0.45rem 0.6rem;
+    border-bottom: 1px solid var(--line);
+    text-align: left;
+  }
+  .paper-table thead th {
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: var(--faint);
+  }
+  .paper-table .num,
+  .paper-table thead th.num {
+    text-align: right;
+  }
+  .paper-table tbody tr:hover {
+    background: var(--surface-2);
+  }
+  .paper-table tfoot th,
+  .paper-table tfoot td {
+    border-bottom: none;
+    border-top: 2px solid var(--line-strong);
+    font-weight: 600;
+  }
+  .paper-table .weight {
+    font-weight: 600;
+  }
+  .panel .meta {
+    margin-top: 0;
+    color: var(--muted);
+  }
+}
+
 /* ---------------------------------------------------------------- Compare, blends, fit, import */
 
 .compare-sides {
@@ -2343,6 +2395,22 @@ details.fold[open] > summary {
   grid-template-columns: 1fr 1fr;
   gap: 1rem;
   margin: 1rem 0;
+}
+
+.compare-side > legend {
+  float: left;
+  width: 100%;
+  padding: 0;
+  margin: 0 0 0.25rem;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--faint);
+}
+
+.compare-side > legend + * {
+  clear: both;
 }
 
 .compare-side {

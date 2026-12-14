@@ -141,8 +141,13 @@ export function BatchSheets({
                 ))}
               </select>
             </div>
-            {ready && <BatchTable content={current.content} size={amount} unit={unit} heading="Code" />}
-            {current.content.notes.trim() && <p className="notes">{current.content.notes}</p>}
+            {ready && (
+              <section className="panel">
+                <BatchTable content={current.content} size={amount} unit={unit} heading="Code" />
+                {current.content.notes.trim() && <p className="notes">{current.content.notes}</p>}
+              </section>
+            )}
+            {!ready && current.content.notes.trim() && <p className="notes">{current.content.notes}</p>}
             {confirming && (
               <ConfirmNotice confirm="Delete" onConfirm={() => void remove()} onCancel={() => setConfirming(false)}>
                 <p>
@@ -154,21 +159,25 @@ export function BatchSheets({
             <div className="row">
               {may(access, current.collectionId, 'print') && (
                 <button type="button" className="primary" disabled={!ready} onClick={() => onPrint(amount, unit)}>
+                  <Icon name="printer" />
                   Print
                 </button>
               )}
               {canEdit(access, current.collectionId, 'mix') && (
                 <button type="button" onClick={() => onMixes(current, true)}>
+                  <Icon name="plus" />
                   Log a mix…
                 </button>
               )}
               {mixCount > 0 && (
                 <button type="button" onClick={() => onMixes(current, false)}>
+                  <Icon name="beaker" />
                   Mixes ({mixCount})
                 </button>
               )}
               {canEdit(access, current.collectionId, 'batch') && (
-                <button type="button" className="link danger end" onClick={() => setConfirming(true)}>
+                <button type="button" className="ghost danger end" onClick={() => setConfirming(true)}>
+                  <Icon name="trash" />
                   Delete…
                 </button>
               )}

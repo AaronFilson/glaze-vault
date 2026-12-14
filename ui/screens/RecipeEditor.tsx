@@ -298,7 +298,7 @@ export function RecipeEditor({
                     <th scope="col" className="num">
                       Amount
                     </th>
-                    <th scope="col" className="added" title="On top of the base, which adds up to 100">
+                    <th scope="col" className="added help" data-tip="On top of the base, which adds up to 100">
                       Added
                     </th>
                     <th scope="col">
