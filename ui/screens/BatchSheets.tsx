@@ -89,7 +89,10 @@ export function BatchSheets({
                         onOpen(sheet);
                       }}
                     >
-                      {sheet.content.name || 'Untitled'}
+                      <span className="entry-icon" aria-hidden="true">
+                        <Icon name="clipboard" size={15} />
+                      </span>
+                      <span className="entry-name">{sheet.content.name || 'Untitled'}</span>
                     </button>
                   </li>
                 ))}

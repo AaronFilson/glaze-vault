@@ -167,7 +167,10 @@ export function Materials({
                           aria-current={material.recordId === current?.recordId}
                           onClick={() => onOpen(material)}
                         >
-                          {material.content.name || 'Untitled'}
+                          <span className="entry-icon" aria-hidden="true">
+                            <Icon name="layers" size={15} />
+                          </span>
+                          <span className="entry-name">{material.content.name || 'Untitled'}</span>
                         </button>
                       </li>
                     ))}

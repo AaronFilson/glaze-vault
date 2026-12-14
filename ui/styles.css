@@ -1283,7 +1283,7 @@ form.notice::before {
   margin: 0;
 }
 
-.list button .list-note {
+.list button > .list-note {
   flex-basis: 100%;
   margin-top: 0.1rem;
 }

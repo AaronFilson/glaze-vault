@@ -125,16 +125,21 @@ export function FiringLog({
                   aria-current={firing.recordId === editing?.current?.recordId}
                   onClick={() => leave(() => onEdit({ current: firing, draft: firing.content }))}
                 >
-                  {firing.content.recipeName || 'Untitled'}
-                  <span className="hint list-note">
-                    {' '}
-                    {[
-                      firingSummary(firing.content),
-                      firing.content.body && `on ${firing.content.body.name}`,
-                      fitSummary(firing.content.fit)
-                    ]
-                      .filter(Boolean)
-                      .join(' · ')}
+                  <span className="entry-icon" aria-hidden="true">
+                    <Icon name="flame" size={15} />
+                  </span>
+                  <span className="entry">
+                    <span className="entry-name">{firing.content.recipeName || 'Untitled'}</span>
+                    <span className="hint list-note">
+                      {' '}
+                      {[
+                        firingSummary(firing.content),
+                        firing.content.body && `on ${firing.content.body.name}`,
+                        fitSummary(firing.content.fit)
+                      ]
+                        .filter(Boolean)
+                        .join(' · ')}
+                    </span>
                   </span>
                 </button>
               </li>

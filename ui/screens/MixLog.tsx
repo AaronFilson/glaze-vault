@@ -107,8 +107,13 @@ export function MixLog({
                   aria-current={mix.recordId === editing?.current?.recordId}
                   onClick={() => leave(() => onEdit({ current: mix, draft: mix.content }))}
                 >
-                  {nameOf(mix.content)}
-                  <span className="hint list-note"> {mixSummary(mix.content)}</span>
+                  <span className="entry-icon" aria-hidden="true">
+                    <Icon name="beaker" size={15} />
+                  </span>
+                  <span className="entry">
+                    <span className="entry-name">{nameOf(mix.content)}</span>
+                    <span className="hint list-note"> {mixSummary(mix.content)}</span>
+                  </span>
                 </button>
               </li>
             ))}
