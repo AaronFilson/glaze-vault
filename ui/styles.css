@@ -1842,6 +1842,15 @@ table.facts th {
   margin-top: 0.25rem;
 }
 
+.panel > :first-child,
+.panel > .limits:first-child > label:first-child {
+  margin-top: 0;
+}
+
+.panel > .cost:first-child + .limits {
+  margin-top: 0.75rem;
+}
+
 .limits select {
   width: 100%;
 }

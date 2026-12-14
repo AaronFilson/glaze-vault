@@ -56,7 +56,10 @@ export function LimitsPanel({
   const outside = checks.filter((c) => c.outside).length;
   return (
     <div className="limits">
-      <label htmlFor="limit-set">Compare with</label>
+      <label htmlFor="limit-set" className="panel-label">
+        <Icon name="target" size={13} />
+        Compare with
+      </label>
       <select
         id="limit-set"
         value={set ? set.id : ''}
