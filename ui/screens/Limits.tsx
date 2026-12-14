@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { api, errorText, type Revision } from '../api';
 import { oxideLabel } from '../chemistry';
+import { Icon } from '../Icon';
 import {
   BUILT_IN_LIMITS,
   checkLimits,
@@ -190,6 +191,7 @@ export function LimitSets({
       {canCreate && !editing && (
         <div className="row">
           <button type="button" onClick={() => start(null, EMPTY_SET)}>
+            <Icon name="plus" />
             New limit formula
           </button>
           {BUILT_IN_LIMITS.map((set) => (

@@ -3,6 +3,7 @@
 import { useId, useState } from 'react';
 import { api, errorText, type Access, type Revision } from '../api';
 import type { MaterialLibrary, RecipeLine } from '../chemistry';
+import { Icon } from '../Icon';
 import { EMPTY_PRICES, money, recipeCost, type PricesContent } from '../prices';
 import { canEdit, collectionLabel, editableCollections } from '../team';
 import { ForkChoice } from './ForkChoice';
@@ -205,6 +206,7 @@ export function PriceList({
       {canEdit && (
         <div className="row">
           <button type="submit" className="primary" disabled={saving}>
+            <Icon name="save" />
             {saving ? 'Saving…' : 'Save prices'}
           </button>
           {message && (

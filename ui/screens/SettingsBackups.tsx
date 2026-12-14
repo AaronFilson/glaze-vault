@@ -184,6 +184,7 @@ export function Backups({
       </p>
       <div className="row">
         <button type="button" className="primary" disabled={busy} onClick={run}>
+          <Icon name="archive" />
           {busy ? 'Backing up…' : 'Back up now…'}
         </button>
       </div>

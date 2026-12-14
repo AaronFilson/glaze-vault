@@ -168,6 +168,7 @@ export function ShareVault({ onShared }: { onShared: (organizationWords: string[
       <input id="share-name" value={name} onChange={(e) => setName(e.target.value)} placeholder="As others will see it" />
       <div className="row">
         <button type="button" disabled={!name.trim() || busy} onClick={() => setAsking(true)}>
+          <Icon name="users" />
           Share this vault…
         </button>
       </div>
