@@ -131,6 +131,8 @@ export function SettingsContents({ of }: { of: React.RefObject<HTMLElement | nul
         <a
           key={section.id}
           href={`#${section.id}`}
+          // Not the section's name alone, which its fields may share (a field called Password).
+          aria-label={`Go to ${section.title}`}
           onClick={(e) => {
             e.preventDefault();
             document.getElementById(section.id)?.closest('section')?.scrollIntoView({ behavior: 'smooth', block: 'start' });

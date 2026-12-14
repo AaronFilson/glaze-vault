@@ -99,7 +99,7 @@ export const teamAndBatchesScenarios: Scenario[] = [
         'click "Save"',
         'expect "revision 1" 10000',
         'expect not "Custer"',
-        'click "Mix log"',
+        'click "Recipes"',
         'expect "Ben\'s test"',
         'expect not "Leach 4321"',
         'click "Lock"',
@@ -111,7 +111,7 @@ export const teamAndBatchesScenarios: Scenario[] = [
       await app.run(
         `click ${quote(`Leach 4321 ${isoDate(new Date())} · 1000 g`)} in "Mixes"`,
         'expect "[textbox \\"Lot of Custer, line 1\\" = \\"L-7\\"]"',
-        'click "Mix log"'
+        'click "Recipes"'
       );
     }
   },
