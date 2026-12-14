@@ -312,6 +312,18 @@ const ICONS = {
     </>
   ),
   chevronDown: <path d="m6 9 6 6 6-6" />,
+  panelLeft: (
+    <>
+      <rect width="18" height="18" x="3" y="3" rx="2" />
+      <path d="M9 3v18" />
+    </>
+  ),
+  panelRight: (
+    <>
+      <rect width="18" height="18" x="3" y="3" rx="2" />
+      <path d="M15 3v18" />
+    </>
+  ),
   chevronRight: <path d="m9 18 6-6-6-6" />,
   more: (
     <>

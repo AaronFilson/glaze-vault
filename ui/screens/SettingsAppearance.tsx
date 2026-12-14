@@ -19,7 +19,8 @@ const THEME_ICONS: Record<Theme, IconName> = { system: 'monitor', light: 'sun', 
 export function Appearance() {
   const [look, setLook] = useState<Look>(loadAppearance);
   const choose = (change: Partial<Look>) => {
-    const next = { ...look, ...change };
+    // The bar's pane buttons may have changed it since this was opened.
+    const next = { ...loadAppearance(), ...change };
     setLook(next);
     saveAppearance(next);
   };

@@ -41,7 +41,8 @@ it, kept in view), and Settings for light or dark and the palette.
   open one keeps it open (it used to go back to recipes). Settings is a gear, the signed-in person
   an initial.
 - **Appearance** (Settings): theme (like the computer, light or dark), the glaze, and spacing
-  (comfortable or compact). Kept in the webview's local storage on this computer, like the recipe
+  (comfortable or compact); and in the bar, two buttons that hide the list and the chemistry
+  panes, for a recipe with room to itself, as an editor hides its side bars. Kept in the webview's local storage on this computer, like the recipe
   list's order, not in the vault: the lock screen shows it before anything is unlocked, and each
   computer can have its own (`ui/appearance.ts`, applied before the first paint in `main.tsx`).
 - **⌘S or Ctrl+S** saves the open recipe, material, firing or mix when there is something to save

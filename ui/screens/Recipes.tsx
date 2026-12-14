@@ -16,6 +16,7 @@ import {
   type VaultChanged,
   type VaultStatus
 } from '../api';
+import { loadAppearance, saveAppearance } from '../appearance';
 import type { BatchSheet } from '../batch';
 import { isBody } from '../body';
 import { analyse, materialLibrary, sameName, type MaterialContent, type RecipeContent } from '../chemistry';
@@ -59,6 +60,7 @@ import { RecoverySheet } from './RecoverySheet';
 import {
   deleteOrEraseText,
   KeptNotice,
+  type Panes,
   PhoneNav,
   PrintOptions,
   RecipesHeader,
@@ -115,6 +117,14 @@ export function Recipes({
   const [pending, setPending] = useState<{ scope: Scope; action: () => void } | null>(null);
   const [confirming, setConfirming] = useState<{ action: 'delete' | 'erase'; kind: Kind } | null>(null);
   const [view, setView] = useState<ShellView>('recipes');
+  const [panes, setPanes] = useState<Panes>(() => {
+    const { list, chemistry } = loadAppearance();
+    return { list, chemistry };
+  });
+  const showPanes = (next: Panes) => {
+    setPanes(next);
+    saveAppearance({ ...loadAppearance(), ...next });
+  };
   // A phone shows a bottom bar, and leaves running a vault it joined to a computer (ADR 31).
   const phone = status.platform !== 'desktop';
   const [replica, setReplica] = useState(false);
@@ -631,13 +641,19 @@ export function Recipes({
   const canCompare = chemistry && !!compareFrom();
 
   return (
-    <div className={phone ? 'shell phone' : 'shell'}>
+    <div
+      className={['shell', phone && 'phone', !panes.list && 'no-list', !panes.chemistry && 'no-chemistry']
+        .filter(Boolean)
+        .join(' ')}
+    >
       <RecipesHeader
         view={view}
         onView={setView}
         team={team}
         signedInName={team && access ? access.me.name : null}
         onLock={lock}
+        panes={panes}
+        onPanes={showPanes}
       />
 
       {phone && <PhoneNav view={view} onView={setView} team={team} onLock={lock} />}

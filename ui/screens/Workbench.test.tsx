@@ -48,7 +48,7 @@ describe('appearance', () => {
 
   it('ignores what it does not know', () => {
     localStorage.setItem('glaze-vault.appearance', JSON.stringify({ theme: 'neon', palette: 'cobalt', density: 7 }));
-    expect(loadAppearance()).toEqual({ theme: 'system', palette: 'cobalt', density: 'comfortable' });
+    expect(loadAppearance()).toEqual({ ...DEFAULT_APPEARANCE, palette: 'cobalt' });
     localStorage.setItem('glaze-vault.appearance', '{not json');
     expect(loadAppearance()).toEqual(DEFAULT_APPEARANCE);
   });
@@ -62,12 +62,36 @@ describe('appearance', () => {
     fireEvent.click(within(section).getByLabelText('Tenmoku'));
     fireEvent.click(within(section).getByLabelText('Compact'));
     expect([root.dataset.theme, root.dataset.palette, root.dataset.density]).toEqual(['dark', 'tenmoku', 'compact']);
-    expect(loadAppearance()).toEqual({ theme: 'dark', palette: 'tenmoku', density: 'compact' });
+    expect(loadAppearance()).toEqual({ ...DEFAULT_APPEARANCE, theme: 'dark', palette: 'tenmoku', density: 'compact' });
     expect((within(section).getByLabelText('Tenmoku') as HTMLInputElement).checked).toBe(true);
 
     fireEvent.click(within(section).getByLabelText('Like this computer'));
     fireEvent.click(within(section).getByLabelText('Celadon'));
     expect([root.dataset.theme, root.dataset.palette]).toEqual([undefined, undefined]);
+  });
+});
+
+describe('the side panes', () => {
+  it('hide and come back from the bar, and are remembered with the appearance', async () => {
+    fakeCore();
+    show();
+    const list = await screen.findByRole('button', { name: 'Side list' });
+    const chemistry = screen.getByRole('button', { name: 'Chemistry pane' });
+    const shell = list.closest('.shell')!;
+    expect([list.getAttribute('aria-pressed'), chemistry.getAttribute('aria-pressed')]).toEqual(['true', 'true']);
+    fireEvent.click(list);
+    fireEvent.click(chemistry);
+    expect(shell.className).toBe('shell no-list no-chemistry');
+    expect(list.getAttribute('aria-pressed')).toBe('false');
+    expect(loadAppearance()).toMatchObject({ list: false, chemistry: false });
+
+    // Choosing a theme in Settings keeps them hidden.
+    fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
+    const section = (await screen.findByRole('heading', { name: 'Appearance' })).closest('section')!;
+    fireEvent.click(within(section).getByLabelText('Light'));
+    expect(loadAppearance()).toMatchObject({ theme: 'light', list: false, chemistry: false });
+    fireEvent.click(list);
+    expect(shell.className).toBe('shell no-chemistry');
   });
 });
 

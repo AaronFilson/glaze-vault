@@ -906,12 +906,29 @@ fieldset.plain:disabled button {
 
 /* A smaller window: narrower panes either side of the record. */
 @media (min-width: 901px) and (max-width: 1200px) {
-  .shell {
+  .shell:not(.no-list) {
     grid-template-columns: 15rem minmax(0, 1fr) auto;
   }
   .analysis {
     width: 18rem;
   }
+}
+
+/* Hidden panes (the bar's buttons, kept on the computer): the record takes their room. */
+@media (min-width: 901px) {
+  .shell.no-list {
+    grid-template-columns: 0 minmax(0, 1fr) auto;
+  }
+  .shell.no-list > .sidebar,
+  .shell.no-chemistry > .analysis {
+    display: none;
+  }
+}
+
+/* A pane that is hidden shows its button tinted, as a reminder. */
+.bar-actions > button.pane-toggle[aria-pressed='false'] {
+  background: var(--primary-soft);
+  color: var(--primary);
 }
 
 /* On a computer, the panes scroll on their own under the bar, so the list and the chemistry stay in
@@ -2892,6 +2909,10 @@ ul.roles {
   }
   .editor-head {
     position: static;
+  }
+  .pane-toggle,
+  .bar-divider {
+    display: none;
   }
   .sidebar .list button[aria-current='true']::before {
     display: none;

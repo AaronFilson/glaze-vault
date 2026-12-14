@@ -11,6 +11,9 @@ export interface Appearance {
   theme: Theme;
   palette: Palette;
   density: Density;
+  /** On a computer, the list on the left and the chemistry on the right (the bar's buttons). */
+  list: boolean;
+  chemistry: boolean;
 }
 
 export const THEMES: { value: Theme; label: string }[] = [
@@ -34,7 +37,13 @@ export const DENSITIES: { value: Density; label: string }[] = [
   { value: 'compact', label: 'Compact' }
 ];
 
-export const DEFAULT_APPEARANCE: Appearance = { theme: 'system', palette: 'celadon', density: 'comfortable' };
+export const DEFAULT_APPEARANCE: Appearance = {
+  theme: 'system',
+  palette: 'celadon',
+  density: 'comfortable',
+  list: true,
+  chemistry: true
+};
 
 const KEY = 'glaze-vault.appearance';
 
@@ -48,7 +57,9 @@ export function loadAppearance(): Appearance {
       return {
         theme: one(THEMES, saved.theme, DEFAULT_APPEARANCE.theme),
         palette: one(PALETTES, saved.palette, DEFAULT_APPEARANCE.palette),
-        density: one(DENSITIES, saved.density, DEFAULT_APPEARANCE.density)
+        density: one(DENSITIES, saved.density, DEFAULT_APPEARANCE.density),
+        list: saved.list !== false,
+        chemistry: saved.chemistry !== false
       };
     }
   } catch {
@@ -58,7 +69,7 @@ export function loadAppearance(): Appearance {
 }
 
 /** Sets the attributes styles.css reads: data-theme only when not following the computer, and
- * data-palette and data-density only when not the default. */
+ * data-palette and data-density only when not the default. (The panes are the shell's classes.) */
 export function applyAppearance(appearance: Appearance, root: HTMLElement = document.documentElement) {
   const set = (name: string, value: string | null) =>
     value === null ? root.removeAttribute(name) : root.setAttribute(name, value);

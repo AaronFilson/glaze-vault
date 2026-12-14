@@ -34,18 +34,28 @@ const VIEW_ICONS: Record<'recipes' | 'materials' | 'batches' | 'mixes' | 'firing
   settings: 'settings'
 };
 
+/** Which of the side panes a computer shows (Appearance, kept on the computer). */
+export interface Panes {
+  list: boolean;
+  chemistry: boolean;
+}
+
 export function RecipesHeader({
   view,
   onView,
   team,
   signedInName,
-  onLock
+  onLock,
+  panes,
+  onPanes
 }: {
   view: ShellView;
   onView: (view: ShellView) => void;
   team: boolean;
   signedInName: string | null;
   onLock: () => void;
+  panes: Panes;
+  onPanes: (panes: Panes) => void;
 }) {
   const current = tabOf(view);
   const viewButton = (name: 'recipes' | 'materials' | 'batches' | 'firings' | 'mixes', label: string) => (
@@ -85,6 +95,29 @@ export function RecipesHeader({
             {signedInName}
           </span>
         )}
+        <button
+          type="button"
+          className="views-only icon-only pane-toggle"
+          aria-label="Side list"
+          aria-pressed={panes.list}
+          data-tip={panes.list ? 'Hide the list' : 'Show the list'}
+          data-tip-side="left"
+          onClick={() => onPanes({ ...panes, list: !panes.list })}
+        >
+          <Icon name="panelLeft" size={18} />
+        </button>
+        <button
+          type="button"
+          className="views-only icon-only pane-toggle"
+          aria-label="Chemistry pane"
+          aria-pressed={panes.chemistry}
+          data-tip={panes.chemistry ? 'Hide the chemistry' : 'Show the chemistry'}
+          data-tip-side="left"
+          onClick={() => onPanes({ ...panes, chemistry: !panes.chemistry })}
+        >
+          <Icon name="panelRight" size={18} />
+        </button>
+        <span className="bar-divider views-only" aria-hidden="true" />
         <button
           type="button"
           className="views-only icon-only"

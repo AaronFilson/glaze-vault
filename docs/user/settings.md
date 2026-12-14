@@ -20,6 +20,9 @@ How Glaze Vault looks on this computer:
   begin with, or **Tenmoku**, **Cobalt**, **Oxblood**, **Shino** or **Ash**.
 - **Spacing**: **Compact** fits more on the screen; **Comfortable** is the default.
 
+The two buttons beside the gear, at the top of the window, hide the list on the left and the
+chemistry on the right, for more room for a recipe; this computer remembers them too.
+
 These are kept on the computer, not in the vault, so the lock screen looks the same, and each
 computer (and each person's account on it) can have its own. Printed pages are always black on
 white.

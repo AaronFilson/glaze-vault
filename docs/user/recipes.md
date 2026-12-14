@@ -8,6 +8,10 @@ in the list shows its type, cone and surface under its name.
 The recipe's name, **Save**, **Compare…**, **Print…** and **Delete…** stay at the top of the
 middle, with whether it is saved. Its details, materials and notes are each in a panel below.
 
+For more room, the two buttons at the top right beside the gear hide the list and the unity formula,
+and show them again (a hidden one's button is tinted). Glaze Vault remembers which are hidden on
+this computer.
+
 ## Writing a recipe
 
 1. Choose **New recipe**.
