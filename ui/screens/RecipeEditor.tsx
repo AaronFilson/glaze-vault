@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import type { RecipeHead } from '../api';
 import { bodyMakeup, isBody, otherBasis } from '../body';
-import type { Analysis, MaterialLibrary, RecipeContent, RecipeLine } from '../chemistry';
+import { numberOf, type Analysis, type MaterialLibrary, type RecipeContent, type RecipeLine } from '../chemistry';
+import { Icon, type IconName } from '../Icon';
 import { recipeDensity } from '../materialData';
 import {
   ATMOSPHERES,
@@ -58,6 +59,7 @@ export function RecipeEditor({
   error,
   onOpen,
   onSave,
+  printButton,
   onUseRevision,
   onOpenDeleted,
   onDelete,
@@ -83,6 +85,8 @@ export function RecipeEditor({
   error: string;
   onOpen: (recipe: RecipeHead | null) => void;
   onSave: () => void;
+  /** Beside Save: printing the recipe, or a batch sheet of it, when the person may. */
+  printButton?: React.ReactNode;
   onUseRevision: () => void;
   onOpenDeleted: (recipe: RecipeHead) => void;
   onDelete: () => void;
@@ -122,11 +126,15 @@ export function RecipeEditor({
   const setLine = (index: number, line: RecipeLine) =>
     setDraft({ ...draft, lines: draft.lines.map((l, i) => (i === index ? line : l)) });
 
+  const totals = lineTotals(shown.lines);
+  const locked = !!viewing || readOnly;
+
   return (
     <>
       <nav className="sidebar no-print" aria-label="Recipes">
         {canCreate && (
           <button type="button" className="primary" onClick={() => onOpen(null)}>
+            <Icon name="plus" />
             New recipe
           </button>
         )}
@@ -167,7 +175,10 @@ export function RecipeEditor({
         ) : shownGroups ? (
           shownGroups.map((group) => (
             <section key={group.label}>
-              <h2 className="list-heading">{group.label}</h2>
+              <h2 className="list-heading">
+                <Icon name="folder" size={13} />
+                {group.label}
+              </h2>
               <RecipeList recipes={group.items} current={current} onOpen={onOpen} />
             </section>
           ))
@@ -178,6 +189,52 @@ export function RecipeEditor({
       </nav>
 
       <main className="editor no-print">
+        <div className="editor-head">
+          <div className="editor-title">
+            <label htmlFor="name">
+              <Icon name={kindIcon(shown.type)} size={13} />
+              Recipe name
+            </label>
+            <input
+              id="name"
+              className="title"
+              value={shown.name}
+              placeholder="Untitled"
+              disabled={locked}
+              onChange={(e) => setDraft({ ...draft, name: e.target.value })}
+            />
+          </div>
+          <div className="editor-actions">
+            {!readOnly && (
+              <button type="button" className="primary" disabled={!changed || saving || !!viewing} onClick={onSave}>
+                <Icon name="save" />
+                {saving ? 'Saving…' : 'Save'}
+              </button>
+            )}
+            {onCompare && !viewing && (
+              <button type="button" onClick={() => onCompare()}>
+                <Icon name="compare" />
+                Compare…
+              </button>
+            )}
+            {printButton}
+            {current && !viewing && !readOnly && (
+              <button type="button" className="ghost danger" onClick={onDelete}>
+                <Icon name="trash" />
+                Delete…
+              </button>
+            )}
+          </div>
+          {!viewing && (changed || current) && (
+            <p className={changed ? 'editor-status changed' : 'editor-status'}>
+              <Icon name={changed ? 'alert' : 'checkCircle'} size={14} />
+              {changed || !current
+                ? 'Unsaved changes'
+                : `Saved ${new Date(current.savedAt).toLocaleString()} · revision ${current.number}`}
+            </p>
+          )}
+        </div>
+        {error && <p role="alert" className="error">{error}</p>}
         {viewing?.deleted && (
           <DeletedNotice deleted={viewing} name={viewing.content.name} onRestore={onRestore} onErase={onErase} />
         )}
@@ -215,140 +272,164 @@ export function RecipeEditor({
           )
         )}
         {!current && !viewing && newIn}
-        <fieldset className="plain" disabled={!!viewing || readOnly}>
-          <label htmlFor="name">Recipe name</label>
-          <input
-            id="name"
-            className="title"
-            value={shown.name}
-            placeholder="Untitled"
-            onChange={(e) => setDraft({ ...draft, name: e.target.value })}
-          />
-          <DetailsFields shown={shown} library={library} onChange={(change) => setDraft({ ...draft, ...change })} />
-        </fieldset>
+        <section className="panel" aria-labelledby="recipe-details-heading">
+          <h2 className="panel-title" id="recipe-details-heading">
+            <Icon name="sliders" />
+            Details
+          </h2>
+          <fieldset className="plain" disabled={locked}>
+            <DetailsFields shown={shown} library={library} onChange={(change) => setDraft({ ...draft, ...change })} />
+          </fieldset>
+        </section>
         {!withoutChemistry && (
-          <fieldset className="plain" disabled={!!viewing || readOnly}>
-            <table className="lines">
-              <thead>
-                <tr>
-                  <th scope="col">Material</th>
-                  <th scope="col" className="num">
-                    Amount
-                  </th>
-                  <th scope="col" title="On top of the base, which adds up to 100">
-                    Added
-                  </th>
-                  <th scope="col">
-                    <span className="visually-hidden">Remove</span>
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {shown.lines.map((line, index) => (
-                  <tr key={index}>
-                    <td>
-                      <input
-                        aria-label={`Material ${index + 1}`}
-                        list="materials"
-                        value={line.material}
-                        onChange={(e) => setLine(index, { ...line, material: e.target.value })}
-                      />
-                    </td>
-                    <td className="num">
-                      <input
-                        aria-label={`Amount ${index + 1}`}
-                        inputMode="decimal"
-                        value={line.amount}
-                        onChange={(e) => setLine(index, { ...line, amount: e.target.value })}
-                      />
-                    </td>
-                    <td className="added">
-                      <input
-                        type="checkbox"
-                        aria-label={`Material ${index + 1} is an addition`}
-                        checked={!!line.addition}
-                        onChange={(e) => {
-                          const { addition: _, ...rest } = line;
-                          setLine(index, e.target.checked ? { ...rest, addition: true } : rest);
-                        }}
-                      />
-                    </td>
-                    <td>
-                      <button
-                        type="button"
-                        className="link"
-                        aria-label={`Remove material ${index + 1}`}
-                        onClick={() => setDraft({ ...draft, lines: draft.lines.filter((_, i) => i !== index) })}
-                      >
-                        ×
-                      </button>
-                    </td>
+          <fieldset className="plain" disabled={locked}>
+            <section className="panel" aria-labelledby="recipe-materials-heading">
+              <h2 className="panel-title" id="recipe-materials-heading">
+                <Icon name="flask" />
+                Materials
+              </h2>
+              <table className="lines">
+                <thead>
+                  <tr>
+                    <th scope="col">Material</th>
+                    <th scope="col" className="num">
+                      Amount
+                    </th>
+                    <th scope="col" className="added" title="On top of the base, which adds up to 100">
+                      Added
+                    </th>
+                    <th scope="col">
+                      <span className="visually-hidden">Remove</span>
+                    </th>
                   </tr>
+                </thead>
+                <tbody>
+                  {shown.lines.map((line, index) => (
+                    <tr key={index}>
+                      <td>
+                        <input
+                          aria-label={`Material ${index + 1}`}
+                          list="materials"
+                          value={line.material}
+                          onChange={(e) => setLine(index, { ...line, material: e.target.value })}
+                        />
+                      </td>
+                      <td className="num">
+                        <input
+                          aria-label={`Amount ${index + 1}`}
+                          inputMode="decimal"
+                          value={line.amount}
+                          onChange={(e) => setLine(index, { ...line, amount: e.target.value })}
+                        />
+                      </td>
+                      <td className="added">
+                        <input
+                          type="checkbox"
+                          aria-label={`Material ${index + 1} is an addition`}
+                          checked={!!line.addition}
+                          onChange={(e) => {
+                            const { addition: _, ...rest } = line;
+                            setLine(index, e.target.checked ? { ...rest, addition: true } : rest);
+                          }}
+                        />
+                      </td>
+                      <td className="remove">
+                        <button
+                          type="button"
+                          className="ghost icon-only small remove-line"
+                          aria-label={`Remove material ${index + 1}`}
+                          data-tip="Remove"
+                          data-tip-side="left"
+                          onClick={() => setDraft({ ...draft, lines: draft.lines.filter((_, i) => i !== index) })}
+                        >
+                          <Icon name="x" />
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+                {totals && (
+                  <tfoot>
+                    <tr>
+                      <th scope="row">Total</th>
+                      <td className="num">{totals.base}</td>
+                      <td colSpan={2} className="hint">
+                        {totals.added ? `+ ${totals.added} added` : ''}
+                      </td>
+                    </tr>
+                  </tfoot>
+                )}
+              </table>
+              <datalist id="materials">
+                {library.names.map(({ name, yours }) => (
+                  <option key={name} value={name} label={yours ? 'Your material' : undefined} />
                 ))}
-              </tbody>
-            </table>
-            <datalist id="materials">
-              {library.names.map(({ name, yours }) => (
-                <option key={name} value={name} label={yours ? 'Your material' : undefined} />
-              ))}
-            </datalist>
-            <button
-              type="button"
-              onClick={() => setDraft({ ...draft, lines: [...draft.lines, { material: '', amount: '' }] })}
-            >
-              Add material
-            </button>
-
-            <label htmlFor="notes">Notes</label>
-            <textarea
-              id="notes"
-              rows={4}
-              value={shown.notes}
-              onChange={(e) => setDraft({ ...draft, notes: e.target.value })}
-            />
+              </datalist>
+              <button
+                type="button"
+                className="add-line"
+                onClick={() => setDraft({ ...draft, lines: [...draft.lines, { material: '', amount: '' }] })}
+              >
+                <Icon name="plus" />
+                Add material
+              </button>
+            </section>
+            <section className="panel">
+              <label htmlFor="notes" className="panel-label">
+                <Icon name="notes" size={13} />
+                Notes
+              </label>
+              <textarea
+                id="notes"
+                rows={4}
+                value={shown.notes}
+                onChange={(e) => setDraft({ ...draft, notes: e.target.value })}
+              />
+            </section>
           </fieldset>
         )}
-
-        <div className="row">
-          {!readOnly && (
-            <button type="button" className="primary" disabled={!changed || saving || !!viewing} onClick={onSave}>
-              {saving ? 'Saving…' : 'Save'}
-            </button>
-          )}
-          {current && !changed && !viewing && (
-            <span className="hint">
-              Saved {new Date(current.savedAt).toLocaleString()} · revision {current.number}
-            </span>
-          )}
-          {onCompare && !viewing && (
-            <button type="button" className="end" onClick={() => onCompare()}>
-              Compare…
-            </button>
-          )}
-          {current && !viewing && !readOnly && (
-            <button type="button" className={`link danger${onCompare ? '' : ' end'}`} onClick={onDelete}>
-              Delete…
-            </button>
-          )}
-        </div>
-        {error && <p role="alert" className="error">{error}</p>}
         {batchSheet}
         {current && <RevisionHistory kind="recipe" current={current} viewing={viewing} onView={editor.setViewing} />}
       </main>
 
       {!withoutChemistry && (
         <aside className="analysis no-print" aria-label={isBody(shown.type) ? 'Chemistry' : 'Unity formula'}>
-          <AnalysisPanel
-            analysis={analysis}
-            body={isBody(shown.type)}
-            makeup={isBody(shown.type) ? bodyMakeup(shown.lines, library.own) : null}
-            bodyClass={shown.bodyClass}
-          />
-          {limits}
+          <div className="panel">
+            <AnalysisPanel
+              analysis={analysis}
+              body={isBody(shown.type)}
+              makeup={isBody(shown.type) ? bodyMakeup(shown.lines, library.own) : null}
+              bodyClass={shown.bodyClass}
+            />
+          </div>
+          {limits && <div className="panel">{limits}</div>}
         </aside>
       )}
     </>
   );
+}
+
+/** What a recipe's lines add up to: the base, and what is added on top. Null until an amount is
+ * typed. */
+function lineTotals(lines: RecipeLine[]): { base: string; added: string } | null {
+  let base = 0;
+  let added = 0;
+  let any = false;
+  for (const line of lines) {
+    const amount = numberOf(line.amount);
+    if (amount === null) continue;
+    any = true;
+    if (line.addition) added += amount;
+    else base += amount;
+  }
+  const shown = (value: number) => String(Math.round(value * 1000) / 1000);
+  return any ? { base: shown(base), added: added ? shown(added) : '' } : null;
+}
+
+/** A recipe's kind as an icon: a drop of glaze, a block of clay, or the chemist's flask. */
+export function kindIcon(type: RecipeContent['type']): IconName {
+  if (!type) return 'flask';
+  return isBody(type) && !isSlip(type) ? 'brick' : 'droplet';
 }
 
 function RecipeList({
@@ -362,15 +443,37 @@ function RecipeList({
 }) {
   return (
     <ul className="list">
-      {recipes.map((head) => (
-        <li key={head.recordId}>
-          <button type="button" aria-current={head.recordId === current?.recordId} onClick={() => onOpen(head)}>
-            {head.content.name || 'Untitled'}
-          </button>
-        </li>
-      ))}
+      {recipes.map((head) => {
+        const name = head.content.name || 'Untitled';
+        const meta = recipeMeta(head.content);
+        return (
+          <li key={head.recordId}>
+            <button
+              type="button"
+              aria-label={name}
+              aria-current={head.recordId === current?.recordId}
+              onClick={() => onOpen(head)}
+            >
+              <span className="entry-icon" aria-hidden="true">
+                <Icon name={kindIcon(head.content.type)} size={15} />
+              </span>
+              <span className="entry">
+                <span className="entry-name">{name}</span>
+                {meta && <span className="entry-meta">{meta}</span>}
+              </span>
+            </button>
+          </li>
+        );
+      })}
     </ul>
   );
+}
+
+/** Under a recipe's name in the list: what it is, its cone and surface. */
+function recipeMeta(content: RecipeContent): string {
+  const type = RECIPE_TYPES.find((t) => t.value === content.type)?.label;
+  const surface = SURFACES.find((t) => t.value === content.surface)?.label;
+  return [type, content.cone && `cone ${content.cone}`, surface].filter(Boolean).join(' · ');
 }
 
 const ORDER_KEY = 'glaze-vault.recipe-order';

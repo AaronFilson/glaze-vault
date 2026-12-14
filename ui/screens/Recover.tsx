@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { api, errorText, type Person } from '../api';
+import { CardBrand } from './CardBrand';
 import { NewPassword } from './NewPassword';
 import { PersonPicker } from './PersonPicker';
 
@@ -45,6 +46,7 @@ export function Recover({
   return (
     <main className="center">
       <form className="card" onSubmit={recover}>
+        <CardBrand />
         <h1>{organization ? "Use the organization's recovery key" : 'Use your recovery key'}</h1>
         {organization ? (
           <p>

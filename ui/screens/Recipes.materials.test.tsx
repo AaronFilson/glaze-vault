@@ -165,7 +165,7 @@ describe('your materials', () => {
       parent: 'revision-1',
       content: { lines: [{ material: 'Spar, lot 8', amount: '50' }], notes: '' }
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Materials' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Recipes' }));
     expect((screen.getByLabelText('Material 1') as HTMLInputElement).value).toBe('Spar, lot 8');
     expect((screen.getByLabelText('Notes') as HTMLTextAreaElement).value).toBe('Thicker');
     expect(screen.getByRole('button', { name: 'Save' }).matches(':disabled')).toBe(false);

@@ -86,7 +86,7 @@ export const teamAndBatchesScenarios: Scenario[] = [
         'select "Your name" "Ben"',
         `type "Password" ${quote(BENS_PASSWORD)}`,
         'click "Unlock"',
-        'expect "[button \\"Batch sheets\\" (pressed)]" 30000',
+        'expect "[button \\"Batch sheets\\" (current)]" 30000',
         'click "Leach 4321" in "Batch sheets"',
         'expect "| M-104 | 38.10 | 381.0 |"',
         'expect "Sieve through 80 mesh"',

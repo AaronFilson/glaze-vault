@@ -1,5 +1,6 @@
 import { bodyChemistry, PORCELAIN_SILICA, type BodyMakeup } from '../body';
 import { GROUP_TITLES, oxideLabel, oxidesByGroup, type Analysis } from '../chemistry';
+import { Icon } from '../Icon';
 import type { BodyClass } from '../recipeFields';
 
 /**
@@ -19,7 +20,12 @@ export function AnalysisPanel({
   bodyClass?: BodyClass;
 }) {
   if (!analysis) {
-    return <p className="hint">Add materials and amounts to see {body ? 'the chemistry' : 'the unity formula'}.</p>;
+    return (
+      <div className="empty">
+        <Icon name={body ? 'brick' : 'flask'} size={28} />
+        <p className="hint">Add materials and amounts to see {body ? 'the chemistry' : 'the unity formula'}.</p>
+      </div>
+    );
   }
   if (!analysis.result) return <p className="error">{analysis.problem}</p>;
   const { result } = analysis;
@@ -91,7 +97,10 @@ function UnityTables({ umf }: { umf: Record<string, number> }) {
   const groups = oxidesByGroup({ umf });
   return (
     <>
-      <h2>Unity formula</h2>
+      <h2>
+        <Icon name="flask" />
+        Unity formula
+      </h2>
       {(Object.keys(groups) as (keyof typeof groups)[])
         .filter((group) => groups[group].length)
         .map((group) => (
@@ -115,7 +124,10 @@ function BodyTables({ analysis }: { analysis: Calculated }) {
   const body = bodyChemistry(analysis.result);
   return (
     <>
-      <h2>Chemistry</h2>
+      <h2>
+        <Icon name="brick" />
+        Chemistry
+      </h2>
       <table className="umf">
         <caption>Oxides, fired weight %</caption>
         <tbody>

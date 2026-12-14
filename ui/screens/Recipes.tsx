@@ -28,6 +28,7 @@ import { offered } from '../phone';
 import { priceListFor, type PricesContent } from '../prices';
 import { printOut } from '../printing';
 import { byCollection, canEdit, defaultCollection, editableCollections, may, onlyWeighs } from '../team';
+import { Icon } from '../Icon';
 import { DRAFT_DELAY_MS, followed, useDraftSync } from '../useDraftSync';
 import { restorePart, useEditor, type Editor } from '../useEditor';
 import { useFieldAboveKeyboard } from '../useFieldAboveKeyboard';
@@ -634,9 +635,6 @@ export function Recipes({
       <RecipesHeader
         view={view}
         onView={setView}
-        canPrint={may(access, shownIn, 'print')}
-        printing={printing}
-        onTogglePrint={() => setPrinting(!printing)}
         team={team}
         signedInName={team && access ? access.me.name : null}
         onLock={lock}
@@ -991,6 +989,15 @@ export function Recipes({
           error={error}
           onOpen={openRecipe}
           onSave={() => saveRecipe()}
+          printButton={
+            // A phone saves what it would print as a PDF (ADR 33).
+            may(access, shownIn, 'print') && (
+              <button type="button" aria-expanded={printing} onClick={() => setPrinting(!printing)}>
+                <Icon name="printer" />
+                Print…
+              </button>
+            )
+          }
           onUseRevision={() => takeRevision('recipe', recipe)}
           deleted={deletedRecipes}
           onOpenDeleted={(gone) => openDeleted(records.recipe, gone)}
@@ -1034,6 +1041,7 @@ export function Recipes({
               />
               {analysis?.result?.umf && (
                 <button type="button" className="fit-button" onClick={() => setView('fit')}>
+                  <Icon name="target" />
                   Fit to a formula…
                 </button>
               )}

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import type {
   Access,
   LastBackup,
@@ -12,10 +12,12 @@ import type {
 import type { Firing } from '../firing';
 import type { ImportPlan } from '../importFormats';
 import type { Mix } from '../mix';
+import { Icon } from '../Icon';
 import { offered as offeredOn, type Offered } from '../phone';
 import { editableCollections, may } from '../team';
 import { AuditLog } from './AuditLog';
 import { Network } from './Network';
+import { Appearance, SettingsContents } from './SettingsAppearance';
 import { AutoLock, Backups, Section, SetAsideVaults } from './SettingsBackups';
 import { ChangePassword, ExportSection, ImportSection, RecoveryKey, Updates } from './SettingsTransfer';
 import { ManagedPeople, People, ShareVault } from './Team';
@@ -90,6 +92,7 @@ export function Settings({
   prices?: React.ReactNode;
 }) {
   const [shrunkTo, setShrunkTo] = useState<string | null>(null);
+  const sectionsRef = useRef<HTMLDivElement>(null);
   // In a team's vault, backups and switching vaults change everyone's, so they are for admins.
   const team = !!access?.team;
   const admin = !team || !!access?.me.admin;
@@ -101,94 +104,101 @@ export function Settings({
       <div className="settings-head">
         <h1>Settings</h1>
         <button type="button" onClick={onClose}>
+          <Icon name="arrowLeft" />
           Back to recipes
         </button>
       </div>
-      {access && (
-        <Section title={team ? 'People' : 'Sharing'}>
-          {shrunkTo && !team && (
-            <p className="hint" role="status">
-              This vault is yours alone again. The backup made first is {shrunkTo}.
-            </p>
+      <div className="settings-layout">
+        <SettingsContents of={sectionsRef} />
+        <div className="settings-sections" ref={sectionsRef}>
+          {access && (
+            <Section title={team ? 'People' : 'Sharing'}>
+              {shrunkTo && !team && (
+                <p className="hint" role="status">
+                  This vault is yours alone again. The backup made first is {shrunkTo}.
+                </p>
+              )}
+              {!offered.team ? (
+                <p>
+                  {team ? (
+                    <>
+                      You are signed in as <strong>{access.me.name}</strong>.{' '}
+                    </>
+                  ) : null}
+                  People, roles and sharing are looked after on a computer.
+                </p>
+              ) : !team ? (
+                <ShareVault onShared={onShared} />
+              ) : access.me.admin ? (
+                <People
+                  access={access}
+                  onOrganizationKey={onShared}
+                  onChanged={onTeamChanged}
+                  onShrunk={(backup) => {
+                    setShrunkTo(backup);
+                    onTeamChanged();
+                  }}
+                />
+              ) : access.collections.some((c) => c.manage) ? (
+                <ManagedPeople access={access} onChanged={onTeamChanged} />
+              ) : (
+                <p>
+                  You are signed in as <strong>{access.me.name}</strong>. An admin decides what you can see and change, and
+                  backs up the vault.
+                </p>
+              )}
+            </Section>
           )}
-          {!offered.team ? (
-            <p>
-              {team ? (
-                <>
-                  You are signed in as <strong>{access.me.name}</strong>.{' '}
-                </>
-              ) : null}
-              People, roles and sharing are looked after on a computer.
-            </p>
-          ) : !team ? (
-            <ShareVault onShared={onShared} />
-          ) : access.me.admin ? (
-            <People
-              access={access}
-              onOrganizationKey={onShared}
-              onChanged={onTeamChanged}
-              onShrunk={(backup) => {
-                setShrunkTo(backup);
-                onTeamChanged();
-              }}
+          {limitFormulas && <Section title="Limit formulas">{limitFormulas}</Section>}
+          {prices && <Section title="Prices">{prices}</Section>}
+          <Appearance />
+          <AutoLock settings={settings} onSettings={onSettings} />
+          {admin && offered.backups && (
+            <Backups
+              settings={settings}
+              onSettings={onSettings}
+              lastBackup={lastBackup}
+              phoneBackups={phoneBackups}
+              phoneBackupError={phoneBackupError}
+              backUp={backUp}
             />
-          ) : access.collections.some((c) => c.manage) ? (
-            <ManagedPeople access={access} onChanged={onTeamChanged} />
-          ) : (
-            <p>
-              You are signed in as <strong>{access.me.name}</strong>. An admin decides what you can see and change, and
-              backs up the vault.
-            </p>
           )}
-        </Section>
-      )}
-      {limitFormulas && <Section title="Limit formulas">{limitFormulas}</Section>}
-      {prices && <Section title="Prices">{prices}</Section>}
-      <AutoLock settings={settings} onSettings={onSettings} />
-      {admin && offered.backups && (
-        <Backups
-          settings={settings}
-          onSettings={onSettings}
-          lastBackup={lastBackup}
-          phoneBackups={phoneBackups}
-          phoneBackupError={phoneBackupError}
-          backUp={backUp}
-        />
-      )}
-      {admin && offered.backups && <SetAsideVaults onSwitch={onSwitchVault} error={switchError} />}
-      {offered.import &&
-        (!team || editableCollections(access, 'recipe').length > 0 || editableCollections(access, 'material').length > 0) && (
-        <ImportSection onImport={onImport} />
-      )}
-      {(!team || access?.collections.some((c) => c.export)) && (
-        <ExportSection
-          recipes={exportable(recipes)}
-          materials={exportable(materials)}
-          firings={exportable(firings)}
-          mixes={exportable(mixes)}
-          version={status.version}
-          partly={[recipes, materials, firings, mixes].some((list) => exportable<{ collectionId?: string }>(list).length < list.length)}
-        />
-      )}
-      {team && (
-        <Section title="Network">
-          <Network
-            people={status.people}
-            admin={admin}
-            phone={status.platform !== 'desktop'}
-            onChanged={onTeamChanged}
-            onLeft={onLeft}
-          />
-        </Section>
-      )}
-      {admin && access && offered.auditLog && (
-        <Section title="Audit log">
-          <AuditLog access={access} people={status.people} records={recordNames(recipes, materials, firings)} />
-        </Section>
-      )}
-      <ChangePassword />
-      <RecoveryKey onNewRecoveryKey={onNewRecoveryKey} />
-      <Updates status={status} update={update} onUpdate={onUpdate} onInstall={onInstall} />
+          {admin && offered.backups && <SetAsideVaults onSwitch={onSwitchVault} error={switchError} />}
+          {offered.import &&
+            (!team || editableCollections(access, 'recipe').length > 0 || editableCollections(access, 'material').length > 0) && (
+            <ImportSection onImport={onImport} />
+          )}
+          {(!team || access?.collections.some((c) => c.export)) && (
+            <ExportSection
+              recipes={exportable(recipes)}
+              materials={exportable(materials)}
+              firings={exportable(firings)}
+              mixes={exportable(mixes)}
+              version={status.version}
+              partly={[recipes, materials, firings, mixes].some((list) => exportable<{ collectionId?: string }>(list).length < list.length)}
+            />
+          )}
+          {team && (
+            <Section title="Network">
+              <Network
+                people={status.people}
+                admin={admin}
+                phone={status.platform !== 'desktop'}
+                onChanged={onTeamChanged}
+                onLeft={onLeft}
+              />
+            </Section>
+          )}
+          {admin && access && offered.auditLog && (
+            <Section title="Audit log">
+              <AuditLog access={access} people={status.people} records={recordNames(recipes, materials, firings)} />
+            </Section>
+          )}
+          <ChangePassword />
+          <RecoveryKey onNewRecoveryKey={onNewRecoveryKey} />
+          <Updates status={status} update={update} onUpdate={onUpdate} onInstall={onInstall} />
+        </div>
+      </div>
     </main>
   );
 }

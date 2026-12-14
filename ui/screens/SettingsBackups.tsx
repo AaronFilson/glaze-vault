@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { api, errorText, type LastBackup, type PhoneBackups, type SetAside, type Settings as VaultSettings } from '../api';
+import { Icon, type IconName } from '../Icon';
 
 const LOCK_MINUTES = [1, 5, 10, 15, 30, 60, 120];
 const REMINDER_DAYS: [number, string][] = [
@@ -10,11 +11,37 @@ const REMINDER_DAYS: [number, string][] = [
   [90, 'After three months']
 ];
 
+/** Each section's icon, by its title; Settings' list of sections shows them too. */
+const SECTION_ICONS: Record<string, IconName> = {
+  People: 'users',
+  Sharing: 'users',
+  'Limit formulas': 'target',
+  Prices: 'tag',
+  Appearance: 'palette',
+  Locking: 'lock',
+  Backups: 'archive',
+  'Vaults set aside': 'folder',
+  Import: 'upload',
+  Export: 'download',
+  Network: 'network',
+  'Audit log': 'history',
+  Password: 'key',
+  'Recovery key': 'shield',
+  Updates: 'refresh'
+};
+
+export function sectionIcon(title: string): IconName {
+  return SECTION_ICONS[title] ?? 'settings';
+}
+
 export function Section({ title, children }: { title: string; children: React.ReactNode }) {
   const id = 'setting-' + title.toLowerCase().replace(/\W+/g, '-');
   return (
     <section className="setting" aria-labelledby={id}>
-      <h2 id={id}>{title}</h2>
+      <h2 id={id}>
+        <Icon name={sectionIcon(title)} size={18} />
+        {title}
+      </h2>
       {children}
     </section>
   );

@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { api, errorText } from '../api';
+import { CardBrand } from './CardBrand';
 import { NewPassword } from './NewPassword';
 
 /** Someone an admin added chooses their own password, then gets their recovery key (ADR 12). */
@@ -24,6 +25,7 @@ export function FirstSignIn({ name, onDone }: { name: string; onDone: (words: st
   return (
     <main className="center">
       <form className="card" onSubmit={save}>
+        <CardBrand />
         <h1>Welcome, {name}</h1>
         <p>
           An admin added you with a one-time password. Choose your own now: only you will know it. Then you get your

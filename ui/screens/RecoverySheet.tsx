@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { errorText } from '../api';
 import { printOut, printsToPdf } from '../printing';
+import { CardBrand } from './CardBrand';
 
 /** Shows a recovery key once, offers to print it, then checks three of the words. The
  * organization's key, made when a vault grows into a team's, gets its own wording. */
@@ -37,6 +38,7 @@ export function RecoverySheet({
     return (
       <main className="center">
         <form className="card" onSubmit={(e) => (e.preventDefault(), right && onDone())}>
+          <CardBrand />
           <h1>Check your recovery key</h1>
           <p>Type these words from your sheet, to be sure it can be read.</p>
           {asked.map((index, i) => (
@@ -68,6 +70,7 @@ export function RecoverySheet({
   return (
     <main className="center">
       <section className="card wide no-print">
+        <CardBrand />
         {organization ? (
           <>
             <h1>The organization's recovery key</h1>
