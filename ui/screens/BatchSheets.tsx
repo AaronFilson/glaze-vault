@@ -14,6 +14,7 @@ import {
   type CodePair
 } from '../batch';
 import { amountOf, sameName } from '../chemistry';
+import { Icon } from '../Icon';
 import { byCollection, canEdit, may } from '../team';
 import { ConfirmNotice } from './Deleted';
 import { ForkChoice } from './ForkChoice';
@@ -72,7 +73,10 @@ export function BatchSheets({
         ) : (
           byCollection(sheets, access, names).map((group) => (
             <section key={group.label}>
-              <h2 className="list-heading">{group.label}</h2>
+              <h2 className="list-heading">
+                <Icon name="folder" size={13} />
+                {group.label}
+              </h2>
               <ul className="list">
                 {group.items.map((sheet) => (
                   <li key={sheet.recordId}>
@@ -97,13 +101,20 @@ export function BatchSheets({
 
       <main className="editor no-print">
         {!current ? (
-          <p className="hint">
-            {sheets.length
-              ? 'Choose a batch sheet to weigh out.'
-              : 'A batch sheet is made from a recipe, by someone who may change it: Batch sheet…, below the recipe.'}
-          </p>
+          <div className="empty">
+            <Icon name="clipboard" size={32} />
+            <p className="hint">
+              {sheets.length
+                ? 'Choose a batch sheet to weigh out.'
+                : 'A batch sheet is made from a recipe, by someone who may change it: Batch sheet…, below the recipe.'}
+            </p>
+          </div>
         ) : (
           <>
+            <span className="panel-label">
+              <Icon name="clipboard" size={13} />
+              Batch sheet
+            </span>
             <h1>{current.content.name || 'Untitled'}</h1>
             <p className="hint">Saved {new Date(current.savedAt).toLocaleString()}</p>
             <ForkChoice

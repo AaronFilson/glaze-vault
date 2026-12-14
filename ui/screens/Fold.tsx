@@ -8,7 +8,7 @@ export function Fold({ open, children }: { open: boolean; children: React.ReactN
     if (open) setShown(true);
   }, [open]);
   return (
-    <details className="bar" open={shown} onToggle={(e) => setShown((e.target as HTMLDetailsElement).open)}>
+    <details className="fold" open={shown} onToggle={(e) => setShown((e.target as HTMLDetailsElement).open)}>
       {children}
     </details>
   );

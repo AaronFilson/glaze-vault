@@ -4,6 +4,7 @@
 import { useRef, useState } from 'react';
 import type { Access, RecipeHead } from '../api';
 import type { BatchSheet } from '../batch';
+import { Icon } from '../Icon';
 import { mixMatches, mixName, mixOf, mixSummary, newMix, sameMix, type Mix, type MixContent } from '../mix';
 import { canEdit, editableCollections } from '../team';
 import { PendingNotice } from './Fold';
@@ -72,6 +73,7 @@ export function MixLog({
       <nav className="sidebar no-print" aria-label="Mixes">
         {mayLog && (
           <button type="button" className="primary" onClick={startNew}>
+            <Icon name="plus" />
             Log a mix
           </button>
         )}
@@ -146,11 +148,14 @@ export function MixLog({
             registerSave={(save) => (saveRef.current = save)}
           />
         ) : (
-          <p className="hint">
-            {mayLog
-              ? 'Log a mix to keep when a batch was mixed, the lot of each material, and for a slip, what went in and how it read as it aged.'
-              : 'Choose a mix to read.'}
-          </p>
+          <div className="empty">
+            <Icon name="beaker" size={32} />
+            <p className="hint">
+              {mayLog
+                ? 'Log a mix to keep when a batch was mixed, the lot of each material, and for a slip, what went in and how it read as it aged.'
+                : 'Choose a mix to read.'}
+            </p>
+          </div>
         )}
       </main>
     </>

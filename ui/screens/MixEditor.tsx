@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { api, errorText, type Access, type RecipeHead } from '../api';
 import { BATCH_UNITS, formatWeight, scaleBatch, usableLines, type BatchSheet, type BatchUnit } from '../batch';
 import { amountOf } from '../chemistry';
+import { Icon } from '../Icon';
 import { daysAged, emptyStep, mixName, mixTotals, newMix, tidyMix, type Mix, type MixContent, type MixStep } from '../mix';
 import { printOut } from '../printing';
 import { isSlip } from '../slip';
@@ -9,6 +10,7 @@ import { canEdit, may } from '../team';
 import { useRevisionLines } from '../useRevisionLines';
 import { CheckoutBar } from './CheckoutBar';
 import { ConfirmNotice } from './Deleted';
+import { EditorHead, SaveStatus } from './EditorHead';
 import { Fold } from './Fold';
 import { ForkChoice } from './ForkChoice';
 import type { MixEditing } from './MixLog';
@@ -128,6 +130,49 @@ export function MixEditor({
 
   return (
     <>
+      <EditorHead
+        actions={
+          <>
+            {!readOnly && (
+              <button type="button" className="primary" disabled={!changed || saving} onClick={() => void save()}>
+                <Icon name="save" />
+                {saving ? 'Saving…' : 'Save'}
+              </button>
+            )}
+            {mayPrint && (
+              <button type="button" onClick={print}>
+                <Icon name="printer" />
+                Print mix record
+              </button>
+            )}
+            {current && !readOnly && (
+              <button type="button" className="ghost danger" onClick={() => setConfirming(true)}>
+                <Icon name="trash" />
+                Delete…
+              </button>
+            )}
+          </>
+        }
+        status={<SaveStatus current={current} changed={changed} />}
+      >
+        <span className="panel-label">
+          <Icon name="beaker" size={13} />
+          Mix
+        </span>
+        <h1>{draft.sheet || draft.recipe ? `Mix of ${name}` : 'New mix'}</h1>
+      </EditorHead>
+      {confirming && (
+        <ConfirmNotice confirm="Delete" onConfirm={() => void remove()} onCancel={() => setConfirming(false)}>
+          <p>
+            <strong>Delete this mix of {name}?</strong> It is removed for good. Backups made before now still have it.
+          </p>
+        </ConfirmNotice>
+      )}
+      {error && (
+        <p role="alert" className="error">
+          {error}
+        </p>
+      )}
       {current && (
         <ForkChoice
           kind="mix"
@@ -151,8 +196,7 @@ export function MixEditor({
           You can read this mix, but not change it.
         </p>
       )}
-      <fieldset className="plain" disabled={readOnly}>
-        <h1>{draft.sheet || draft.recipe ? `Mix of ${name}` : 'New mix'}</h1>
+      <fieldset className="plain panel" disabled={readOnly}>
         {current ? (
           <p className="hint">
             {draft.sheet ? `Revision ${draft.sheetNumber} of the batch sheet.` : `Revision ${draft.recipeNumber} of the recipe.`}
@@ -349,40 +393,6 @@ export function MixEditor({
         <textarea id="mix-notes" rows={4} value={draft.notes} onChange={(e) => set({ notes: e.target.value })} />
       </fieldset>
 
-      {confirming && (
-        <ConfirmNotice confirm="Delete" onConfirm={() => void remove()} onCancel={() => setConfirming(false)}>
-          <p>
-            <strong>Delete this mix of {name}?</strong> It is removed for good. Backups made before now still have it.
-          </p>
-        </ConfirmNotice>
-      )}
-      <div className="row">
-        {!readOnly && (
-          <button type="button" className="primary" disabled={!changed || saving} onClick={() => void save()}>
-            {saving ? 'Saving…' : 'Save'}
-          </button>
-        )}
-        {current && !changed && (
-          <span className="hint">
-            Saved {new Date(current.savedAt).toLocaleString()} · revision {current.number}
-          </span>
-        )}
-        {mayPrint && (
-          <button type="button" onClick={print}>
-            Print mix record
-          </button>
-        )}
-        {current && !readOnly && (
-          <button type="button" className="link danger end" onClick={() => setConfirming(true)}>
-            Delete…
-          </button>
-        )}
-      </div>
-      {error && (
-        <p role="alert" className="error">
-          {error}
-        </p>
-      )}
       {mayPrint && printRequest > 0 && (
         <PrintedMix
           draft={draft}

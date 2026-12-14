@@ -26,6 +26,7 @@ import { isSlip, waterPer100 } from '../slip';
 import type { Editor } from '../useEditor';
 import { AnalysisPanel } from './AnalysisPanel';
 import { DeletedList, DeletedNotice } from './Deleted';
+import { EditorHead, SaveStatus } from './EditorHead';
 import { CheckoutBar } from './CheckoutBar';
 import { ForkNotice } from './ForkNotice';
 import { RevisionHistory, ViewingNotice } from './RevisionHistory';
@@ -189,51 +190,45 @@ export function RecipeEditor({
       </nav>
 
       <main className="editor no-print">
-        <div className="editor-head">
-          <div className="editor-title">
-            <label htmlFor="name">
-              <Icon name={kindIcon(shown.type)} size={13} />
-              Recipe name
-            </label>
-            <input
-              id="name"
-              className="title"
-              value={shown.name}
-              placeholder="Untitled"
-              disabled={locked}
-              onChange={(e) => setDraft({ ...draft, name: e.target.value })}
-            />
-          </div>
-          <div className="editor-actions">
-            {!readOnly && (
-              <button type="button" className="primary" disabled={!changed || saving || !!viewing} onClick={onSave}>
-                <Icon name="save" />
-                {saving ? 'Saving…' : 'Save'}
-              </button>
-            )}
-            {onCompare && !viewing && (
-              <button type="button" onClick={() => onCompare()}>
-                <Icon name="compare" />
-                Compare…
-              </button>
-            )}
-            {printButton}
-            {current && !viewing && !readOnly && (
-              <button type="button" className="ghost danger" onClick={onDelete}>
-                <Icon name="trash" />
-                Delete…
-              </button>
-            )}
-          </div>
-          {!viewing && (changed || current) && (
-            <p className={changed ? 'editor-status changed' : 'editor-status'}>
-              <Icon name={changed ? 'alert' : 'checkCircle'} size={14} />
-              {changed || !current
-                ? 'Unsaved changes'
-                : `Saved ${new Date(current.savedAt).toLocaleString()} · revision ${current.number}`}
-            </p>
-          )}
-        </div>
+        <EditorHead
+          actions={
+            <>
+              {!readOnly && (
+                <button type="button" className="primary" disabled={!changed || saving || !!viewing} onClick={onSave}>
+                  <Icon name="save" />
+                  {saving ? 'Saving…' : 'Save'}
+                </button>
+              )}
+              {onCompare && !viewing && (
+                <button type="button" onClick={() => onCompare()}>
+                  <Icon name="compare" />
+                  Compare…
+                </button>
+              )}
+              {printButton}
+              {current && !viewing && !readOnly && (
+                <button type="button" className="ghost danger" onClick={onDelete}>
+                  <Icon name="trash" />
+                  Delete…
+                </button>
+              )}
+            </>
+          }
+          status={!viewing && <SaveStatus current={current} changed={changed} />}
+        >
+          <label htmlFor="name">
+            <Icon name={kindIcon(shown.type)} size={13} />
+            Recipe name
+          </label>
+          <input
+            id="name"
+            className="title"
+            value={shown.name}
+            placeholder="Untitled"
+            disabled={locked}
+            onChange={(e) => setDraft({ ...draft, name: e.target.value })}
+          />
+        </EditorHead>
         {error && <p role="alert" className="error">{error}</p>}
         {viewing?.deleted && (
           <DeletedNotice deleted={viewing} name={viewing.content.name} onRestore={onRestore} onErase={onErase} />

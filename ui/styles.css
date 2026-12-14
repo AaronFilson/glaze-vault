@@ -738,6 +738,13 @@ fieldset.plain {
   min-width: 0;
 }
 
+/* A form that is one card (the firing and mix logs). */
+fieldset.plain.panel {
+  padding: var(--panel-pad);
+  border: 1px solid var(--line);
+  margin: 0 0 var(--gap);
+}
+
 fieldset.plain:disabled input,
 fieldset.plain:disabled textarea,
 fieldset.plain:disabled select,
@@ -909,7 +916,7 @@ fieldset.plain:disabled button {
 }
 
 /* The bar across the top: the mark, the views, and who is signed in, settings and locking. */
-.bar {
+header.bar {
   grid-area: bar;
   display: flex;
   align-items: center;
@@ -1286,12 +1293,18 @@ form.notice::before {
 }
 
 .deleted > summary::-webkit-details-marker,
-.history > summary::-webkit-details-marker {
+.history > summary::-webkit-details-marker,
+details.fold > summary::-webkit-details-marker,
+details.data-sheet > summary::-webkit-details-marker,
+.analysis details > summary::-webkit-details-marker {
   display: none;
 }
 
 .deleted > summary::before,
-.history > summary::before {
+.history > summary::before,
+details.fold > summary::before,
+details.data-sheet > summary::before,
+.analysis details > summary::before {
   content: '';
   width: 0.9rem;
   height: 0.9rem;
@@ -1305,7 +1318,10 @@ form.notice::before {
 }
 
 .deleted[open] > summary::before,
-.history[open] > summary::before {
+.history[open] > summary::before,
+details.fold[open] > summary::before,
+details.data-sheet[open] > summary::before,
+.analysis details[open] > summary::before {
   transform: rotate(90deg);
 }
 
@@ -1398,11 +1414,24 @@ input.title {
   background: var(--surface);
 }
 
+.editor-title h1 {
+  margin: 0;
+  font-size: 1.5rem;
+  overflow-wrap: anywhere;
+}
+
 .editor-actions {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 0.4rem;
+}
+
+/* A button whose options are open below, such as Print…. */
+.editor-actions button[aria-expanded='true'] {
+  background: var(--primary-soft);
+  border-color: var(--primary-line);
+  color: var(--primary);
 }
 
 .editor-status {
@@ -1463,20 +1492,15 @@ input.title {
 }
 
 /* Settings and other whole-width pages. */
+/* Its column is centered by its padding, so the pane, and its scroll bar, are the window's width. */
 .settings {
   grid-column: 1 / -1;
   grid-row: 3;
-  padding: 0 var(--pane-pad) 4rem;
+  padding: 0 max(var(--pane-pad), calc((100% - 50rem) / 2)) 4rem;
 }
 
-.settings > * {
-  max-width: 50rem;
-  margin-left: auto;
-  margin-right: auto;
-}
-
-.settings.compare > * {
-  max-width: 72rem;
+.settings.compare {
+  padding-inline: max(var(--pane-pad), calc((100% - 72rem) / 2));
 }
 
 .settings-head {
@@ -1539,9 +1563,8 @@ input.title {
 }
 
 @media (min-width: 1100px) {
-  .settings > .settings-layout,
-  .settings > .settings-head {
-    max-width: 66rem;
+  .settings:not(.compare) {
+    padding-inline: max(var(--pane-pad), calc((100% - 66rem) / 2));
   }
   .settings-layout {
     grid-template-columns: 13rem minmax(0, 1fr);
@@ -2011,6 +2034,15 @@ table.audit td:first-child {
   grid-column: span 2;
 }
 
+.details .full {
+  grid-column: 1 / -1;
+}
+
+.details .full select {
+  width: auto;
+  max-width: 100%;
+}
+
 .details .detail .hint {
   display: block;
   font-size: 0.8rem;
@@ -2032,8 +2064,70 @@ fieldset.flaws legend {
   margin-bottom: 0.25rem;
 }
 
-details.bar {
+/* A part of a form that folds away (Fold.tsx), and a material's data sheet. */
+details.fold,
+details.data-sheet {
   margin: 1rem 0;
+  padding: 0 0.9rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+}
+
+details.fold[open],
+details.data-sheet[open] {
+  padding-bottom: 0.9rem;
+}
+
+details.fold > summary,
+details.data-sheet > summary {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  margin: 0 -0.9rem;
+  padding: 0.65rem 0.9rem;
+  font-weight: 600;
+  list-style: none;
+  border-radius: var(--radius-sm);
+}
+
+details.fold > summary:hover,
+details.data-sheet > summary:hover {
+  background: var(--surface-2);
+}
+
+details.fold[open] > summary {
+  margin-bottom: 0.5rem;
+  border-bottom: 1px solid var(--line);
+  border-radius: var(--radius-sm) var(--radius-sm) 0 0;
+}
+
+/* In a panel, the data sheet is the panel's own heading. */
+.panel > details.data-sheet {
+  margin: 0;
+  padding: 0;
+  border: none;
+  background: none;
+}
+
+.panel > details.data-sheet > summary {
+  margin: -0.35rem -0.5rem 0;
+  padding: 0.35rem 0.5rem;
+  font-family: var(--font-display);
+  font-size: 1.05rem;
+}
+
+.panel > details.data-sheet[open] > summary {
+  margin-bottom: 0.5rem;
+}
+
+.analysis details > summary {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin-top: 0.75rem;
+  font-weight: 600;
+  list-style: none;
 }
 
 /* Below a recipe: blending, logging a firing or a mix, its batch sheet. */
@@ -2251,12 +2345,21 @@ details.bar {
 
 .compare-table {
   width: 100%;
-  border-collapse: collapse;
+  border-collapse: separate;
+  border-spacing: 0;
   margin: 1.25rem 0;
   background: var(--surface);
+  border: 1px solid var(--line);
   border-radius: var(--radius);
-  box-shadow: 0 0 0 1px var(--line), var(--shadow-2);
-  overflow: hidden;
+  box-shadow: var(--shadow-2);
+}
+
+.compare-table thead tr:first-child th:first-child {
+  border-top-left-radius: var(--radius);
+}
+
+.compare-table thead tr:first-child th:last-child {
+  border-top-right-radius: var(--radius);
 }
 
 .compare-table caption {
@@ -2696,7 +2799,7 @@ label.button {
   .shell.phone {
     padding-bottom: calc(4rem + env(safe-area-inset-bottom, 0px));
   }
-  .shell.phone .bar {
+  .shell.phone header.bar {
     padding-top: calc(0.5rem + env(safe-area-inset-top, 0px));
     padding-left: max(1rem, env(safe-area-inset-left, 0px));
     padding-right: max(1rem, env(safe-area-inset-right, 0px));
@@ -2824,6 +2927,16 @@ label.button {
   }
   .details .wide {
     grid-column: 1 / -1;
+  }
+  table.lines td.num {
+    width: 4.75rem;
+  }
+  table.lines td.added {
+    width: 2.75rem;
+  }
+  table.lines td:first-child input,
+  table.lines td:first-child select {
+    min-width: 8rem;
   }
   .details {
     grid-template-columns: repeat(2, minmax(0, 1fr));

@@ -16,6 +16,7 @@ import {
   type FitTest,
   type Photo
 } from '../firing';
+import { Icon } from '../Icon';
 import { lotsForFiring, mixSummary, type Mix } from '../mix';
 import * as photos from '../photos';
 import { ATMOSPHERES, isFormed, SURFACES, TRANSPARENCIES } from '../recipeFields';
@@ -24,6 +25,7 @@ import { canEdit } from '../team';
 import { useRevisionLines } from '../useRevisionLines';
 import { CheckoutBar } from './CheckoutBar';
 import { ConfirmNotice } from './Deleted';
+import { EditorHead, SaveStatus } from './EditorHead';
 import type { FiringEditing } from './FiringLog';
 import { FiringPhotos } from './FiringPhotos';
 import { Fold } from './Fold';
@@ -194,6 +196,44 @@ export function FiringEditor({
 
   return (
     <>
+      <EditorHead
+        actions={
+          <>
+            {!readOnly && (
+              <button type="button" className="primary" disabled={!changed || saving} onClick={() => void save()}>
+                <Icon name="save" />
+                {saving ? 'Saving…' : 'Save'}
+              </button>
+            )}
+            {current && !readOnly && (
+              <button type="button" className="ghost danger" onClick={() => setConfirming(true)}>
+                <Icon name="trash" />
+                Delete…
+              </button>
+            )}
+          </>
+        }
+        status={<SaveStatus current={current} changed={changed} />}
+      >
+        <span className="panel-label">
+          <Icon name="flame" size={13} />
+          Firing
+        </span>
+        <h1>{draft.recipeName || 'New firing'}</h1>
+      </EditorHead>
+      {confirming && (
+        <ConfirmNotice confirm="Delete" onConfirm={() => void remove()} onCancel={() => setConfirming(false)}>
+          <p>
+            <strong>Delete this firing of {draft.recipeName || 'Untitled'}?</strong> It and its photos are removed for
+            good. Backups made before now still have them.
+          </p>
+        </ConfirmNotice>
+      )}
+      {error && (
+        <p role="alert" className="error">
+          {error}
+        </p>
+      )}
       {current && (
         <ForkChoice
           kind="firing"
@@ -217,8 +257,7 @@ export function FiringEditor({
           You can read this firing, but not change it.
         </p>
       )}
-      <fieldset className="plain" disabled={readOnly}>
-        <h1>{draft.recipeName || 'New firing'}</h1>
+      <fieldset className="plain panel" disabled={readOnly}>
         {current ? (
           <p className="hint">
             Revision {draft.recipeNumber} of the recipe
@@ -565,36 +604,6 @@ export function FiringEditor({
         />
       </fieldset>
 
-      {confirming && (
-        <ConfirmNotice confirm="Delete" onConfirm={() => void remove()} onCancel={() => setConfirming(false)}>
-          <p>
-            <strong>Delete this firing of {draft.recipeName || 'Untitled'}?</strong> It and its photos are removed for
-            good. Backups made before now still have them.
-          </p>
-        </ConfirmNotice>
-      )}
-      <div className="row">
-        {!readOnly && (
-          <button type="button" className="primary" disabled={!changed || saving} onClick={() => void save()}>
-            {saving ? 'Saving…' : 'Save'}
-          </button>
-        )}
-        {current && !changed && (
-          <span className="hint">
-            Saved {new Date(current.savedAt).toLocaleString()} · revision {current.number}
-          </span>
-        )}
-        {current && !readOnly && (
-          <button type="button" className="link danger end" onClick={() => setConfirming(true)}>
-            Delete…
-          </button>
-        )}
-      </div>
-      {error && (
-        <p role="alert" className="error">
-          {error}
-        </p>
-      )}
     </>
   );
 }

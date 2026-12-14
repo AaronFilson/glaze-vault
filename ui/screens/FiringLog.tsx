@@ -14,6 +14,7 @@ import {
   type Firing,
   type FiringContent
 } from '../firing';
+import { Icon } from '../Icon';
 import type { Mix } from '../mix';
 import { isFormed } from '../recipeFields';
 import { canEdit, editableCollections } from '../team';
@@ -89,6 +90,7 @@ export function FiringLog({
       <nav className="sidebar no-print" aria-label="Firings">
         {mayLog && (
           <button type="button" className="primary" onClick={startNew}>
+            <Icon name="plus" />
             Log a firing
           </button>
         )}
@@ -177,11 +179,14 @@ export function FiringLog({
             {curve.length >= 2 && (
               <VitrificationChart points={curve} targets={filtered ? targetsOf(filtered.content) : null} />
             )}
-            <p className="hint">
-              {mayLog
-                ? 'Log a firing to keep how a recipe was fired, what came out, a test bar’s measurements and photos.'
-                : 'Choose a firing to read.'}
-            </p>
+            <div className="empty">
+              <Icon name="flame" size={32} />
+              <p className="hint">
+                {mayLog
+                  ? 'Log a firing to keep how a recipe was fired, what came out, a test bar’s measurements and photos.'
+                  : 'Choose a firing to read.'}
+              </p>
+            </div>
           </>
         )}
       </main>
