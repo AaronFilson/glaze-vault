@@ -24,6 +24,7 @@ import {
 } from '../recipeFields';
 import { isSlip, waterPer100 } from '../slip';
 import type { Editor } from '../useEditor';
+import { useMedia } from '../useMedia';
 import { SAVE_KEYS, useSaveShortcut } from '../useSaveShortcut';
 import { AnalysisPanel } from './AnalysisPanel';
 import { DeletedList, DeletedNotice } from './Deleted';
@@ -130,6 +131,9 @@ export function RecipeEditor({
 
   const totals = lineTotals(shown.lines);
   const locked = !!viewing || readOnly;
+  // In one column the unity formula is far below: a line of it stays at the top (Glazecalc's peek).
+  const oneColumn = useMedia('(max-width: 900px)');
+  const peek = oneColumn && !withoutChemistry && analysis?.result ? analysis.result : null;
   useSaveShortcut(!readOnly && changed && !saving && !viewing ? onSave : null);
 
   return (
@@ -237,6 +241,23 @@ export function RecipeEditor({
             onChange={(e) => setDraft({ ...draft, name: e.target.value })}
           />
         </EditorHead>
+        {peek && (
+          <div className="peek">
+            <span>
+              {peek.siAlRatio !== null && `SiO₂ : Al₂O₃ ${peek.siAlRatio.toFixed(2)}`}
+              {peek.siAlRatio !== null && peek.expansion !== null && ' · '}
+              {peek.expansion !== null && `Expansion ${peek.expansion.toFixed(2)}`}
+            </span>
+            <button
+              type="button"
+              className="ghost"
+              onClick={() => document.querySelector('.analysis')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+            >
+              <Icon name="chevronDown" />
+              {isBody(shown.type) ? 'Chemistry' : 'Formula'}
+            </button>
+          </div>
+        )}
         {error && <p role="alert" className="error">{error}</p>}
         {viewing?.deleted && (
           <DeletedNotice deleted={viewing} name={viewing.content.name} onRestore={onRestore} onErase={onErase} />

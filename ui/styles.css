@@ -1492,6 +1492,40 @@ input.title {
   color: var(--warn);
 }
 
+/* In one column: the unity formula's figures on one line, kept at the top, and a way to the whole
+ * of it (RecipeEditor; Glazecalc's peek bar). */
+.peek {
+  position: sticky;
+  top: env(safe-area-inset-top, 0px);
+  z-index: 4;
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.25rem 0.75rem;
+  margin: 0 0 var(--gap);
+  padding: 0.35rem 0.4rem 0.35rem 0.85rem;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  box-shadow: var(--shadow-2);
+  font-size: 0.88rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.peek > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.peek button {
+  flex: none;
+  padding-block: 0.25rem;
+  color: var(--primary);
+}
+
 /* A part of the record: a card with a heading and its icon. */
 .panel {
   background: var(--surface);

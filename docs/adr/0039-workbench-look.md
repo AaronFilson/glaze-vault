@@ -36,7 +36,8 @@ it, kept in view), and Settings for light or dark and the palette.
   chemistry scroll on their own, so the list and the unity formula stay beside a long recipe.
   The record's name, Save, Compare, Print and Delete, and whether it is saved, stay at the top of
   its pane (`EditorHead`); its parts are cards with a heading and an icon. Below 900 px it is one
-  column, as before (ADR 31).
+  column, as before (ADR 31), with Glazecalc's peek bar: the unity formula's figures on one line
+  kept at the top of the recipe, and a button down to the whole of it.
 - **The bar's views are tabs**, now with Recipes, marked with `aria-current="page"`; choosing the
   open one keeps it open (it used to go back to recipes). Settings is a gear, the signed-in person
   an initial.

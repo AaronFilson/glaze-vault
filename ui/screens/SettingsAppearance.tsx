@@ -11,6 +11,7 @@ import {
   type Theme
 } from '../appearance';
 import { Icon, type IconName } from '../Icon';
+import { useMedia } from '../useMedia';
 import { Section, sectionIcon } from './SettingsBackups';
 
 const THEME_ICONS: Record<Theme, IconName> = { system: 'monitor', light: 'sun', dark: 'moon' };
@@ -98,14 +99,7 @@ const WIDE = '(min-width: 1100px)';
  * which sections show depends on the person and the computer. */
 export function SettingsContents({ of }: { of: React.RefObject<HTMLElement | null> }) {
   const [sections, setSections] = useState<{ id: string; title: string }[]>([]);
-  const [wide, setWide] = useState(() => typeof matchMedia === 'function' && matchMedia(WIDE).matches);
-  useEffect(() => {
-    if (typeof matchMedia !== 'function') return;
-    const query = matchMedia(WIDE);
-    const changed = () => setWide(query.matches);
-    query.addEventListener?.('change', changed);
-    return () => query.removeEventListener?.('change', changed);
-  }, []);
+  const wide = useMedia(WIDE);
   useEffect(() => {
     const root = of.current;
     if (!wide || !root) return;
