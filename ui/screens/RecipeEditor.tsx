@@ -129,6 +129,29 @@ export function RecipeEditor({
   const setLine = (index: number, line: RecipeLine) =>
     setDraft({ ...draft, lines: draft.lines.map((l, i) => (i === index ? line : l)) });
 
+  const removeLine = (index: number) => setDraft({ ...draft, lines: draft.lines.filter((_, i) => i !== index) });
+  const addLine = (addition: boolean) =>
+    setDraft({ ...draft, lines: [...draft.lines, { material: '', amount: '', ...(addition ? { addition } : {}) }] });
+  /** Into the additions or back into the base, keeping its place among the lines. */
+  const moveLine = (index: number) => {
+    const { addition, ...rest } = draft.lines[index];
+    setLine(index, addition ? rest : { ...rest, addition: true });
+  };
+  const rows = shown.lines.map((line, index) => ({ line, index }));
+  const baseRows = rows.filter(({ line }) => !line.addition);
+  const addedRows = rows.filter(({ line }) => line.addition);
+  const addAddition = (
+    <button
+      type="button"
+      className="add-line"
+      data-tip="Colorants, opacifiers or grog, on top of the base"
+      onClick={() => addLine(true)}
+    >
+      <Icon name="plus" />
+      Add an addition
+    </button>
+  );
+
   const totals = lineTotals(shown.lines);
   const locked = !!viewing || readOnly;
   // In one column the unity formula is far below: a line of it stays at the top (Glazecalc's peek).
@@ -312,91 +335,43 @@ export function RecipeEditor({
                 <Icon name="flask" />
                 Materials
               </h2>
-              <table className="lines">
-                <thead>
-                  <tr>
-                    <th scope="col">Material</th>
-                    <th scope="col" className="num">
-                      Amount
-                    </th>
-                    <th scope="col" className="added help" data-tip="On top of the base, which adds up to 100">
-                      Added
-                    </th>
-                    <th scope="col">
-                      <span className="visually-hidden">Remove</span>
-                    </th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {shown.lines.map((line, index) => (
-                    <tr key={index}>
-                      <td>
-                        <input
-                          aria-label={`Material ${index + 1}`}
-                          list="materials"
-                          value={line.material}
-                          onChange={(e) => setLine(index, { ...line, material: e.target.value })}
-                        />
-                      </td>
-                      <td className="num">
-                        <input
-                          aria-label={`Amount ${index + 1}`}
-                          inputMode="decimal"
-                          value={line.amount}
-                          onChange={(e) => setLine(index, { ...line, amount: e.target.value })}
-                        />
-                      </td>
-                      <td className="added">
-                        <input
-                          type="checkbox"
-                          aria-label={`Material ${index + 1} is an addition`}
-                          checked={!!line.addition}
-                          onChange={(e) => {
-                            const { addition: _, ...rest } = line;
-                            setLine(index, e.target.checked ? { ...rest, addition: true } : rest);
-                          }}
-                        />
-                      </td>
-                      <td className="remove">
-                        <button
-                          type="button"
-                          className="ghost icon-only small remove-line"
-                          aria-label={`Remove material ${index + 1}`}
-                          data-tip="Remove"
-                          data-tip-side="left"
-                          onClick={() => setDraft({ ...draft, lines: draft.lines.filter((_, i) => i !== index) })}
-                        >
-                          <Icon name="x" />
-                        </button>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-                {totals && (
-                  <tfoot>
-                    <tr>
-                      <th scope="row">Total</th>
-                      <td className="num">{totals.base}</td>
-                      <td colSpan={2} className="hint">
-                        {totals.added ? `+ ${totals.added} added` : ''}
-                      </td>
-                    </tr>
-                  </tfoot>
-                )}
-              </table>
+              <LinesTable
+                rows={baseRows}
+                kind="material"
+                total={totals?.base}
+                onLine={setLine}
+                onRemove={removeLine}
+                onMove={moveLine}
+              />
               <datalist id="materials">
                 {library.names.map(({ name, yours }) => (
                   <option key={name} value={name} label={yours ? 'Your material' : undefined} />
                 ))}
               </datalist>
-              <button
-                type="button"
-                className="add-line"
-                onClick={() => setDraft({ ...draft, lines: [...draft.lines, { material: '', amount: '' }] })}
-              >
-                <Icon name="plus" />
-                Add material
-              </button>
+              <div className="line-buttons">
+                <button type="button" className="add-line" onClick={() => addLine(false)}>
+                  <Icon name="plus" />
+                  Add material
+                </button>
+                {!addedRows.length && addAddition}
+              </div>
+              {addedRows.length > 0 && (
+                <section className="additions" aria-labelledby="recipe-additions-heading">
+                  <h3 id="recipe-additions-heading">
+                    Additions{' '}
+                    <span className="hint">on top of the base, which adds up to 100</span>
+                  </h3>
+                  <LinesTable
+                    rows={addedRows}
+                    kind="addition"
+                    total={totals?.added}
+                    onLine={setLine}
+                    onRemove={removeLine}
+                    onMove={moveLine}
+                  />
+                  <div className="line-buttons">{addAddition}</div>
+                </section>
+              )}
             </section>
             <section className="panel">
               <label htmlFor="notes" className="panel-label">
@@ -430,6 +405,101 @@ export function RecipeEditor({
         </aside>
       )}
     </>
+  );
+}
+
+/**
+ * The base's lines or the additions', in a table of their own. Each is named by its place in its
+ * table (Material 2, Addition 1), and moves to the other table with its button.
+ */
+function LinesTable({
+  rows,
+  kind,
+  total,
+  onLine,
+  onRemove,
+  onMove
+}: {
+  rows: { line: RecipeLine; index: number }[];
+  kind: 'material' | 'addition';
+  /** What the table's amounts add up to, once one is typed. */
+  total?: string;
+  onLine: (index: number, line: RecipeLine) => void;
+  onRemove: (index: number) => void;
+  onMove: (index: number) => void;
+}) {
+  if (!rows.length) return null;
+  const base = kind === 'material';
+  return (
+    <table className={base ? 'lines' : 'lines added-lines'}>
+      <thead>
+        <tr>
+          <th scope="col">{base ? 'Material' : 'Addition'}</th>
+          <th scope="col" className={base ? 'num' : 'num help'} data-tip={base ? undefined : 'A percent of the base'}>
+            Amount
+          </th>
+          <th scope="col">
+            <span className="visually-hidden">Move or remove</span>
+          </th>
+        </tr>
+      </thead>
+      <tbody>
+        {rows.map(({ line, index }, i) => {
+          const n = i + 1;
+          return (
+            <tr key={index}>
+              <td>
+                <input
+                  aria-label={base ? `Material ${n}` : `Addition ${n}`}
+                  list="materials"
+                  value={line.material}
+                  onChange={(e) => onLine(index, { ...line, material: e.target.value })}
+                />
+              </td>
+              <td className="num">
+                <input
+                  aria-label={base ? `Amount ${n}` : `Amount of addition ${n}`}
+                  inputMode="decimal"
+                  value={line.amount}
+                  onChange={(e) => onLine(index, { ...line, amount: e.target.value })}
+                />
+              </td>
+              <td className="line-actions">
+                <button
+                  type="button"
+                  className="ghost icon-only small move-line"
+                  aria-label={base ? `Move material ${n} to additions` : `Move addition ${n} to the base`}
+                  data-tip={base ? 'Move to additions' : 'Move to the base'}
+                  data-tip-side="left"
+                  onClick={() => onMove(index)}
+                >
+                  <Icon name={base ? 'arrowDown' : 'arrowUp'} />
+                </button>
+                <button
+                  type="button"
+                  className="ghost icon-only small remove-line"
+                  aria-label={base ? `Remove material ${n}` : `Remove addition ${n}`}
+                  data-tip="Remove"
+                  data-tip-side="left"
+                  onClick={() => onRemove(index)}
+                >
+                  <Icon name="x" />
+                </button>
+              </td>
+            </tr>
+          );
+        })}
+      </tbody>
+      {total && (
+        <tfoot>
+          <tr>
+            <th scope="row">{base ? 'Total' : 'Added'}</th>
+            <td className="num">{total}</td>
+            <td />
+          </tr>
+        </tfoot>
+      )}
+    </table>
   );
 }
 

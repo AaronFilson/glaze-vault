@@ -17,6 +17,7 @@ import {
   type VaultStatus
 } from '../api';
 import { loadAppearance, saveAppearance } from '../appearance';
+import { useFormulaView } from '../formulaView';
 import type { BatchSheet } from '../batch';
 import { isBody } from '../body';
 import { analyse, materialLibrary, sameName, type MaterialContent, type RecipeContent } from '../chemistry';
@@ -298,9 +299,11 @@ export function Recipes({
   const shownRecipe = recipe.viewing?.content ?? recipe.draft;
   const prices =
     priceListFor(priceLists, (recipe.viewing ?? recipe.current)?.collectionId ?? newCollection)?.content ?? null;
+  // Additions counted in the formula or kept apart: the person's choice on this computer (ADR 40).
+  const { additions } = useFormulaView();
   const analysis = useMemo(
-    () => analyse(shownRecipe.lines, library, { body: isBody(shownRecipe.type) }),
-    [shownRecipe.lines, shownRecipe.type, library]
+    () => analyse(shownRecipe.lines, library, { body: isBody(shownRecipe.type), additions }),
+    [shownRecipe.lines, shownRecipe.type, library, additions]
   );
 
   const lockBySelf = async (reason: 'idle' | 'away') => {

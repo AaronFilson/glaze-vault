@@ -44,3 +44,4 @@ Each one is written once; a later change gets a new record that replaces the old
 | [0037](0037-moving-the-host.md)                | Moving the host to another computer by its `.gvhost` file      | 2026-11-03 |
 | [0038](0038-hardening-hostd.md)                | hostd under a user of its own, its key protected, and MSI updates | 2026-11-03 |
 | [0039](0039-workbench-look.md)                 | The workbench look: Glazecalc's palette, icons, panels and Appearance | 2026-12-13 |
+| [0040](0040-reading-the-unity-formula.md)      | Reading the unity formula: UMF or Seger, and additions counted or apart | 2026-12-14 |

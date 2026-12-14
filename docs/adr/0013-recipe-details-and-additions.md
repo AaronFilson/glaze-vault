@@ -21,7 +21,9 @@ they cannot be searched or sorted, and a batch sheet weighs additions as part of
 - **An addition is a mark on a line.** Percentages are of the base (the lines not marked), so the
   base adds to 100. A batch sheet scales the base to the batch size and weighs the additions on
   top. The unity formula counts every line, as Insight does: what is in the bucket is what melts.
-  If every line is marked, there is no base, and all of them are counted as one.
+  If every line is marked, there is no base, and all of them are counted as one. (Amended by
+  [ADR 40](0040-reading-the-unity-formula.md): counting them stays the default, and they can be
+  kept apart from the formula; the editor gives them a section of their own.)
 - **Searching** finds recipes with every word typed, in the name, details, tags, materials and
   notes. **Sorting** is by last change, name or cone, with cones below 1 (022 to 01) before cone 1.
 - **Formats:** Glaze Vault's JSON and CSV carry the details and additions; Insight XML carries

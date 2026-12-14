@@ -3,6 +3,7 @@ import { api, errorText, type RecipeHead } from '../api';
 import { isBody } from '../body';
 import { analyse, oxideLabel, type MaterialLibrary, type RecipeContent } from '../chemistry';
 import { change, compareLines, compareUmf } from '../compare';
+import { useFormulaView } from '../formulaView';
 import { describeDetails } from '../recipeFields';
 
 /** One side of a comparison: a recipe's newest revision, an earlier one by number, or the unsaved
@@ -69,8 +70,17 @@ export function Compare({
 
   const [a, b] = sides.map(contentOf);
   const lines = a && b ? compareLines(a.lines, b.lines) : [];
-  const analysisA = useMemo(() => a && analyse(a.lines, library, { body: isBody(a.type) }), [a, library]);
-  const analysisB = useMemo(() => b && analyse(b.lines, library, { body: isBody(b.type) }), [b, library]);
+  // Additions counted or kept apart, as the recipe's own formula shows them (ADR 40).
+  const { additions } = useFormulaView();
+  const analysisA = useMemo(
+    () => a && analyse(a.lines, library, { body: isBody(a.type), additions }),
+    [a, library, additions]
+  );
+  const analysisB = useMemo(
+    () => b && analyse(b.lines, library, { body: isBody(b.type), additions }),
+    [b, library, additions]
+  );
+  const apart = [analysisA, analysisB].some((x) => x?.additions && !x.additions.counted);
   const resultA = analysisA?.result;
   const resultB = analysisB?.result;
   const oxides = compareUmf(resultA, resultB);
@@ -133,7 +143,7 @@ export function Compare({
           </table>
 
           <table className="compare-table">
-            <caption>Unity formula</caption>
+            <caption>{apart ? 'Unity formula, without additions' : 'Unity formula'}</caption>
             <thead>
               <tr>
                 <th scope="col">Oxide</th>

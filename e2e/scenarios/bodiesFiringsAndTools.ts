@@ -39,7 +39,7 @@ export const bodiesFiringsAndToolsScenarios: Scenario[] = [
           ['Silica', '40'],
           ['Red Iron Oxide', '5']
         ]),
-        'check "Material 3 is an addition"',
+        'click "Move material 3 to additions"',
         'click "Save"',
         'expect "revision 1"',
         'type "Search recipes" "production"',
@@ -54,7 +54,7 @@ export const bodiesFiringsAndToolsScenarios: Scenario[] = [
         'select "Sort by" "Cone"',
         'expect "[button \\"Leach 4321\\""',
         'click "Iron slip"',
-        'expect "[x] \\"Material 3 is an addition\\""'
+        'expect "[textbox \\"Addition 1\\" = \\"Red Iron Oxide\\"]"'
       );
     }
   },

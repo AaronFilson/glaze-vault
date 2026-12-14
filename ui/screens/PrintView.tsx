@@ -67,7 +67,7 @@ export function PrintView({
       )}
       {job.kind === 'recipe' && analysis?.result && (
         <div className="paper-analysis">
-          <AnalysisPanel analysis={analysis} body={body} makeup={makeup} bodyClass={content.bodyClass} />
+          <AnalysisPanel analysis={analysis} body={body} makeup={makeup} bodyClass={content.bodyClass} paper />
         </div>
       )}
       {job.kind === 'batch' && body && (

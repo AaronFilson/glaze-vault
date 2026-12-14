@@ -1849,6 +1849,156 @@ table.umf tbody tr:hover {
   background: var(--surface-2);
 }
 
+/* The unity formula's heading, with UMF or Seger beside it. */
+.formula-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.35rem 0.75rem;
+  margin-bottom: 0.35rem;
+}
+
+.formula-head h2 {
+  margin: 0;
+}
+
+.segmented.small {
+  min-width: 0;
+  margin: 0;
+  padding: 0.15rem;
+  gap: 0.15rem;
+  border-radius: 8px;
+  font-size: 0.8rem;
+}
+
+.segmented.small label {
+  padding: 0.12rem 0.55rem;
+  border-radius: 6px;
+}
+
+.segmented > legend.visually-hidden {
+  float: none;
+  width: 1px;
+  margin: 0;
+}
+
+.formula-of {
+  font-size: 0.85rem;
+  margin: 0 0 0.35rem;
+}
+
+/* Seger's layout: the fluxes, stabilizers and glass formers side by side, the amount before each
+   oxide, and each column's total under a rule. */
+table.seger {
+  width: 100%;
+  border-collapse: collapse;
+  margin-bottom: 0.75rem;
+  font-size: 0.82rem;
+  font-variant-numeric: tabular-nums;
+}
+
+table.seger caption {
+  text-align: left;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--faint);
+  padding: 0.35rem 0 0.25rem;
+}
+
+table.seger th {
+  text-align: left;
+  vertical-align: bottom;
+  padding: 0 0.15rem 0.3rem;
+  border-bottom: 1px solid var(--line);
+}
+
+table.seger th + th,
+table.seger td + td {
+  padding-left: 0.55rem;
+}
+
+table.seger th > span {
+  display: block;
+}
+
+.seger-group {
+  font-weight: 650;
+}
+
+.seger-label {
+  font-size: 0.68rem;
+  font-weight: 450;
+  color: var(--muted);
+}
+
+table.seger td {
+  padding: 0.16rem 0.15rem;
+  white-space: nowrap;
+}
+
+table.seger tbody td .num {
+  margin-right: 0.15em;
+}
+
+table.seger tbody tr:hover td {
+  background: var(--surface-2);
+}
+
+table.seger tfoot td {
+  border-top: 1px solid var(--line-strong);
+  padding-top: 0.3rem;
+  font-weight: 650;
+}
+
+/* Under the formula: the additions, counted in it or kept apart. */
+.additions-part {
+  margin-top: 0.9rem;
+  padding-top: 0.75rem;
+  border-top: 1px dashed var(--line);
+}
+
+.additions-part h3 {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin: 0 0 0.35rem;
+  font-size: 0.95rem;
+}
+
+.additions-part h3 .icon {
+  color: var(--primary);
+}
+
+.addition-lines {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 0.25rem;
+}
+
+.addition-lines li {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.12rem 0;
+}
+
+.addition-lines .num {
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+}
+
+.additions-part label.check {
+  margin: 0.5rem 0 0.2rem;
+}
+
+.additions-part .hint {
+  font-size: 0.85rem;
+  margin: 0.2rem 0 0.5rem;
+}
+
 /* SiO₂ : Al₂O₃, expansion and LOI as small figures. */
 .facts {
   display: grid;
@@ -1958,10 +2108,6 @@ table.lines th.num {
   text-align: right;
 }
 
-table.lines th.added {
-  text-align: center;
-}
-
 table.lines td {
   padding: 0.18rem 0.35rem 0.18rem 0;
 }
@@ -1987,14 +2133,16 @@ table.lines td.num {
   width: 7.5rem;
 }
 
-table.lines td.added {
-  width: 3.5rem;
-  text-align: center;
-}
-
 table.lines td.remove {
   width: 2.2rem;
   text-align: center;
+}
+
+/* A recipe line's buttons: move it between the base and the additions, or remove it. */
+table.lines td.line-actions {
+  width: 4.4rem;
+  text-align: right;
+  white-space: nowrap;
 }
 
 table.lines tfoot th,
@@ -2031,6 +2179,48 @@ table.lines tbody tr:hover button.remove-line {
 table.lines tbody tr button.remove-line:hover:not(:disabled) {
   color: var(--danger);
   background: var(--danger-soft);
+}
+
+button.move-line {
+  color: var(--faint);
+}
+
+table.lines tbody tr:hover button.move-line {
+  color: var(--muted);
+}
+
+table.lines tbody tr button.move-line:hover:not(:disabled) {
+  color: var(--primary);
+  background: var(--primary-soft);
+}
+
+.line-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+/* A recipe's additions, on top of its base: a table of their own under the base's. */
+.additions {
+  margin-top: 1.1rem;
+  padding-top: 0.85rem;
+  border-top: 1px dashed var(--line);
+}
+
+.additions > h3 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.25rem 0.6rem;
+  margin: 0 0 0.25rem;
+  font-size: 0.98rem;
+}
+
+.additions > h3 .hint {
+  font-family: var(--font-ui);
+  font-size: 0.85rem;
+  font-weight: 400;
+  margin: 0;
 }
 
 /* Adding a line: a wide, quiet button under the table. */
@@ -2372,7 +2562,9 @@ details.fold[open] > summary {
     columns: 2;
     break-inside: avoid;
   }
-  .paper-analysis table.umf {
+  .paper-analysis table.umf,
+  .paper-analysis table.seger,
+  .paper-analysis .additions-part {
     break-inside: avoid;
   }
   .signoff {

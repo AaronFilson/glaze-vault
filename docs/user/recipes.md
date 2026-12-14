@@ -20,9 +20,10 @@ this computer.
    Amounts can be grams, pounds, parts or percent: the calculation only uses the proportions.
    Decimals can be written `12.5` or `12,5`.
 4. **Add material** adds a line, and the **×** at the end of a line removes it. Under the lines,
-   **Total** adds up the base, and what is added on top.
-5. Tick **Added** on a line that goes on top of the rest, such as grog, a colorant or a
-   suspender: see [Additions](#additions).
+   **Total** adds up the base.
+5. Put what goes on top of the rest, such as grog, a colorant or a suspender, under
+   **Additions**: **Add an addition** adds a line there, and the arrow at the end of a line moves
+   it between the base and the additions. See [Additions](#additions).
 6. Add any notes: application, results.
 7. Choose **Save**, or press ⌘S (Ctrl+S on Windows and Linux).
 
@@ -61,12 +62,16 @@ They are kept with each revision, printed with the recipe, and go with it in exp
 ### Additions
 
 Clay bodies and many glazes are written as a base that adds up to 100, with some materials
-added on top: grog, bentonite, a stain, iron oxide. Tick **Added** on those lines.
+added on top: grog, bentonite, a stain, iron oxide. These go in a table of their own, under
+**Additions**, below the base's materials, with what they add up to under them. **Add an
+addition** adds a line there; the arrow at the end of a line moves it from the base to the
+additions (↓) or back (↑).
 
 - The percentages printed and compared are then of the base, so the base adds up to 100 and the
   additions show as their percentage on top.
 - A batch sheet weighs the base to the batch size, and the additions on top of it.
-- The unity formula counts every line, additions too, as Insight does.
+- The unity formula counts every line, additions too, as Insight does, unless you keep them
+  apart: see [Additions in the unity formula](#additions-in-the-unity-formula).
 
 ## Finding a recipe
 
@@ -81,8 +86,8 @@ The list has Glazecalc's standard catalog: 184 materials from manufacturers' dat
 stoichiometric minerals (for example *Custer Spar*, *G-200 EU Feldspar*, *EPK Kaolin*, *Alberta
 Slip* and many frits), plus 41 colorants, opacifiers and suspenders (such as *Chromium Oxide*,
 *Rutile* and *Bentonite*). A material's other known names work too: typing *ABSLIP* finds
-*Alberta Slip*. Add colorants and suspenders as lines like any other material, and tick **Added**
-if they go on top of the base.
+*Alberta Slip*. Add colorants and suspenders as lines like any other material, under
+**Additions** if they go on top of the base.
 
 Where a theoretical mineral and commercial materials share a generic name, the theoretical one is
 marked **(theoretical)**—such as *Potash Feldspar (theoretical)* and *Kaolin (theoretical)*—and
@@ -101,6 +106,16 @@ The panel on the right updates as you type:
   *unity* means.
 - **Stabilizers (R₂O₃)**: mostly alumina, which makes the melt stiff enough to stay on the pot.
 - **Glass formers (RO₂)**: mostly silica.
+
+**UMF** and **Seger**, beside the heading, choose how it is laid out. The numbers are the same:
+
+- **UMF** lists each group under its own heading, the R₂O fluxes apart from the RO ones.
+- **Seger** sets it out as Hermann Seger wrote it: three columns side by side, the fluxes (RO,
+  with R₂O first), the stabilizers (R₂O₃) and the glass formers (RO₂), each amount before its
+  oxide (*0.300 K₂O*), and each column's total under a line, the fluxes' being 1.000.
+
+The choice is kept on this computer, for every recipe, and a printed recipe shows the layout
+chosen.
 - **SiO₂ : Al₂O₃**: the silica to alumina ratio. Higher tends to glossier, lower to matte.
 - **Expansion**: calculated thermal expansion, for comparing glazes' fit to a clay body.
 - **Loss on ignition**: the share of the raw batch that burns off in the kiln.
@@ -108,6 +123,27 @@ The panel on the right updates as you type:
 Warnings, such as a material's analysis that does not add up to 100%, are listed below. A
 material Glaze Vault does not know is named in red instead of a formula. A material with no
 oxides, such as CMC gum or a stain with no analysis, is left out of the formula, with a note.
+
+### Additions in the unity formula
+
+A recipe with [additions](#additions) lists them in a section of their own under the formula, with
+**Count them in the unity formula**:
+
+- **Ticked**, as it starts: the formula counts them at their weight in the batch, as Insight
+  does. A colorant's oxides join the others: cobalt carbonate's CoO is a flux, and red iron
+  oxide's Fe₂O₃ a stabilizer.
+- **Clear**: the formula is the base's alone, as some calculators and books give it, so it compares
+  with them and with limit formulas for clear bases. Under the additions, **What they add, on the
+  formula's scale** gives the moles of each oxide they bring, on the same scale as the formula:
+  *+0.049 Fe₂O₃* is what counting them would add to the base's 1.000 of fluxes, before the fluxes
+  are made to add up to 1 again. A material Glaze Vault does not know, or an amount that is not a
+  number, is named there, and the base's formula stands without it.
+
+Like the layout, the choice is kept on this computer for every recipe, and **Compare…**, the
+limit formulas below and printing all follow it; the formula says *The base alone, without its
+additions* while they are kept apart. Nothing saved changes. A recipe whose lines are all additions
+has no base to keep them from, so all of them are counted. A clay body's chemistry follows the same
+choice.
 
 ### A clay body's chemistry
 

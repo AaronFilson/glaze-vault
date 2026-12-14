@@ -311,6 +311,19 @@ const ICONS = {
       <path d="M19 12H5" />
     </>
   ),
+  // A line moving into the additions, below the base, or back up into it.
+  arrowDown: (
+    <>
+      <path d="M12 5v14" />
+      <path d="m19 12-7 7-7-7" />
+    </>
+  ),
+  arrowUp: (
+    <>
+      <path d="m5 12 7-7 7 7" />
+      <path d="M12 19V5" />
+    </>
+  ),
   chevronDown: <path d="m6 9 6 6 6-6" />,
   panelLeft: (
     <>
