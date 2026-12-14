@@ -616,6 +616,9 @@ th.help {
 
 [data-tip]::after {
   content: attr(data-tip);
+  /* Not read out as part of the button's name: its words, or aria-label, are that. Older WebKit
+   * ignores this line and keeps the one above. */
+  content: attr(data-tip) / '';
   position: absolute;
   top: calc(100% + 6px);
   left: 50%;
