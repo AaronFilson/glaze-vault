@@ -19,6 +19,7 @@ import {
 import { Icon } from '../Icon';
 import { hasSheet, isClay, MATERIAL_CLASSES, SHEET_FIELDS, tidySheet, type DataSheet, type MaterialClass } from '../materialData';
 import type { Editor } from '../useEditor';
+import { SAVE_KEYS, useSaveShortcut } from '../useSaveShortcut';
 import { DeletedList, DeletedNotice } from './Deleted';
 import { EditorHead, SaveStatus } from './EditorHead';
 import { CheckoutBar } from './CheckoutBar';
@@ -109,6 +110,7 @@ export function Materials({
   const [copyFrom, setCopyFrom] = useState('');
   const copied = copyFrom.trim() ? standardAnalysis(copyFrom) : null;
   const [comparing, setComparing] = useState(false);
+  useSaveShortcut(!comparing && !readOnly && changed && !saving && !viewing ? onSave : null);
 
   const usedIn = (name: string) =>
     name.trim()
@@ -182,7 +184,13 @@ export function Materials({
           actions={
             <>
               {!readOnly && (
-                <button type="button" className="primary" disabled={!changed || saving || !!viewing} onClick={onSave}>
+                <button
+                  type="button"
+                  className="primary"
+                  data-tip={`Save (${SAVE_KEYS})`}
+                  disabled={!changed || saving || !!viewing}
+                  onClick={onSave}
+                >
                   <Icon name="save" />
                   {saving ? 'Saving…' : 'Save'}
                 </button>

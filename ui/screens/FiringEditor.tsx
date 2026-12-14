@@ -23,6 +23,7 @@ import { ATMOSPHERES, isFormed, SURFACES, TRANSPARENCIES } from '../recipeFields
 import { EMPTY_SLIP, hasSlipReadings, isSlip, type SlipReadings } from '../slip';
 import { canEdit } from '../team';
 import { useRevisionLines } from '../useRevisionLines';
+import { SAVE_KEYS, useSaveShortcut } from '../useSaveShortcut';
 import { CheckoutBar } from './CheckoutBar';
 import { ConfirmNotice } from './Deleted';
 import { EditorHead, SaveStatus } from './EditorHead';
@@ -126,6 +127,7 @@ export function FiringEditor({
     }
   };
   registerSave(async () => !!(await save()));
+  useSaveShortcut(!readOnly && changed && !saving ? () => void save() : null);
 
   // From the computer's own file dialog, or on a phone from the page's inputs, which reach the
   // camera and the phone's photos (a picked file on Android is no path the core could open).
@@ -200,7 +202,13 @@ export function FiringEditor({
         actions={
           <>
             {!readOnly && (
-              <button type="button" className="primary" disabled={!changed || saving} onClick={() => void save()}>
+              <button
+                type="button"
+                className="primary"
+                data-tip={`Save (${SAVE_KEYS})`}
+                disabled={!changed || saving}
+                onClick={() => void save()}
+              >
                 <Icon name="save" />
                 {saving ? 'Saving…' : 'Save'}
               </button>

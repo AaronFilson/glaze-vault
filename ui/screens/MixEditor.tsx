@@ -8,6 +8,7 @@ import { printOut } from '../printing';
 import { isSlip } from '../slip';
 import { canEdit, may } from '../team';
 import { useRevisionLines } from '../useRevisionLines';
+import { SAVE_KEYS, useSaveShortcut } from '../useSaveShortcut';
 import { CheckoutBar } from './CheckoutBar';
 import { ConfirmNotice } from './Deleted';
 import { EditorHead, SaveStatus } from './EditorHead';
@@ -96,6 +97,7 @@ export function MixEditor({
     }
   };
   registerSave(async () => !!(await save()));
+  useSaveShortcut(!readOnly && changed && !saving ? () => void save() : null);
 
   const remove = async () => {
     setConfirming(false);
@@ -134,7 +136,13 @@ export function MixEditor({
         actions={
           <>
             {!readOnly && (
-              <button type="button" className="primary" disabled={!changed || saving} onClick={() => void save()}>
+              <button
+                type="button"
+                className="primary"
+                data-tip={`Save (${SAVE_KEYS})`}
+                disabled={!changed || saving}
+                onClick={() => void save()}
+              >
                 <Icon name="save" />
                 {saving ? 'Saving…' : 'Save'}
               </button>

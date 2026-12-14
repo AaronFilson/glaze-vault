@@ -24,6 +24,7 @@ import {
 } from '../recipeFields';
 import { isSlip, waterPer100 } from '../slip';
 import type { Editor } from '../useEditor';
+import { SAVE_KEYS, useSaveShortcut } from '../useSaveShortcut';
 import { AnalysisPanel } from './AnalysisPanel';
 import { DeletedList, DeletedNotice } from './Deleted';
 import { EditorHead, SaveStatus } from './EditorHead';
@@ -129,6 +130,7 @@ export function RecipeEditor({
 
   const totals = lineTotals(shown.lines);
   const locked = !!viewing || readOnly;
+  useSaveShortcut(!readOnly && changed && !saving && !viewing ? onSave : null);
 
   return (
     <>
@@ -194,7 +196,13 @@ export function RecipeEditor({
           actions={
             <>
               {!readOnly && (
-                <button type="button" className="primary" disabled={!changed || saving || !!viewing} onClick={onSave}>
+                <button
+                  type="button"
+                  className="primary"
+                  data-tip={`Save (${SAVE_KEYS})`}
+                  disabled={!changed || saving || !!viewing}
+                  onClick={onSave}
+                >
                   <Icon name="save" />
                   {saving ? 'Saving…' : 'Save'}
                 </button>
