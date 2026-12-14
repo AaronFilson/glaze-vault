@@ -109,6 +109,24 @@ describe('saving with the keyboard', () => {
     expect(core.called('save_record')[0].args.content).toMatchObject({ notes: 'Thinner' });
   });
 
+  it('leaves a question on screen to be answered, and does not save again as the keys repeat', async () => {
+    const core = fakeCore({ materials: [spar] });
+    show();
+    fireEvent.click(await screen.findByRole('button', { name: 'Shino' }));
+    fireEvent.change(screen.getByLabelText('Notes'), { target: { value: 'Thinner' } });
+    // Opening another recipe asks about the unsaved changes first.
+    fireEvent.click(screen.getByRole('button', { name: 'New recipe' }));
+    expect(await screen.findByRole('alertdialog')).toBeTruthy();
+    fireEvent.keyDown(window, { key: 's', metaKey: true });
+    expect(core.called('save_record')).toHaveLength(0);
+    fireEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Keep editing' }));
+
+    fireEvent.keyDown(window, { key: 's', metaKey: true, repeat: true });
+    expect(core.called('save_record')).toHaveLength(0);
+    fireEvent.keyDown(window, { key: 's', metaKey: true });
+    await waitFor(() => expect(core.called('save_record')).toHaveLength(1));
+  });
+
   it('saves the open material', async () => {
     const core = fakeCore({ materials: [spar] });
     show();
