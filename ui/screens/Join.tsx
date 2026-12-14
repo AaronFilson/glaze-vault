@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Format, scan } from '@tauri-apps/plugin-barcode-scanner';
 import { api, errorText, type FoundHost, type Joining, type Platform } from '../api';
+import { Icon } from '../Icon';
 import { CardBrand } from './CardBrand';
 
 /** Joining a vault another computer serves on this network (docs/adr/0023-client-mode.md): find
@@ -170,6 +171,7 @@ export function Join({
           </button>
         ) : (
           <button type="button" className="link" onClick={onBack}>
+            <Icon name="arrowLeft" />
             Back
           </button>
         )}

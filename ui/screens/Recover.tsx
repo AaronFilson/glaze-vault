@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { api, errorText, type Person } from '../api';
+import { Icon } from '../Icon';
 import { CardBrand } from './CardBrand';
 import { NewPassword } from './NewPassword';
 import { PersonPicker } from './PersonPicker';
@@ -98,6 +99,7 @@ export function Recover({
           </button>
         )}
         <button type="button" className="link" onClick={onBack}>
+          <Icon name="arrowLeft" />
           Back
         </button>
       </form>

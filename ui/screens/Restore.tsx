@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { api, errorText, type ChosenBackup, type PhoneBackup } from '../api';
+import { Icon } from '../Icon';
 import { CardBrand } from './CardBrand';
 import { NewPassword } from './NewPassword';
 import { PersonPicker } from './PersonPicker';
@@ -186,6 +187,7 @@ export function Restore({
         )}
         {error && <p role="alert" className="error">{error}</p>}
         <button type="button" className="link" onClick={onBack}>
+          <Icon name="arrowLeft" />
           Back
         </button>
       </form>

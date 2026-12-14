@@ -1226,7 +1226,7 @@ form.notice::before {
   font-weight: 600;
 }
 
-.list button[aria-current='true']::before {
+.sidebar .list button[aria-current='true']::before {
   content: '';
   position: absolute;
   left: -0.85rem;
@@ -2884,7 +2884,7 @@ ul.roles {
   .editor-head {
     position: static;
   }
-  .list button[aria-current='true']::before {
+  .sidebar .list button[aria-current='true']::before {
     display: none;
   }
 }
