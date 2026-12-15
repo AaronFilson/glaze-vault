@@ -18,6 +18,7 @@ import {
   exportMixesCsv
 } from '../export';
 import type { Firing } from '../firing';
+import { Icon } from '../Icon';
 import { ImportError, readImport, type ImportPlan } from '../importFormats';
 import type { Mix } from '../mix';
 import { NewPassword } from './NewPassword';
@@ -47,6 +48,7 @@ export function ImportSection({ onImport }: { onImport: (fileName: string, plan:
       </p>
       <div className="row">
         <button type="button" disabled={busy} onClick={choose}>
+          <Icon name="upload" />
           Import from a file…
         </button>
       </div>
@@ -137,21 +139,27 @@ export function ExportSection({
       {partly && <p className="hint">Only the collections you may export from are in it.</p>}
       <div className="row">
         <button type="button" disabled={!recipes.length} onClick={() => run('csv')}>
+          <Icon name="download" />
           Export as CSV…
         </button>
         <button type="button" disabled={!recipes.length} onClick={() => run('xml')}>
+          <Icon name="download" />
           Export as Insight XML…
         </button>
         <button type="button" disabled={!recipes.length && !materials.length} onClick={() => run('json')}>
+          <Icon name="download" />
           Export as JSON…
         </button>
         <button type="button" disabled={!materials.length} onClick={() => run('materials-csv')}>
+          <Icon name="download" />
           Export materials as CSV…
         </button>
         <button type="button" disabled={!firings.length} onClick={() => run('firings-csv')}>
+          <Icon name="download" />
           Export firing log as CSV…
         </button>
         <button type="button" disabled={!mixes.length} onClick={() => run('mixes-csv')}>
+          <Icon name="download" />
           Export mix log as CSV…
         </button>
       </div>
@@ -199,6 +207,7 @@ export function ChangePassword() {
         <NewPassword key={key} label="New password" onChange={setPassword} autoFocus={false} />
         <div className="row">
           <button type="submit" disabled={!current || !password || busy}>
+            <Icon name="key" />
             {busy ? 'Changing…' : 'Change password'}
           </button>
         </div>
@@ -241,6 +250,7 @@ export function RecoveryKey({ onNewRecoveryKey }: { onNewRecoveryKey: (words: st
         />
         <div className="row">
           <button type="submit" disabled={!password || busy}>
+            <Icon name="shield" />
             {busy ? 'Making a new key…' : 'Make a new recovery key'}
           </button>
         </div>
@@ -311,6 +321,7 @@ export function Updates({
           </p>
           <div className="row">
             <button type="button" disabled={checking} onClick={check}>
+              <Icon name="refresh" />
               {checking ? 'Checking…' : 'Check now'}
             </button>
             {update && (

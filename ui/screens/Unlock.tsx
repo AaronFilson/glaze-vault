@@ -1,5 +1,7 @@
 import { useState } from 'react';
 import { api, errorText, type Person } from '../api';
+import { Icon } from '../Icon';
+import { CardBrand } from './CardBrand';
 import { PersonPicker, rememberPerson } from './PersonPicker';
 
 export function Unlock({
@@ -38,6 +40,7 @@ export function Unlock({
   return (
     <main className="center">
       <form className="card" onSubmit={unlock}>
+        <CardBrand />
         <h1>Unlock your vault</h1>
         {notice && <p role="status">{notice}</p>}
         {people.length > 0 && <PersonPicker people={people} value={person} onChange={setPerson} />}
@@ -52,12 +55,15 @@ export function Unlock({
         />
         {error && <p role="alert" className="error">{error}</p>}
         <button type="submit" className="primary" disabled={!password || busy}>
+          <Icon name="unlock" />
           {busy ? 'Unlocking…' : 'Unlock'}
         </button>
         <button type="button" className="link" onClick={onForgot}>
+          <Icon name="key" />
           Forgot your password?
         </button>
         <button type="button" className="link" onClick={onRestore}>
+          <Icon name="archive" />
           Restore from a backup
         </button>
       </form>

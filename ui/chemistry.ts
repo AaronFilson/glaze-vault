@@ -11,6 +11,7 @@ import { MOLAR_MASS, OXIDE_GROUPS } from '@glazecalc/catalog/host';
 import { readRecords } from '@glazecalc/catalog/standard';
 import { FORMULA_MATERIALS, nameKey } from '@glazecalc/catalog/text';
 import { HOST, inWords, wordedWarnings, type WordedWarning } from './chemistryHost';
+import type { AdditionsChoice } from './formulaView';
 import type { DataSheet } from './materialData';
 import type { RecipeDetails } from './recipeFields';
 import additivesNdjson from '../lib/catalog/data/additives.ndjson?raw';
@@ -101,14 +102,28 @@ export const FORMULA_PARTS: string[] = [
   ...Object.keys(MOLAR_MASS).filter((part) => !(part in OXIDE_GROUPS))
 ];
 
+/** A recipe's additions on top of the base, beside its unity formula (ADR 40). */
+export interface AdditionsPart {
+  /** Counted in the formula at their weight in the batch, or kept apart from it. */
+  counted: boolean;
+  lines: { material: string; amount: number }[];
+  /** Kept apart: the oxides they bring, in moles on the base's unity formula's scale, by group
+   * and largest first. Empty when counted, or when the base has no unity formula. */
+  oxides: [string, number][];
+  /** Kept apart: those that add nothing once fired, and what is wrong with others, such as a
+   * material Glaze Vault does not know: the base's formula stands without them. */
+  noOxides: string[];
+  problems: string[];
+}
+
 export type GlazeAnalysis =
-  | { result: UmfResult; problem?: undefined; noOxides: string[] }
-  | { problem: string; result?: undefined }
+  | { result: UmfResult; problem?: undefined; noOxides: string[]; additions?: AdditionsPart }
+  | { problem: string; result?: undefined; additions?: undefined }
   | null;
 
 export type Analysis =
-  | { result: UmfResult | BodyAnalysisResult; problem?: undefined; noOxides: string[] }
-  | { problem: string; result?: undefined }
+  | { result: UmfResult | BodyAnalysisResult; problem?: undefined; noOxides: string[]; additions?: AdditionsPart }
+  | { problem: string; result?: undefined; additions?: undefined }
   | null;
 
 /** Names compare ignoring case, spaces, punctuation and accents, keeping letters in any script. */
@@ -337,22 +352,35 @@ export function fitPool(library: MaterialLibrary): string[] {
     .map(({ name }) => name);
 }
 
-export function analyse(lines: RecipeLine[], library?: MaterialLibrary): GlazeAnalysis;
+export function analyse(
+  lines: RecipeLine[],
+  library?: MaterialLibrary,
+  options?: { additions?: AdditionsChoice }
+): GlazeAnalysis;
 export function analyse(
   lines: RecipeLine[],
   library: MaterialLibrary | undefined,
-  options: { body?: boolean }
+  options: { body?: boolean; additions?: AdditionsChoice }
 ): Analysis;
+/**
+ * The unity formula of a recipe's lines, or a clay body's chemistry. Additions on top of the base
+ * are counted at their weight in the batch, as ADR 13 has it, unless they are kept apart: then the
+ * formula is the base's alone, and what the additions bring is worked out on its scale. With no
+ * base, every line is counted.
+ */
 export function analyse(
   lines: RecipeLine[],
   library: MaterialLibrary = STANDARD_LIBRARY,
-  options?: { body?: boolean }
+  options?: { body?: boolean; additions?: AdditionsChoice }
 ): Analysis {
   const used = lines.filter((line) => line.material.trim() && line.amount.trim());
   if (!used.length) return null;
+  const added = used.filter((line) => line.addition);
+  const hasBase = added.length < used.length;
+  const apart = options?.additions === 'apart' && added.length > 0 && hasBase;
   const noOxides: string[] = [];
   const counted: { material: MaterialInput | string; amount: number }[] = [];
-  for (const line of used) {
+  for (const line of apart ? used.filter((l) => !l.addition) : used) {
     const material = library.resolve(line.material);
     if (isProblem(material)) return { problem: material.problem };
     if (isNoOxides(material)) {
@@ -362,16 +390,88 @@ export function analyse(
     }
   }
   if (!counted.length) return null;
+  let result: UmfResult | BodyAnalysisResult;
   try {
     if (options?.body) {
       const { warningCodes, ...figures } = inWords(calculateBody)(HOST, counted);
-      return { result: { ...figures, ...wordedWarnings(warningCodes, { once: true }) }, noOxides };
+      result = { ...figures, ...wordedWarnings(warningCodes, { once: true }) };
+    } else {
+      const { warningCodes, ...figures } = inWords(calculateUMF)(HOST, counted);
+      result = { ...figures, ...wordedWarnings(warningCodes, { once: true }) };
     }
-    const { warningCodes, ...figures } = inWords(calculateUMF)(HOST, counted);
-    return { result: { ...figures, ...wordedWarnings(warningCodes, { once: true }) }, noOxides };
   } catch (e) {
     return { problem: (e as Error).message };
   }
+  if (!added.length || !hasBase) return { result, noOxides };
+  const additions: AdditionsPart = {
+    counted: !apart,
+    lines: added.map((line) => ({ material: line.material.trim(), amount: amountOf(line.amount) })),
+    oxides: [],
+    noOxides: [],
+    problems: []
+  };
+  if (apart) Object.assign(additions, additionOxides(result.umf, counted, added, library));
+  return { result, noOxides, additions };
+}
+
+/**
+ * What additions kept apart bring, on the scale of the base's unity formula: the moles each line
+ * gives, times the ratio of the formula to the base's own moles. The core's formula is its moles
+ * scaled, whether by the fluxes or by colorants (umf.ts), so one oxide gives the ratio for all.
+ */
+function additionOxides(
+  umf: Record<string, number> | null,
+  base: { material: MaterialInput | string; amount: number }[],
+  added: RecipeLine[],
+  library: MaterialLibrary
+): Pick<AdditionsPart, 'oxides' | 'noOxides' | 'problems'> {
+  const noOxides: string[] = [];
+  const problems: string[] = [];
+  const perGram = (material: MaterialInput): Record<string, number> => inWords(molesPerGram)(HOST, material);
+  const given: { moles: Record<string, number>; amount: number }[] = [];
+  for (const line of added) {
+    const name = line.material.trim();
+    const amount = amountOf(line.amount);
+    const material = library.resolve(line.material);
+    if (typeof material === 'string') problems.push(`Unknown material ${name}`);
+    else if (isProblem(material)) problems.push(material.problem);
+    else if (isNoOxides(material)) noOxides.push(material.noOxides);
+    else if (!Number.isFinite(amount) || amount < 0) problems.push(`Invalid amount for material ${name}`);
+    else {
+      try {
+        given.push({ moles: perGram(material), amount });
+      } catch (e) {
+        problems.push((e as Error).message);
+      }
+    }
+  }
+  if (!umf) return { oxides: [], noOxides, problems };
+  const sum = (items: { moles: Record<string, number>; amount: number }[]) => {
+    const total: Record<string, number> = {};
+    for (const { moles, amount } of items) {
+      for (const [oxide, m] of Object.entries(moles)) {
+        if (oxide in OXIDE_GROUPS) total[oxide] = (total[oxide] ?? 0) + amount * m;
+      }
+    }
+    return total;
+  };
+  // The base was worked out already, so its materials read.
+  const baseMoles = sum(
+    base.flatMap(({ material, amount }) => (typeof material === 'string' ? [] : [{ moles: perGram(material), amount }]))
+  );
+  const most = Object.keys(umf)
+    .filter((oxide) => umf[oxide] > 0 && (baseMoles[oxide] ?? 0) > 0)
+    .sort((a, b) => baseMoles[b] - baseMoles[a])[0];
+  if (!most) return { oxides: [], noOxides, problems };
+  const scale = umf[most] / baseMoles[most];
+  const groups = oxidesByGroup({
+    umf: Object.fromEntries(Object.entries(sum(given)).map(([oxide, m]) => [oxide, m * scale]))
+  });
+  // Under half a thousandth of a mole shows as 0.000: a trace in the addition's analysis.
+  const oxides = Object.values(groups)
+    .flat()
+    .filter(([, m]) => m >= 0.0005);
+  return { oxides, noOxides, problems };
 }
 
 /**
@@ -497,6 +597,24 @@ export function oxidesByGroup(result: Pick<CoreUmfResult, 'umf'>): Record<OxideG
   }
   for (const list of Object.values(groups)) list.sort((a, b) => b[1] - a[1]);
   return groups;
+}
+
+/** Seger's three columns: the fluxes (R₂O then RO), which add up to 1, the stabilizers and the
+ * glass formers, each with its total. */
+export const SEGER_COLUMNS: { key: 'RO' | 'R2O3' | 'RO2'; title: string; label: string; groups: OxideGroup[] }[] = [
+  { key: 'RO', title: 'RO', label: 'Fluxes', groups: ['R2O', 'RO'] },
+  { key: 'R2O3', title: 'R₂O₃', label: 'Stabilizers', groups: ['R2O3'] },
+  { key: 'RO2', title: 'RO₂', label: 'Glass formers', groups: ['RO2'] }
+];
+
+export function segerColumns(
+  result: Pick<CoreUmfResult, 'umf'>
+): { key: string; title: string; label: string; oxides: [string, number][]; total: number }[] {
+  const groups = oxidesByGroup(result);
+  return SEGER_COLUMNS.map(({ groups: within, ...column }) => {
+    const oxides = within.flatMap((group) => groups[group]);
+    return { ...column, oxides, total: oxides.reduce((sum, [, moles]) => sum + moles, 0) };
+  });
 }
 
 /** K2O → K₂O */

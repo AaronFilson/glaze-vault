@@ -16,6 +16,8 @@ import {
   type VaultChanged,
   type VaultStatus
 } from '../api';
+import { loadAppearance, saveAppearance } from '../appearance';
+import { useFormulaView } from '../formulaView';
 import type { BatchSheet } from '../batch';
 import { isBody } from '../body';
 import { analyse, materialLibrary, sameName, type MaterialContent, type RecipeContent } from '../chemistry';
@@ -28,6 +30,7 @@ import { offered } from '../phone';
 import { priceListFor, type PricesContent } from '../prices';
 import { printOut } from '../printing';
 import { byCollection, canEdit, defaultCollection, editableCollections, may, onlyWeighs } from '../team';
+import { Icon } from '../Icon';
 import { DRAFT_DELAY_MS, followed, useDraftSync } from '../useDraftSync';
 import { restorePart, useEditor, type Editor } from '../useEditor';
 import { useFieldAboveKeyboard } from '../useFieldAboveKeyboard';
@@ -58,6 +61,7 @@ import { RecoverySheet } from './RecoverySheet';
 import {
   deleteOrEraseText,
   KeptNotice,
+  type Panes,
   PhoneNav,
   PrintOptions,
   RecipesHeader,
@@ -114,6 +118,14 @@ export function Recipes({
   const [pending, setPending] = useState<{ scope: Scope; action: () => void } | null>(null);
   const [confirming, setConfirming] = useState<{ action: 'delete' | 'erase'; kind: Kind } | null>(null);
   const [view, setView] = useState<ShellView>('recipes');
+  const [panes, setPanes] = useState<Panes>(() => {
+    const { list, chemistry } = loadAppearance();
+    return { list, chemistry };
+  });
+  const showPanes = (next: Panes) => {
+    setPanes(next);
+    saveAppearance({ ...loadAppearance(), ...next });
+  };
   // A phone shows a bottom bar, and leaves running a vault it joined to a computer (ADR 31).
   const phone = status.platform !== 'desktop';
   const [replica, setReplica] = useState(false);
@@ -287,9 +299,11 @@ export function Recipes({
   const shownRecipe = recipe.viewing?.content ?? recipe.draft;
   const prices =
     priceListFor(priceLists, (recipe.viewing ?? recipe.current)?.collectionId ?? newCollection)?.content ?? null;
+  // Additions counted in the formula or kept apart: the person's choice on this computer (ADR 40).
+  const { additions } = useFormulaView();
   const analysis = useMemo(
-    () => analyse(shownRecipe.lines, library, { body: isBody(shownRecipe.type) }),
-    [shownRecipe.lines, shownRecipe.type, library]
+    () => analyse(shownRecipe.lines, library, { body: isBody(shownRecipe.type), additions }),
+    [shownRecipe.lines, shownRecipe.type, library, additions]
   );
 
   const lockBySelf = async (reason: 'idle' | 'away') => {
@@ -630,16 +644,19 @@ export function Recipes({
   const canCompare = chemistry && !!compareFrom();
 
   return (
-    <div className={phone ? 'shell phone' : 'shell'}>
+    <div
+      className={['shell', phone && 'phone', !panes.list && 'no-list', !panes.chemistry && 'no-chemistry']
+        .filter(Boolean)
+        .join(' ')}
+    >
       <RecipesHeader
         view={view}
         onView={setView}
-        canPrint={may(access, shownIn, 'print')}
-        printing={printing}
-        onTogglePrint={() => setPrinting(!printing)}
         team={team}
         signedInName={team && access ? access.me.name : null}
         onLock={lock}
+        panes={panes}
+        onPanes={showPanes}
       />
 
       {phone && <PhoneNav view={view} onView={setView} team={team} onLock={lock} />}
@@ -991,6 +1008,15 @@ export function Recipes({
           error={error}
           onOpen={openRecipe}
           onSave={() => saveRecipe()}
+          printButton={
+            // A phone saves what it would print as a PDF (ADR 33).
+            may(access, shownIn, 'print') && (
+              <button type="button" aria-expanded={printing} onClick={() => setPrinting(!printing)}>
+                <Icon name="printer" />
+                Print…
+              </button>
+            )
+          }
           onUseRevision={() => takeRevision('recipe', recipe)}
           deleted={deletedRecipes}
           onOpenDeleted={(gone) => openDeleted(records.recipe, gone)}
@@ -1034,6 +1060,7 @@ export function Recipes({
               />
               {analysis?.result?.umf && (
                 <button type="button" className="fit-button" onClick={() => setView('fit')}>
+                  <Icon name="target" />
                   Fit to a formula…
                 </button>
               )}

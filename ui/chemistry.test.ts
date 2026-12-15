@@ -8,6 +8,7 @@ import {
   oxideLabel,
   oxidesByGroup,
   sameName,
+  segerColumns,
   standardAnalysis,
   standardNamed,
   STANDARD_MATERIALS,
@@ -73,6 +74,92 @@ const own = (name: string, oxides: [string, string][], loi = '', category: Mater
   oxides: oxides.map(([oxide, percent]) => ({ oxide, percent })),
   loi,
   notes: ''
+});
+
+describe('additions on top of the base', () => {
+  const IRON = [...LEACH_4321, { material: 'Red iron oxide', amount: '2', addition: true }];
+  const COBALT = [...LEACH_4321, { material: 'Cobalt carbonate', amount: '1', addition: true }];
+
+  it('count in the unity formula by default, as what is in the bucket melts (ADR 13)', () => {
+    const analysis = analyse(IRON)!;
+    expect(analysis.result!.umf.Fe2O3).toBeGreaterThan(0);
+    expect(analysis.additions).toEqual({
+      counted: true,
+      lines: [{ material: 'Red iron oxide', amount: 2 }],
+      oxides: [],
+      noOxides: [],
+      problems: []
+    });
+    // The same as counting them on purpose.
+    expect(analyse(IRON, undefined, { additions: 'counted' })).toEqual(analysis);
+  });
+
+  it('kept apart leave the base its own formula, and bring their oxides on its scale', () => {
+    const base = analyse(LEACH_4321)!.result!.umf;
+    const counted = analyse(IRON)!.result!.umf;
+    const apart = analyse(IRON, undefined, { additions: 'apart' })!;
+    expect(apart.result!.umf).toEqual(base);
+    expect(apart.additions!.counted).toBe(false);
+    const [[oxide, moles]] = apart.additions!.oxides;
+    expect(oxide).toBe('Fe2O3');
+    // Iron adds no flux, so counted it has the same scale.
+    near(moles, counted.Fe2O3);
+  });
+
+  it('kept apart give a colorant flux as it would count before the fluxes add up to 1 again', () => {
+    const counted = analyse(COBALT)!.result!.umf;
+    const apart = analyse(COBALT, undefined, { additions: 'apart' })!;
+    const cobalt = Object.fromEntries(apart.additions!.oxides).CoO;
+    expect(cobalt).toBeGreaterThan(0);
+    near(counted.CoO, cobalt / (1 + cobalt));
+  });
+
+  it('kept apart, say which add no oxides and which cannot be worked out, and keep the base', () => {
+    const lines = [
+      ...LEACH_4321,
+      { material: 'CMC gum', amount: '0.5', addition: true },
+      { material: 'Unobtainium', amount: '1', addition: true },
+      { material: 'Red iron oxide', amount: 'lots', addition: true }
+    ];
+    expect(analyse(lines)!.problem).toBeTruthy();
+    const apart = analyse(lines, undefined, { additions: 'apart' })!;
+    expect(apart.result!.umf).toEqual(analyse(LEACH_4321)!.result!.umf);
+    expect(apart.additions!.noOxides).toEqual(['CMC gum']);
+    expect(apart.additions!.problems).toEqual(['Unknown material Unobtainium', 'Invalid amount for material Red iron oxide']);
+    expect(apart.additions!.oxides).toEqual([]);
+  });
+
+  it('are all counted when every line is one, as there is no base to keep them from', () => {
+    const lines = LEACH_4321.map((line) => ({ ...line, addition: true }));
+    const apart = analyse(lines, undefined, { additions: 'apart' })!;
+    expect(apart.result!.umf).toEqual(analyse(LEACH_4321)!.result!.umf);
+    expect(apart.additions).toBeUndefined();
+  });
+
+  it('kept apart from a clay body leave its chemistry the base’s', () => {
+    const body = [
+      { material: 'Kaolin (theoretical)', amount: '50' },
+      { material: 'Potash Feldspar (theoretical)', amount: '25' },
+      { material: 'Silica', amount: '25' }
+    ];
+    const apart = analyse([...body, { material: 'Red iron oxide', amount: '3', addition: true }], undefined, {
+      body: true,
+      additions: 'apart'
+    })!;
+    expect(apart.result!.analysis.Fe2O3 ?? 0).toBe(0);
+    expect(apart.additions!.lines).toEqual([{ material: 'Red iron oxide', amount: 3 }]);
+  });
+});
+
+describe('Seger’s columns', () => {
+  it('put R₂O then RO under the fluxes, adding up to 1, beside the stabilizers and glass formers', () => {
+    const columns = segerColumns(analyse(LEACH_4321)!.result!);
+    expect(columns.map((column) => column.title)).toEqual(['RO', 'R₂O₃', 'RO₂']);
+    expect(columns[0].oxides.map(([oxide]) => oxide)).toEqual(['K2O', 'CaO']);
+    near(columns[0].total, 1);
+    near(columns[1].total, 0.4071);
+    near(columns[2].total, 3.7099);
+  });
 });
 
 describe('your own materials', () => {

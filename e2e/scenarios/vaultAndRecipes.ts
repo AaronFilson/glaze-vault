@@ -67,7 +67,7 @@ export const vaultAndRecipesScenarios: Scenario[] = [
         'expect "| Total | 100.00 |"',
         'click "Save"',
         'expect "[button \\"My Spar\\" (current)]"',
-        'click "Materials"',
+        'click "Recipes"',
         'expect "New recipe"',
         'click "New recipe"',
         'type "Recipe name" "Spar test"',
@@ -84,7 +84,7 @@ export const vaultAndRecipesScenarios: Scenario[] = [
         'check /^Also rename it in this recipe/',
         'click "Save"',
         'expect "[button \\"My Feldspar\\" (current)]"',
-        'click "Materials"',
+        'click "Recipes"',
         'click "Spar test"',
         'expect "[textbox \\"Material 1\\" = \\"My Feldspar\\"]"',
         'expect not "Unknown material"'

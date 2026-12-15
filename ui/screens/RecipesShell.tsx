@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { BATCH_UNITS, type BatchUnit } from '../batch';
 import { amountOf, sameName, standardNamed, type RecipeContent } from '../chemistry';
 import type { PHONE_TABS } from '../phone';
+import { Icon, type IconName } from '../Icon';
 import type { Editor } from '../useEditor';
 import type { PrintJob } from './PrintView';
 import { SyncIndicator } from './SyncIndicator';
@@ -18,50 +19,118 @@ export type ShellView =
   | 'blend'
   | 'fit';
 
+/** Which tab of the bar a view belongs to: compare, blends and fitting are a recipe's, importing
+ * is Settings'. */
+function tabOf(view: ShellView): ShellView {
+  return view === 'compare' || view === 'blend' || view === 'fit' ? 'recipes' : view === 'import' ? 'settings' : view;
+}
+
+const VIEW_ICONS: Record<'recipes' | 'materials' | 'batches' | 'mixes' | 'firings' | 'settings', IconName> = {
+  recipes: 'flask',
+  materials: 'layers',
+  batches: 'clipboard',
+  mixes: 'beaker',
+  firings: 'flame',
+  settings: 'settings'
+};
+
+/** Which of the side panes a computer shows (Appearance, kept on the computer). */
+export interface Panes {
+  list: boolean;
+  chemistry: boolean;
+}
+
 export function RecipesHeader({
   view,
   onView,
-  canPrint,
-  printing,
-  onTogglePrint,
   team,
   signedInName,
-  onLock
+  onLock,
+  panes,
+  onPanes
 }: {
   view: ShellView;
   onView: (view: ShellView) => void;
-  canPrint: boolean;
-  printing: boolean;
-  onTogglePrint: () => void;
   team: boolean;
   signedInName: string | null;
   onLock: () => void;
+  panes: Panes;
+  onPanes: (panes: Panes) => void;
 }) {
-  const viewButton = (name: 'materials' | 'settings' | 'batches' | 'firings' | 'mixes', label: string) => (
-    <button type="button" aria-pressed={view === name} onClick={() => onView(view === name ? 'recipes' : name)}>
-      {label}
+  const current = tabOf(view);
+  const viewButton = (name: 'recipes' | 'materials' | 'batches' | 'firings' | 'mixes', label: string) => (
+    <button
+      type="button"
+      aria-label={label}
+      data-tip={label}
+      aria-current={current === name ? 'page' : undefined}
+      onClick={() => onView(name)}
+    >
+      <Icon name={VIEW_ICONS[name]} size={17} />
+      <span className="view-label">{label}</span>
     </button>
   );
   return (
     <header className="bar no-print">
-      <span className="brand">Glaze Vault</span>
-      <div className="bar-actions">
-        {/* A phone saves what it would print as a PDF (ADR 33). */}
-        {view === 'recipes' && canPrint && (
-          <button type="button" aria-expanded={printing} onClick={onTogglePrint}>
-            Print…
-          </button>
-        )}
-        <span className="views">
-          {viewButton('mixes', 'Mix log')}
-          {viewButton('firings', 'Firing log')}
-          {team && viewButton('batches', 'Batch sheets')}
-          {viewButton('materials', 'Materials')}
-          {viewButton('settings', 'Settings')}
+      <span className="brand">
+        <span className="brand-mark">
+          <Icon name="vault" size={18} />
         </span>
+        Glaze Vault
+      </span>
+      <nav className="views" aria-label="Main">
+        {viewButton('recipes', 'Recipes')}
+        {viewButton('materials', 'Materials')}
+        {team && viewButton('batches', 'Batch sheets')}
+        {viewButton('mixes', 'Mix log')}
+        {viewButton('firings', 'Firing log')}
+      </nav>
+      <div className="bar-actions">
         <SyncIndicator />
-        {signedInName !== null && <span className="hint signed-in">{signedInName}</span>}
-        <button type="button" className="views" onClick={onLock}>
+        {signedInName !== null && (
+          <span className="signed-in">
+            <span className="avatar" aria-hidden="true">
+              {signedInName.trim().charAt(0).toUpperCase() || '?'}
+            </span>
+            {signedInName}
+          </span>
+        )}
+        <button
+          type="button"
+          className="views-only icon-only pane-toggle"
+          aria-label="Side list"
+          aria-pressed={panes.list}
+          data-tip={panes.list ? 'Hide the list' : 'Show the list'}
+          data-tip-side="left"
+          onClick={() => onPanes({ ...panes, list: !panes.list })}
+        >
+          <Icon name="panelLeft" size={18} />
+        </button>
+        <button
+          type="button"
+          className="views-only icon-only pane-toggle"
+          aria-label="Chemistry pane"
+          aria-pressed={panes.chemistry}
+          data-tip={panes.chemistry ? 'Hide the chemistry' : 'Show the chemistry'}
+          data-tip-side="left"
+          onClick={() => onPanes({ ...panes, chemistry: !panes.chemistry })}
+        >
+          <Icon name="panelRight" size={18} />
+        </button>
+        <span className="bar-divider views-only" aria-hidden="true" />
+        <button
+          type="button"
+          className="views-only icon-only"
+          aria-label="Settings"
+          data-tip="Settings"
+          data-tip-side="left"
+          aria-current={current === 'settings' ? 'page' : undefined}
+          onClick={() => onView('settings')}
+        >
+          <Icon name="settings" size={18} />
+        </button>
+        <button type="button" className="views-only" data-tip="Lock the vault now" data-tip-side="left" onClick={onLock}>
+          <Icon name="lock" size={16} />
           Lock
         </button>
       </div>
@@ -81,15 +150,17 @@ export function PhoneNav({
   onLock: () => void;
 }) {
   const [more, setMore] = useState(false);
+  const current = tabOf(view);
   const tab = (name: (typeof PHONE_TABS)[number], label: string) => (
     <button
       type="button"
-      aria-current={view === name && !more ? 'page' : undefined}
+      aria-current={current === name && !more ? 'page' : undefined}
       onClick={() => {
         setMore(false);
         onView(name);
       }}
     >
+      <Icon name={VIEW_ICONS[name]} size={20} />
       {label}
     </button>
   );
@@ -99,6 +170,7 @@ export function PhoneNav({
       {tab('mixes', 'Mix log')}
       {tab('firings', 'Firing log')}
       <button type="button" aria-expanded={more} onClick={() => setMore(!more)}>
+        <Icon name="more" size={20} />
         More
       </button>
       {more && (
@@ -114,12 +186,13 @@ export function PhoneNav({
               key={name}
               type="button"
               role="menuitem"
-              aria-current={view === name ? 'page' : undefined}
+              aria-current={current === name ? 'page' : undefined}
               onClick={() => {
                 setMore(false);
                 onView(name);
               }}
             >
+              <Icon name={VIEW_ICONS[name]} size={18} />
               {label}
             </button>
           ))}
@@ -131,6 +204,7 @@ export function PhoneNav({
               onLock();
             }}
           >
+            <Icon name="lock" size={18} />
             Lock
           </button>
         </div>
@@ -159,6 +233,7 @@ export function UnsavedDialog({
       </p>
       <div className="row">
         <button type="button" className="primary" autoFocus onClick={() => onResolve('save')}>
+          <Icon name="save" />
           Save
         </button>
         <button type="button" onClick={() => onResolve('discard')}>
@@ -227,7 +302,10 @@ export function PrintOptions({
   return (
     <form className="notice" onSubmit={submit}>
       <fieldset className="print-options">
-        <legend>Print</legend>
+        <legend>
+          <Icon name="printer" />
+          Print
+        </legend>
         <label className="check">
           <input type="radio" name="print-kind" checked={kind === 'recipe'} onChange={() => setKind('recipe')} />
           The recipe, with its unity formula
@@ -258,6 +336,7 @@ export function PrintOptions({
       </fieldset>
       <div className="row">
         <button type="submit" className="primary" disabled={!ready}>
+          <Icon name="printer" />
           Print
         </button>
         <button type="button" onClick={onCancel}>

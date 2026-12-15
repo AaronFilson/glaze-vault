@@ -3,6 +3,7 @@ import type { BatchSheet } from '../batch';
 import { sameName, type MaterialContent, type RecipeContent } from '../chemistry';
 import { firingOf, newFiring, type Firing } from '../firing';
 import { mixOf, newMix, type Mix } from '../mix';
+import { Icon } from '../Icon';
 import { canEdit, may } from '../team';
 import type { Editor } from '../useEditor';
 import { BatchSheetForm } from './BatchSheets';
@@ -54,6 +55,7 @@ export function RecipeBatchSheetSection({
   return (
     <div className="row">
       <button type="button" disabled={recipe.changed} onClick={() => onMaking(true)}>
+        <Icon name="clipboard" />
         Batch sheet…
       </button>
       {status && <span className="hint">{status}</span>}
@@ -197,46 +199,57 @@ export function RecipeLogsAndToolsRow({
   const count = firings.filter((f) => firingOf(f.content, current.recordId)).length;
   const mixCount = mixes.filter((m) => mixOf(m.content, current.recordId)).length;
   return (
-    <div className="row">
-      {mixCount > 0 && (
-        <button type="button" onClick={() => onShowMixes(current.recordId, null)}>
-          Mixes ({mixCount})
-        </button>
-      )}
-      {count > 0 && (
-        <button type="button" onClick={() => onShowFirings(current.recordId, null)}>
-          Firings ({count})
-        </button>
-      )}
-      {recipesCount > 1 && may(access, current.collectionId, 'chemistry') && (
-        <button type="button" onClick={() => onBlend(current.recordId)}>
-          Blend…
-        </button>
-      )}
-      {canEdit(access, current.collectionId, 'firing') && (
-        <button
-          type="button"
-          onClick={() =>
-            onShowFirings(current.recordId, {
-              current: null,
-              draft: newFiring(
-                { recordId: current.recordId, number: current.number, name: current.content.name },
-                new Date()
-              )
-            })
-          }
-        >
-          Log a firing…
-        </button>
-      )}
-      {canEdit(access, current.collectionId, 'mix') && (
-        <button
-          type="button"
-          onClick={() => onShowMixes(current.recordId, { current: null, draft: newMix({ recipe: current }, new Date()) })}
-        >
-          Log a mix…
-        </button>
-      )}
-    </div>
+    <section className="panel" aria-labelledby="recipe-tools-heading">
+      <h2 className="panel-title" id="recipe-tools-heading">
+        <Icon name="sparkles" />
+        Mix, fire and blend
+      </h2>
+      <div className="tools">
+        {mixCount > 0 && (
+          <button type="button" onClick={() => onShowMixes(current.recordId, null)}>
+            <Icon name="beaker" />
+            Mixes ({mixCount})
+          </button>
+        )}
+        {count > 0 && (
+          <button type="button" onClick={() => onShowFirings(current.recordId, null)}>
+            <Icon name="flame" />
+            Firings ({count})
+          </button>
+        )}
+        {recipesCount > 1 && may(access, current.collectionId, 'chemistry') && (
+          <button type="button" onClick={() => onBlend(current.recordId)}>
+            <Icon name="blend" />
+            Blend…
+          </button>
+        )}
+        {canEdit(access, current.collectionId, 'firing') && (
+          <button
+            type="button"
+            onClick={() =>
+              onShowFirings(current.recordId, {
+                current: null,
+                draft: newFiring(
+                  { recordId: current.recordId, number: current.number, name: current.content.name },
+                  new Date()
+                )
+              })
+            }
+          >
+            <Icon name="plus" />
+            Log a firing…
+          </button>
+        )}
+        {canEdit(access, current.collectionId, 'mix') && (
+          <button
+            type="button"
+            onClick={() => onShowMixes(current.recordId, { current: null, draft: newMix({ recipe: current }, new Date()) })}
+          >
+            <Icon name="plus" />
+            Log a mix…
+          </button>
+        )}
+      </div>
+    </section>
   );
 }

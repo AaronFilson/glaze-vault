@@ -39,7 +39,7 @@ export const bodiesFiringsAndToolsScenarios: Scenario[] = [
           ['Silica', '40'],
           ['Red Iron Oxide', '5']
         ]),
-        'check "Material 3 is an addition"',
+        'click "Move material 3 to additions"',
         'click "Save"',
         'expect "revision 1"',
         'type "Search recipes" "production"',
@@ -54,7 +54,7 @@ export const bodiesFiringsAndToolsScenarios: Scenario[] = [
         'select "Sort by" "Cone"',
         'expect "[button \\"Leach 4321\\""',
         'click "Iron slip"',
-        'expect "[x] \\"Material 3 is an addition\\""'
+        'expect "[textbox \\"Addition 1\\" = \\"Red Iron Oxide\\"]"'
       );
     }
   },
@@ -88,7 +88,7 @@ export const bodiesFiringsAndToolsScenarios: Scenario[] = [
         'click "Save"',
         'expect "revision 3" 10000',
         'expect "[image \\"Front of the tile\\"]"',
-        'click "Firing log"',
+        'click "Recipes"',
         'expect "Firings (1)"'
       );
     }
@@ -118,7 +118,7 @@ export const bodiesFiringsAndToolsScenarios: Scenario[] = [
         'expect "Data sheets"',
         'expect "Analysis, weight % of the raw material"',
         'click "Done"',
-        'click "Materials"',
+        'click "Recipes"',
         // Clay body with targets, water conversion, low-silica porcelain caution, and multi-cone vitrification curve.
         'click "New recipe"',
         'type "Recipe name" "Studio Porcelain"',
@@ -158,11 +158,11 @@ export const bodiesFiringsAndToolsScenarios: Scenario[] = [
         'type "Weight after soaking, g" "50.25"',
         'click "Save"',
         'expect "revision 1" 10000',
-        'click "Firing log"',
+        'click "Recipes"',
         'click "Studio Porcelain"',
         'click "Firings (2)"',
         'expect "Inside the targets at cone 6."',
-        'click "Firing log"',
+        'click "Recipes"',
         // Zero-flux slip with specific gravity water calculation and slip mix ageing steps.
         'click "New recipe"',
         'type "Recipe name" "Kiln Wash"',
@@ -189,7 +189,7 @@ export const bodiesFiringsAndToolsScenarios: Scenario[] = [
         'expect "| Water in all | 900.0 g (45.00% of the dry batch) |"',
         'click "Save"',
         'expect "revision 1" 10000',
-        'click "Mix log"'
+        'click "Recipes"'
       );
     }
   },

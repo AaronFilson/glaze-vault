@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
 import { api, errorText, type ChosenBackup, type PhoneBackup } from '../api';
+import { Icon } from '../Icon';
+import { CardBrand } from './CardBrand';
 import { NewPassword } from './NewPassword';
 import { PersonPicker } from './PersonPicker';
 
@@ -77,6 +79,7 @@ export function Restore({
   return (
     <main className="center">
       <form className="card" onSubmit={restore}>
+        <CardBrand />
         <h1>Restore from a backup</h1>
         {vaultExists && (
           <p className="warn">
@@ -184,6 +187,7 @@ export function Restore({
         )}
         {error && <p role="alert" className="error">{error}</p>}
         <button type="button" className="link" onClick={onBack}>
+          <Icon name="arrowLeft" />
           Back
         </button>
       </form>
@@ -196,6 +200,7 @@ export function Restored({ result, onDone }: { result: RestoreResult; onDone: ()
   return (
     <main className="center">
       <section className="card">
+        <CardBrand />
         <h1>Backup restored</h1>
         <p>
           Your vault now holds the recipes from the backup made{' '}

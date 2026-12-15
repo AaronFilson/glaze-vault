@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import { Format, scan } from '@tauri-apps/plugin-barcode-scanner';
 import { api, errorText, type FoundHost, type Joining, type Platform } from '../api';
+import { Icon } from '../Icon';
+import { CardBrand } from './CardBrand';
 
 /** Joining a vault another computer serves on this network (docs/adr/0023-client-mode.md): find
  * the host or type its address, type the code an admin reads out, and wait for them to approve
@@ -78,6 +80,7 @@ export function Join({
   return (
     <main className="center">
       <form className="card" onSubmit={join}>
+        <CardBrand />
         <h1>Join a vault on this network</h1>
         <p>
           Another computer serves the team's vault. Ask an admin to choose <strong>Pair a computer</strong> in Settings,
@@ -168,6 +171,7 @@ export function Join({
           </button>
         ) : (
           <button type="button" className="link" onClick={onBack}>
+            <Icon name="arrowLeft" />
             Back
           </button>
         )}

@@ -1,5 +1,7 @@
 import { useState } from 'react';
 import { api, errorText } from '../api';
+import { Icon } from '../Icon';
+import { CardBrand } from './CardBrand';
 import { NewPassword } from './NewPassword';
 
 export function Setup({
@@ -53,6 +55,7 @@ export function Setup({
   return (
     <main className="center">
       <form className="card" onSubmit={create}>
+        <CardBrand />
         {notice && (
           <p className="notice" role="status">
             {notice}
@@ -66,12 +69,15 @@ export function Setup({
         <NewPassword label="Password" onChange={setPassword} />
         {error && <p role="alert" className="error">{error}</p>}
         <button type="submit" className="primary" disabled={!password || busy}>
+          <Icon name="shield" />
           {busy ? 'Creating your vault…' : 'Create vault'}
         </button>
         <button type="button" className="link" onClick={onRestore}>
+          <Icon name="archive" />
           {backupsOnPhone ? 'Restore from a backup on this phone' : 'Restore from a backup'}
         </button>
         <button type="button" className="link" onClick={onJoin}>
+          <Icon name="network" />
           Join a vault on this network
         </button>
         {demoAvailable && (

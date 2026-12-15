@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { api, errorText, type Revision } from '../api';
 import { oxideLabel } from '../chemistry';
+import { Icon } from '../Icon';
 import {
   BUILT_IN_LIMITS,
   checkLimits,
@@ -55,7 +56,10 @@ export function LimitsPanel({
   const outside = checks.filter((c) => c.outside).length;
   return (
     <div className="limits">
-      <label htmlFor="limit-set">Compare with</label>
+      <label htmlFor="limit-set" className="panel-label">
+        <Icon name="target" size={13} />
+        Compare with
+      </label>
       <select
         id="limit-set"
         value={set ? set.id : ''}
@@ -190,6 +194,7 @@ export function LimitSets({
       {canCreate && !editing && (
         <div className="row">
           <button type="button" onClick={() => start(null, EMPTY_SET)}>
+            <Icon name="plus" />
             New limit formula
           </button>
           {BUILT_IN_LIMITS.map((set) => (

@@ -1,6 +1,6 @@
 # Printing
 
-Open a recipe and choose **Print…** at the top of the window. Choose what to print, then
+Open a recipe and choose **Print…**, beside **Save** at the top of the recipe. Choose what to print, then
 **Print**. Your computer's print dialog opens, where you can choose a printer, or save a PDF. On a
 [phone or tablet](phones.md), **Print** makes a PDF and opens the system file picker so you can
 save it, then print or share it from Files or Drive.
@@ -13,7 +13,9 @@ have not saved, the printout says so, and shows the changes.
 The recipe's name, its revision and when it was saved, its details and tags, each material with
 its amount and its percentage (of the base, when some lines are additions), your notes, and the
 unity formula (or, for a clay body or slip, its fired oxide weight %, makeup and Al₂O₃ = 1
-formula) with the SiO₂ : Al₂O₃ ratio, thermal expansion and loss on ignition.
+formula) with the SiO₂ : Al₂O₃ ratio, thermal expansion and loss on ignition. The formula is laid
+out as chosen on screen (UMF or Seger), and with any additions counted in it or kept apart, as
+chosen there too ([Reading the unity formula](recipes.md#reading-the-unity-formula)).
 
 ## A batch sheet
 
@@ -21,11 +23,11 @@ For weighing out a batch. Choose **A batch sheet for weighing out**, type the **
 choose grams, kilograms, pounds or ounces.
 
 Each material's weight is worked out so that all of them together make the batch size, unless
-some lines are marked as [additions](recipes.md#additions): then the base makes the batch size,
+some lines are [additions](recipes.md#additions): then the base makes the batch size,
 and the additions go on top. For example, 100 parts base and 10 parts iron oxide:
 
 - with the iron as an ordinary line, a 1,100 g batch is 1,000 g of base and 100 g of iron;
-- with the iron marked **Added**, a 1,000 g batch is 1,000 g of base and 100 g of iron, 1,100 g
+- with the iron under **Additions**, a 1,000 g batch is 1,000 g of base and 100 g of iron, 1,100 g
   in all.
 
 The sheet lists, for each material:

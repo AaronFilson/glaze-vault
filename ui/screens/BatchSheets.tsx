@@ -14,6 +14,7 @@ import {
   type CodePair
 } from '../batch';
 import { amountOf, sameName } from '../chemistry';
+import { Icon } from '../Icon';
 import { byCollection, canEdit, may } from '../team';
 import { ConfirmNotice } from './Deleted';
 import { ForkChoice } from './ForkChoice';
@@ -72,7 +73,10 @@ export function BatchSheets({
         ) : (
           byCollection(sheets, access, names).map((group) => (
             <section key={group.label}>
-              <h2 className="list-heading">{group.label}</h2>
+              <h2 className="list-heading">
+                <Icon name="folder" size={13} />
+                {group.label}
+              </h2>
               <ul className="list">
                 {group.items.map((sheet) => (
                   <li key={sheet.recordId}>
@@ -85,7 +89,10 @@ export function BatchSheets({
                         onOpen(sheet);
                       }}
                     >
-                      {sheet.content.name || 'Untitled'}
+                      <span className="entry-icon" aria-hidden="true">
+                        <Icon name="clipboard" size={15} />
+                      </span>
+                      <span className="entry-name">{sheet.content.name || 'Untitled'}</span>
                     </button>
                   </li>
                 ))}
@@ -97,13 +104,20 @@ export function BatchSheets({
 
       <main className="editor no-print">
         {!current ? (
-          <p className="hint">
-            {sheets.length
-              ? 'Choose a batch sheet to weigh out.'
-              : 'A batch sheet is made from a recipe, by someone who may change it: Batch sheet…, below the recipe.'}
-          </p>
+          <div className="empty">
+            <Icon name="clipboard" size={32} />
+            <p className="hint">
+              {sheets.length
+                ? 'Choose a batch sheet to weigh out.'
+                : 'A batch sheet is made from a recipe, by someone who may change it: Batch sheet…, below the recipe.'}
+            </p>
+          </div>
         ) : (
           <>
+            <span className="panel-label">
+              <Icon name="clipboard" size={13} />
+              Batch sheet
+            </span>
             <h1>{current.content.name || 'Untitled'}</h1>
             <p className="hint">Saved {new Date(current.savedAt).toLocaleString()}</p>
             <ForkChoice
@@ -130,8 +144,13 @@ export function BatchSheets({
                 ))}
               </select>
             </div>
-            {ready && <BatchTable content={current.content} size={amount} unit={unit} heading="Code" />}
-            {current.content.notes.trim() && <p className="notes">{current.content.notes}</p>}
+            {ready && (
+              <section className="panel">
+                <BatchTable content={current.content} size={amount} unit={unit} heading="Code" />
+                {current.content.notes.trim() && <p className="notes">{current.content.notes}</p>}
+              </section>
+            )}
+            {!ready && current.content.notes.trim() && <p className="notes">{current.content.notes}</p>}
             {confirming && (
               <ConfirmNotice confirm="Delete" onConfirm={() => void remove()} onCancel={() => setConfirming(false)}>
                 <p>
@@ -143,21 +162,25 @@ export function BatchSheets({
             <div className="row">
               {may(access, current.collectionId, 'print') && (
                 <button type="button" className="primary" disabled={!ready} onClick={() => onPrint(amount, unit)}>
+                  <Icon name="printer" />
                   Print
                 </button>
               )}
               {canEdit(access, current.collectionId, 'mix') && (
                 <button type="button" onClick={() => onMixes(current, true)}>
+                  <Icon name="plus" />
                   Log a mix…
                 </button>
               )}
               {mixCount > 0 && (
                 <button type="button" onClick={() => onMixes(current, false)}>
+                  <Icon name="beaker" />
                   Mixes ({mixCount})
                 </button>
               )}
               {canEdit(access, current.collectionId, 'batch') && (
-                <button type="button" className="link danger end" onClick={() => setConfirming(true)}>
+                <button type="button" className="ghost danger end" onClick={() => setConfirming(true)}>
+                  <Icon name="trash" />
                   Delete…
                 </button>
               )}
