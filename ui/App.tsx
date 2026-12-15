@@ -44,10 +44,13 @@ export function App() {
   };
 
   useEffect(() => {
+    // For the words of a notice that comes later: a phone or tablet is a device, not a computer.
+    let device = 'computer';
     api
       .status()
       .then((status) => {
         setPlatform(status.platform);
+        if (status.platform !== 'desktop') device = 'device';
         setStatus(status);
         if (status.unlocked) void opened();
         else setScreen(status.exists ? { name: 'unlock' } : { name: 'setup' });
@@ -70,7 +73,8 @@ export function App() {
       setScreen({
         name: 'setup',
         notice:
-          'An admin took this computer out of the vault, so its copy was removed. Everything that reached the host is still there.'
+          `An admin took this ${device} out of the vault, so its copy was removed. ` +
+          'Everything that reached the host is still there.'
       });
     });
   }, []);
@@ -121,6 +125,7 @@ export function App() {
             void opened();
           }}
           backupsOnPhone={backupsOnPhone}
+          phone={!!status && status.platform !== 'desktop'}
         />
       );
     case 'join':

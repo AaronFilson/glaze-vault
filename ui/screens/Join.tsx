@@ -149,12 +149,13 @@ export function Join({
         </fieldset>
         {joining && (
           <p>
-            The admin's screen shows this computer's key. Check that it is the same: <code>{joining.fingerprint}</code>
+            The admin's screen shows this {phone ? 'device' : 'computer'}'s key. Check that it is the same:{' '}
+            <code>{joining.fingerprint}</code>
           </p>
         )}
         {waiting && (
           <p className="hint" role="status">
-            Waiting for the admin to approve this computer…
+            Waiting for the admin to approve this {phone ? 'device' : 'computer'}…
           </p>
         )}
         {error && (

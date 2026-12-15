@@ -323,6 +323,7 @@ describe('App top-level routing and events', () => {
     });
     render(<App />);
     expect(await screen.findByRole('button', { name: 'Restore from a backup on this phone' })).toBeTruthy();
+    expect(screen.getByText(/keeps your recipes encrypted on this device/)).toBeTruthy();
 
     fireEvent.click(screen.getByRole('button', { name: 'Join a vault on this network' }));
     expect(await screen.findByText('1111-2222')).toBeTruthy();
@@ -339,7 +340,7 @@ describe('App top-level routing and events', () => {
       (window as unknown as { __TAURI_INTERNALS__: { runCallback: (id: number, data: unknown) => void } })
         .__TAURI_INTERNALS__.runCallback(removedHandler!, { event: 'vault-removed', id: 1, payload: null });
     });
-    expect(await screen.findByText(/An admin took this computer out of the vault/)).toBeTruthy();
+    expect(await screen.findByText(/An admin took this device out of the vault/)).toBeTruthy();
   });
 
   it('routes an unlocked new team member straight to FirstSignIn, and checks updates when configured', async () => {
