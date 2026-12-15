@@ -99,7 +99,8 @@ To look at the screens without building the app or making a vault, such as when 
 they look, run `npm run dev:ui` and open http://localhost:1420/ui/preview/ in a browser: the app
 with sample recipes and a fake core. Its address chooses what it shows (`?screen=unlock`,
 `?team=1`, `?platform=ios`, `?palette=tenmoku`; `ui/preview/preview.tsx` lists them all). Saving
-there changes nothing.
+there changes nothing. `npm run store:screenshots` takes the store listings' screenshots from the
+same page ([docs/mobile-releasing.md](docs/mobile-releasing.md)).
 
 ## Scripts
 
@@ -111,6 +112,7 @@ there changes nothing.
     npm run typecheck        TypeScript for the UI, submodules, Vite config and end-to-end tests
     npm run test:core        the Rust tests (cargo test --workspace)
     npm run test:all         unit, submodule, typecheck and Rust tests
+    npm run store:screenshots  App Store and Google Play screenshots, in store-screenshots/
 
 `cargo fmt` and `cargo clippy --workspace --all-targets` keep the Rust tidy.
 

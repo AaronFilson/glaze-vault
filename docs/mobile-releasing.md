@@ -444,12 +444,20 @@ Prepare these before submitting either store listing:
 - **Feature graphic (Google Play, 1024 × 500 PNG):** ready at
   [crates/app/icons/play-feature-1024x500.png](../crates/app/icons/play-feature-1024x500.png)
   (vector source in [crates/app/icons/play-feature-source.svg](../crates/app/icons/play-feature-source.svg)).
-- **Screenshots:**
-  - iPhone 6.9" / 6.7" (1320 × 2868 or 1290 × 2796) and iPad 13" (2064 × 2752 or 2048 × 2732)
-  - Android phone (1080 × 1920+, 2–8 screenshots, 16:9 or 9:16) and optional 7"/10" tablet
-    screenshots. Tip: because `FLAG_SECURE` blocks screenshots on Android hardware, take clean
-    phone/tablet screenshots from the desktop dev server or Vitest/Playwright viewport at 390 × 844
-    and 800 × 1280 (or via `adb` in a debug/emulator session without `FLAG_SECURE`).
+- **Screenshots:** `npm run store:screenshots` takes every set from the preview page
+  (`ui/preview/`, the app's screens with sample records) in the installed Google Chrome, and
+  writes them to `store-screenshots/` (not committed); `-- --only iphone` takes one set. Run it
+  again after the screens change.
+  - `iphone/`: 1320 × 2868, App Store Connect's iPhone 6.9" display. `ipad/`: 2752 × 2064,
+    its iPad 13" display, in landscape. Six of each: a recipe, its unity formula against a limit
+    set, the recipe list, a test bar's results, a mix record and the lock screen on an iPhone; a
+    recipe with its limits, a clay body, a vitrification chart, a line blend, a team's batch sheet
+    and the lock screen on an iPad.
+  - `android-phone/`: 1080 × 1920 (9:16) for Play's phone screenshots. `android-tablet/`:
+    2560 × 1440 (16:9), which fits both Play's 7" and 10" tablet slots.
+  - Chrome draws them, not the phones' webviews, so the fonts are this computer's (San Francisco
+    and New York on a Mac, also in the Android sets) and nothing shows a status bar. Android
+    hardware cannot take them anyway: `FLAG_SECURE` blocks screenshots there.
 - **Building a store-review binary with sample vault enabled:**
   Trigger [.github/workflows/ios-testflight.yml](../.github/workflows/ios-testflight.yml) or
   [.github/workflows/android-play.yml](../.github/workflows/android-play.yml) manually with
