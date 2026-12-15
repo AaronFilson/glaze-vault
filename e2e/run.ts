@@ -212,5 +212,13 @@ if (all) {
 }
 
 if (failed || keep) console.log(`\nThe vault, files and log (dev.log) are in ${dir}`);
-else rmSync(dir, { recursive: true, force: true });
+else {
+  // On Windows a killed app's WebView2 and hostd let go of their files a moment after taskkill
+  // returns, so the folder is retried, and a folder left behind doesn't fail tests that passed.
+  try {
+    rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 500 });
+  } catch (e) {
+    console.log(`\nThe tests passed, but ${dir} could not be removed: ${(e as Error).message}`);
+  }
+}
 process.exit(failed ? 1 : 0);
