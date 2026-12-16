@@ -83,7 +83,9 @@ name, or by cone, from the coolest; recipes with no cone come last.
 **Needs a look**, under them, shows only the recipes with something in
 [What needs a look](#what-needs-a-look): a material no longer made or hard to get, lead or barium,
 or chemistry that looks like another firing than the recipe's cone. It counts them, and is there
-only while some recipe has something.
+only while some recipe has something. Each of them says why in the list, under its name: *Lead*,
+*Barium*, *Looks cooler than its cone* or *Looks hotter than its cone*, then any old materials by
+name, so a lead glaze stands out among the many with a kaolin that is hard to get.
 
 ### Materials
 
@@ -138,8 +140,9 @@ need a second look. Nothing here changes a recipe.
   discontinued, scarce or historical says so, with the year: *Custer Spar has not been made since
   2023*. Below it, what is used in its place now, where each is sold (*the US*, *the UK*, *the EU*,
   *Australia*…), and whether it takes the old one's place **gram for gram** or is **not like for
-  like**, so its amount has to be worked out again. A material of [your own](materials.md) with the
-  same name is yours, and nothing is said of it.
+  like**, so its amount has to be worked out again. Hard to get counts as much as no longer made:
+  the catalog has listed EPK Kaolin as scarce since 2025, so most US recipes with it need a look.
+  A material of [your own](materials.md) with the same name is yours, and nothing is said of it.
 - **Contains lead** and **Contains barium**, under the unity formula, with how much: lead whenever a
   material with lead has an amount, barium in a glaze from 0.10 BaO. Only a laboratory leach test of
   the fired piece can tell whether a glaze leaches; a calculation cannot.
