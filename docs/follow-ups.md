@@ -16,6 +16,12 @@ Work decided on but not done yet, with the reason it waits.
 
 ## Next for one person ([ADR 6](adr/0006-one-person-first.md))
 
+- **Glazecalc's recipe tools** ([the plan](plans/recipe-tools.md), [ADR 41](adr/0041-recipe-tools-from-the-core.md),
+  Aaron's answers of 2026-12-16): all six stages, in order. What needs a look (materials no longer
+  made, lead and barium, the stated cone, batch sheets behind or with lead), swapping materials in
+  one recipe and across the vault in one step, matching from what is on hand (a new kind of
+  record), replacing lead, and a recipe from a formula. Stage 1, what needs a look, is built;
+  stage 2, swapping in one recipe, is next.
 - More import formats ([ADR 10](adr/0010-importing.md)): Digitalfire's material XML (MDT) once a
   real file is at hand to check against, and Glazy's YAML dumps.
 

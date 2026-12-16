@@ -53,6 +53,8 @@ mostly in the app.
   adding at most a number of new ones (3 by default). Over the whole library it takes seconds, so
   it runs in a worker, and on the page's thread where none can start. It shows what each material
   supplies and which could stand in for another, and the person can leave any out and fit again.
+- Added after: Glazecalc's recipe tools, swaps, matching from what is on hand, lead, the cone
+  check and solving for a formula, are [ADR 41](0041-recipe-tools-from-the-core.md)'s.
 
 ## Consequences
 

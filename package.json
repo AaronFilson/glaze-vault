@@ -28,6 +28,7 @@
     "test:submodules:catalog": "node --test --experimental-test-coverage --test-coverage-include=\"lib/catalog/**\" --test-coverage-exclude=\"lib/catalog/test/**\" --test-coverage-exclude=\"lib/catalog/scripts/**\" --test-coverage-lines=100 --test-coverage-branches=100 --test-coverage-functions=100 \"lib/catalog/test/*.test.js\"",
     "test:submodules": "node scripts/run-parallel.mjs test:submodules:core test:submodules:catalog",
     "e2e": "node e2e/run.ts",
+    "store:screenshots": "node scripts/store-screenshots.mjs",
     "test:core": "cargo test --workspace",
     "pretest:all": "node scripts/check-submodules.mjs",
     "test:all": "node scripts/run-parallel.mjs test test:submodules:core test:submodules:catalog typecheck:app typecheck:node typecheck:core typecheck:catalog test:core",
@@ -52,6 +53,7 @@
     "@types/react-dom": "19.3.0",
     "@vitejs/plugin-react": "6.3.1",
     "jsdom": "31.0.1",
+    "playwright-core": "1.66.0",
     "typescript": "7.0.2",
     "vite": "8.4.1",
     "vitest": "5.1.2"

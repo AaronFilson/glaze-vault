@@ -265,5 +265,47 @@ export const bodiesFiringsAndToolsScenarios: Scenario[] = [
         'expect "[button \\"Tenmoku, fitted\\""'
       );
     }
+  },
+  {
+    name: 'See what needs a look: a material no longer made, a glaze stated at another cone, and lead',
+    async run(app) {
+      await app.run(
+        'click "Leach 4321"',
+        'expect "Custer has not been made since 2023."',
+        'expect "G-200 EU Feldspar · sold in the US · gram for gram"',
+        'click "New recipe"',
+        'type "Recipe name" "Low clear"',
+        'select "Type" "Glaze"',
+        'type "Cone" "6"',
+        ...recipeLines([
+          ['Ferro Frit 3134', '80'],
+          ['Grolleg China Clay', '20']
+        ]),
+        'expect "This glaze’s chemistry looks more like a low-fire glaze than one for cone 6. A guide, not a test."',
+        'click "Save"',
+        'expect "revision 1"',
+        'click "New recipe"',
+        'type "Recipe name" "Old majolica"',
+        ...recipeLines([
+          ['Lead Bisilicate Frit (Potclays 2261)', '80'],
+          ['Grolleg China Clay', '20']
+        ]),
+        'expect "Contains lead:"',
+        'click "Save"',
+        'expect "revision 1"',
+        'click "New recipe"',
+        'type "Recipe name" "Plain silica"',
+        ...recipeLines([['Silica', '100']]),
+        'click "Save"',
+        'expect "revision 1"',
+        'check /^Needs a look/',
+        'expect "[button \\"Low clear\\""',
+        'expect "[button \\"Old majolica\\""',
+        'expect "[button \\"Leach 4321\\""',
+        'expect not "[button \\"Plain silica\\""',
+        'uncheck /^Needs a look/',
+        'expect "[button \\"Plain silica\\""'
+      );
+    }
   }
 ];

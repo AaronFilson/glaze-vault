@@ -22,6 +22,7 @@ import {
   type RecipeDetails,
   type WaterBasis
 } from '../recipeFields';
+import type { RecipeNotes } from '../recipeNotes';
 import { isSlip, waterPer100 } from '../slip';
 import type { Editor } from '../useEditor';
 import { useMedia } from '../useMedia';
@@ -31,6 +32,7 @@ import { DeletedList, DeletedNotice } from './Deleted';
 import { EditorHead, SaveStatus } from './EditorHead';
 import { CheckoutBar } from './CheckoutBar';
 import { ForkNotice } from './ForkNotice';
+import { OldMaterials } from './OldMaterials';
 import { RevisionHistory, ViewingNotice } from './RevisionHistory';
 
 export const EMPTY_RECIPE: RecipeContent = { name: '', lines: [{ material: '', amount: '' }], notes: '' };
@@ -77,6 +79,8 @@ export function RecipeEditor({
   newIn,
   batchSheet,
   limits,
+  notes = null,
+  needsLook,
   withoutChemistry = false
 }: {
   recipes: RecipeHead[];
@@ -114,6 +118,11 @@ export function RecipeEditor({
   batchSheet?: React.ReactNode;
   /** Below the unity formula: comparing it with a limit formula. */
   limits?: React.ReactNode;
+  /** What needs a look in the recipe shown: old materials under its lines, and lead, barium and the
+   * cone check under its formula (ADR 41). */
+  notes?: RecipeNotes | null;
+  /** The recipes in the list that need a look, for its filter. */
+  needsLook?: ReadonlySet<string>;
   /** This person reads the recipe's collection without its chemistry: no lines, notes or
    * unity formula to show. */
   withoutChemistry?: boolean;
@@ -122,7 +131,13 @@ export function RecipeEditor({
   const shown = viewing?.content ?? draft;
   const [search, setSearch] = useState('');
   const [order, setOrder] = useState<RecipeOrder>(savedOrder);
-  const found = (list: RecipeHead[]) => sortRecipes(list.filter((r) => matchesSearch(r.content, search)), order);
+  const [onlyLook, setOnlyLook] = useState(false);
+  const looking = onlyLook && !!needsLook;
+  const found = (list: RecipeHead[]) =>
+    sortRecipes(
+      list.filter((r) => matchesSearch(r.content, search) && (!looking || needsLook.has(r.recordId))),
+      order
+    );
   const shownGroups = groups?.map((group) => ({ ...group, items: found(group.items) })).filter((g) => g.items.length);
   const shownRecipes = found(recipes);
 
@@ -198,10 +213,25 @@ export function RecipeEditor({
             </select>
           </div>
         )}
+        {needsLook && recipes.length > 1 && (needsLook.size > 0 || onlyLook) && (
+          <label
+            className="check needs-look"
+            data-tip="A material no longer made or hard to get, lead or barium, or chemistry that looks like another firing than the cone"
+          >
+            <input type="checkbox" checked={onlyLook} onChange={(e) => setOnlyLook(e.target.checked)} />
+            Needs a look ({needsLook.size})
+          </label>
+        )}
         {recipes.length === 0 ? (
           <p className="hint">No recipes yet.</p>
         ) : !shownRecipes.length ? (
-          <p className="hint">No recipe has {search.trim()}.</p>
+          <p className="hint">
+            {looking
+              ? search.trim()
+                ? `No recipe that needs a look has ${search.trim()}.`
+                : 'No recipe needs a look.'
+              : `No recipe has ${search.trim()}.`}
+          </p>
         ) : shownGroups ? (
           shownGroups.map((group) => (
             <section key={group.label}>
@@ -372,6 +402,7 @@ export function RecipeEditor({
                   <div className="line-buttons">{addAddition}</div>
                 </section>
               )}
+              {notes && <OldMaterials old={notes.old} />}
             </section>
             <section className="panel">
               <label htmlFor="notes" className="panel-label">
@@ -399,6 +430,7 @@ export function RecipeEditor({
               body={isBody(shown.type)}
               makeup={isBody(shown.type) ? bodyMakeup(shown.lines, library.own) : null}
               bodyClass={shown.bodyClass}
+              notes={notes}
             />
           </div>
           {limits && <div className="panel">{limits}</div>}

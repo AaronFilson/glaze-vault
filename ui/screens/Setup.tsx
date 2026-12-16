@@ -11,9 +11,12 @@ export function Setup({
   onJoin,
   onDemo,
   demoAvailable = false,
-  backupsOnPhone = false
+  backupsOnPhone = false,
+  phone = false
 }: {
   notice?: string;
+  /** On a phone or tablet, whose own vault this is to be. */
+  phone?: boolean;
   /** Backups this phone's own vault left, as after the phone was restored from its own backup. */
   backupsOnPhone?: boolean;
   /** Review builds only: offer a one-tap local sample vault without setup. */
@@ -63,8 +66,8 @@ export function Setup({
         )}
         <h1>Set up your vault</h1>
         <p>
-          Glaze Vault keeps your recipes encrypted on this computer. Choose a password: you will type it each time
-          you open the vault.
+          Glaze Vault keeps your recipes encrypted on this {phone ? 'device' : 'computer'}. Choose a password: you
+          will type it each time you open the vault.
         </p>
         <NewPassword label="Password" onChange={setPassword} />
         {error && <p role="alert" className="error">{error}</p>}

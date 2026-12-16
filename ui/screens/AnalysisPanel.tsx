@@ -4,23 +4,27 @@ import { GROUP_TITLES, oxideLabel, oxidesByGroup, segerColumns, type AdditionsPa
 import { FORMULA_LAYOUTS, saveFormulaView, useFormulaView, type FormulaLayout } from '../formulaView';
 import { Icon } from '../Icon';
 import type { BodyClass } from '../recipeFields';
+import type { RecipeNotes } from '../recipeNotes';
 
 /**
  * The unity formula and what follows from it, or for a clay body its oxide percentages, a formula
  * with alumina as one, and what its materials are: plastic or not, and added silica. Used on
- * screen and on the printed recipe.
+ * screen and on the printed recipe. Under the formula, what needs a look: lead, barium, and
+ * whether the chemistry looks like another firing than the recipe's cone (ADR 41).
  */
 export function AnalysisPanel({
   analysis,
   body = false,
   makeup = null,
   bodyClass,
+  notes = null,
   paper = false
 }: {
   analysis: Analysis;
   body?: boolean;
   makeup?: BodyMakeup | null;
   bodyClass?: BodyClass;
+  notes?: Pick<RecipeNotes, 'lead' | 'barium' | 'cone'> | null;
   /** On the printed recipe: the formula as chosen, without the choices. */
   paper?: boolean;
 }) {
@@ -42,6 +46,7 @@ export function AnalysisPanel({
       ) : (
         result.umf && <UnityFormula umf={result.umf} apart={!!apart} paper={paper} />
       )}
+      {notes && <FormulaNotes notes={notes} body={body} paper={paper} />}
       <dl className="facts">
         {result.siAlRatio !== null && (
           <>
@@ -103,6 +108,65 @@ export function AnalysisPanel({
 }
 
 type Calculated = Extract<Analysis, { result: object }>;
+
+/**
+ * Lead and barium, as Glazecalc words them, and the cone check: a note that the chemistry looks like
+ * another firing, with that it is a guide and not a test, or quietly, why a glaze is not judged.
+ */
+function FormulaNotes({
+  notes,
+  body,
+  paper
+}: {
+  notes: Pick<RecipeNotes, 'lead' | 'barium' | 'cone'>;
+  body: boolean;
+  paper: boolean;
+}) {
+  const { lead, barium, cone } = notes;
+  if (!lead && !barium && !cone) return null;
+  const it = body ? 'it' : 'this glaze';
+  const [headline, ...why] = cone?.sentences ?? [];
+  return (
+    <div className="formula-notes">
+      {lead && (
+        <p className="caution-note">
+          <strong>Contains lead:</strong> PbO {lead.unity.toFixed(3)} in the unity formula ({lead.percent.toFixed(0)}% of
+          the fired {body ? 'recipe' : 'glaze'}). Lead can leach from fired ware into food and drink, and only a laboratory
+          leach test of the fired piece can tell whether {it} does; a calculation cannot. Use it only where it never
+          touches food or drink, or replace the lead.
+        </p>
+      )}
+      {barium && (
+        <p className="caution-note">
+          <strong>Contains barium:</strong> BaO {barium.unity.toFixed(2)} in the unity formula.{' '}
+          {barium.likely
+            ? 'Digitalfire says “any glaze that has 0.4 BaO would be off-the-scale for potential to leach”, so this one is likely to leach barium from fired ware into food and drink. Use it only where it never touches food or drink, unless a laboratory leach test of the fired piece shows it does not.'
+            : 'Barium can leach from fired ware into food and drink, more so from a matte or underfired glaze; Digitalfire says “any glaze that has 0.4 BaO would be off-the-scale for potential to leach”. Only a laboratory leach test of the fired piece can tell whether this glaze does: have one done before using it where it touches food or drink.'}
+        </p>
+      )}
+      {cone && cone.verdict === 'skipped' && <p className="hint cone-note">{cone.sentences.join(' ')}</p>}
+      {cone && cone.verdict !== 'skipped' && (
+        <div className="cone-note">
+          <p>
+            <Icon name="flame" size={14} />
+            <span>
+              {headline} <em>A guide, not a test.</em>
+            </span>
+          </p>
+          {why.length > 0 &&
+            (paper ? (
+              <p className="hint">{why.join(' ')}</p>
+            ) : (
+              <details>
+                <summary>Why</summary>
+                <p className="hint">{why.join(' ')}</p>
+              </details>
+            ))}
+        </div>
+      )}
+    </div>
+  );
+}
 
 /** The unity formula under its heading, as the person reads it on this computer: by group (UMF),
  * or in Seger's columns. */

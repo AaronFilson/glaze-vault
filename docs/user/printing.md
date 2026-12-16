@@ -41,6 +41,11 @@ For a clay body, slip or other body, a **Dust** note says how much added silica 
 and to mix it wet, wear a fitted N95 or P100 respirator, and clean up wet. A team's batch sheet
 names its materials by codes, so its note leaves the amount out.
 
+A batch with lead, or with a material that is at least 1% barium oxide, has a **Contains lead** or
+**Contains barium** note too, on any recipe: these are poisonous to breathe in or swallow, so it says
+to wear a respirator and gloves, clean up wet, and not eat, drink or smoke where it is weighed. A
+team's batch sheet carries it without saying which line ([Batch sheets](sharing.md#batch-sheets)).
+
 At the bottom are lines for who weighed the batch, the date, and who checked it.
 
 You can also print a shop-floor mix sheet from the [mix log](mix-log.md) and test weights or bar

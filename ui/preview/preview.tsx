@@ -115,7 +115,7 @@ const porcelain: RecipeHead = revision(
 );
 const blue: RecipeHead = revision(
   {
-    name: 'Floating Blue',
+    name: 'Variegated Blue',
     type: 'glaze',
     cone: '6',
     atmosphere: 'oxidation',
@@ -149,7 +149,7 @@ const matte: RecipeHead = revision(
       { material: 'Whiting', amount: '4' },
       { material: 'EPK Kaolin', amount: '26' },
       { material: 'Silica', amount: '26' },
-      { material: 'Zircopax Plus', amount: '8', addition: true }
+      { material: 'Zircon', amount: '8', addition: true }
     ],
     notes: ''
   },
@@ -157,7 +157,90 @@ const matte: RecipeHead = revision(
   1,
   'research'
 );
-const recipes: RecipeHead[] = empty ? [] : [clear, shino, porcelain, blue, matte];
+const tenmoku: RecipeHead = revision(
+  {
+    name: 'Tenmoku',
+    type: 'glaze',
+    cone: '10',
+    atmosphere: 'reduction',
+    surface: 'glossy',
+    transparency: 'opaque',
+    color: 'Black breaking rust',
+    tags: ['iron'],
+    lines: [
+      { material: 'Custer Spar', amount: '40' },
+      { material: 'Silica', amount: '30' },
+      { material: 'Whiting', amount: '18' },
+      { material: 'EPK Kaolin', amount: '12' },
+      { material: 'Red iron oxide', amount: '10', addition: true }
+    ],
+    notes: 'Thick application breaks rust on the rims.'
+  },
+  18,
+  2
+);
+const celadon: RecipeHead = revision(
+  {
+    name: 'Celadon',
+    type: 'glaze',
+    cone: '10',
+    atmosphere: 'reduction',
+    surface: 'glossy',
+    transparency: 'translucent',
+    color: 'Pale green',
+    tags: ['iron', 'clear'],
+    lines: [
+      { material: 'Custer Spar', amount: '25' },
+      { material: 'Silica', amount: '35' },
+      { material: 'Whiting', amount: '20' },
+      { material: 'EPK Kaolin', amount: '20' },
+      { material: 'Red iron oxide', amount: '1', addition: true }
+    ],
+    notes: ''
+  },
+  21
+);
+const slip: RecipeHead = revision(
+  {
+    name: 'Porcelain Casting Slip',
+    type: 'casting slip',
+    cone: '6',
+    atmosphere: 'oxidation',
+    bodyClass: 'porcelain',
+    forming: 'casting',
+    tags: ['porcelain', 'slip'],
+    lines: [
+      { material: 'Grolleg China Clay', amount: '40' },
+      { material: 'OM-4 Ball Clay', amount: '10' },
+      { material: 'Nepheline Syenite A270', amount: '25' },
+      { material: 'Silica', amount: '25' },
+      { material: 'Darvan 7', amount: '0.3', addition: true }
+    ],
+    notes: 'Deflocculate to 1.78 SG.'
+  },
+  25,
+  2,
+  'research'
+);
+const engobe: RecipeHead = revision(
+  {
+    name: 'White Engobe',
+    type: 'engobe',
+    cone: '6',
+    atmosphere: 'oxidation',
+    tags: ['white'],
+    lines: [
+      { material: 'EPK Kaolin', amount: '25' },
+      { material: 'OM-4 Ball Clay', amount: '25' },
+      { material: 'Ferro Frit 3124', amount: '15' },
+      { material: 'Silica', amount: '20' },
+      { material: 'Zircon', amount: '15' }
+    ],
+    notes: 'For leather-hard ware.'
+  },
+  40
+);
+const recipes: RecipeHead[] = empty ? [] : [clear, shino, porcelain, blue, tenmoku, celadon, matte, slip, engobe];
 
 const grolleg: MaterialHead = revision(
   {
@@ -178,31 +261,32 @@ const grolleg: MaterialHead = revision(
 );
 const materials: MaterialHead[] = empty ? [] : [grolleg];
 
+/** A test bar of the porcelain body, 100 mm between marks and 94.5 mm dry, fired at a cone. */
+function porcelainBar(cone: string, firedOn: string, daysAgo: number, fired: string, soaked: string, suspended: string, notes: string): Firing {
+  return revision(
+    {
+      recipe: porcelain.recordId,
+      recipeNumber: porcelain.number,
+      recipeName: porcelain.content.name,
+      firedOn,
+      cone,
+      atmosphere: 'oxidation',
+      kiln: 'Studio Electric',
+      bar: { mark: '100', dry: '94.5', fired, firedWeight: '48.2', soakedWeight: soaked, suspendedWeight: suspended },
+      notes,
+      photos: []
+    },
+    daysAgo
+  );
+}
+
 const firings: Firing[] = empty
   ? []
   : [
-      revision(
-        {
-          recipe: porcelain.recordId,
-          recipeNumber: porcelain.number,
-          recipeName: porcelain.content.name,
-          firedOn: '2026-12-08',
-          cone: '6',
-          atmosphere: 'oxidation',
-          kiln: 'Studio Electric',
-          bar: {
-            mark: '100',
-            dry: '94.5',
-            fired: '87.0',
-            firedWeight: '48.2',
-            soakedWeight: '48.6',
-            suspendedWeight: '28.9'
-          },
-          notes: 'Test bar: vitrified, clean white surface.',
-          photos: []
-        },
-        5
-      ),
+      porcelainBar('6', '2026-12-08', 5, '87.0', '48.6', '28.9', 'Test bar: vitrified, clean white surface.'),
+      porcelainBar('7', '2026-12-08', 5, '86.6', '48.35', '28.76', 'Slight sag on the span test.'),
+      porcelainBar('5', '2026-12-01', 12, '88.0', '49.07', '28.82', 'Still a little open.'),
+      porcelainBar('4', '2026-11-24', 19, '89.0', '49.89', '28.47', 'Too open for functional ware.'),
       revision(
         {
           recipe: clear.recordId,
@@ -218,6 +302,22 @@ const firings: Firing[] = empty
           photos: []
         },
         11
+      ),
+      revision(
+        {
+          recipe: tenmoku.recordId,
+          recipeNumber: tenmoku.number,
+          recipeName: tenmoku.content.name,
+          firedOn: '2026-11-20',
+          cone: '10',
+          atmosphere: 'reduction',
+          kiln: 'Gas kiln',
+          surface: 'glossy',
+          color: 'Black, rust on the rims',
+          notes: 'Body reduction from cone 010.',
+          photos: []
+        },
+        23
       )
     ];
 
@@ -238,19 +338,53 @@ const mixes: Mix[] = empty
           notes: '2 kg test bucket; SG 1.46.'
         },
         3
+      ),
+      revision(
+        {
+          sheet: null,
+          sheetNumber: null,
+          recipe: shino.recordId,
+          recipeNumber: shino.number,
+          name: shino.content.name,
+          mixedOn: '2026-12-06',
+          size: '5',
+          unit: 'kg',
+          lots: ['Lot 2611', 'Lot 2609', '', '', ''],
+          water: '4',
+          notes: 'Production bucket.'
+        },
+        7
+      ),
+      revision(
+        {
+          sheet: null,
+          sheetNumber: null,
+          recipe: matte.recordId,
+          recipeNumber: matte.number,
+          name: matte.content.name,
+          mixedOn: '2026-11-28',
+          size: '1000',
+          unit: 'g',
+          water: '800',
+          notes: ''
+        },
+        15
       )
     ];
 
 const sheets: BatchSheet[] =
   team && !empty
-    ? [revision({ ...clear.content, recipe: clear.recordId, recipeNumber: clear.number }, 2)]
+    ? [
+        revision({ ...clear.content, recipe: clear.recordId, recipeNumber: clear.number }, 2),
+        revision({ ...shino.content, recipe: shino.recordId, recipeNumber: shino.number }, 6)
+      ]
     : [];
 
 const limits: Revision<LimitsContent>[] = [];
 
 const people: Person[] = team
   ? [
-      { id: 'me', name: 'Aaron', admin: true, mustSetPassword: false },
+      { id: 'me', name: 'Jordan', admin: true, mustSetPassword: false },
       { id: 'p2', name: 'Morgan', admin: false, mustSetPassword: false },
       { id: 'p3', name: 'Sam', admin: false, mustSetPassword: false }
     ]

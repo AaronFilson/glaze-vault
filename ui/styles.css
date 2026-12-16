@@ -694,6 +694,19 @@ p.error {
   flex-wrap: nowrap;
 }
 
+/* A field's number and its unit: the unit as wide as its words ("kilograms" on a phone), the
+ * number the rest. */
+.detail .row.tight > select {
+  flex: none;
+  width: auto;
+}
+
+.detail .row.tight > input {
+  flex: 1 1 0;
+  width: auto;
+  min-width: 3rem;
+}
+
 .row.wrap {
   flex-wrap: wrap;
 }
@@ -1171,6 +1184,13 @@ form.notice::before {
   display: flex;
   gap: 0.35rem;
   margin: 0.15rem 0 0;
+}
+
+/* The list cut to the recipes that need a look (ADR 41). */
+label.check.needs-look {
+  margin: 0.4rem 0 0;
+  font-size: 0.85rem;
+  color: var(--muted);
 }
 
 .find input[type='search'] {
@@ -2033,6 +2053,96 @@ table.facts th {
   padding-right: 1.5rem;
 }
 
+/* What needs a look (ADR 41): lead and barium, and the cone check, under the formula; old materials
+ * under a recipe's lines; and lead or barium on a batch sheet, for whoever weighs it out. */
+.formula-notes {
+  margin: 0.75rem 0 0.25rem;
+}
+
+.caution-note,
+.hazard-note {
+  font-size: 0.9rem;
+  padding: 0.6rem 0.75rem;
+  margin: 0.5rem 0;
+  background: var(--warn-soft);
+  border-left: 3px solid var(--warn);
+  border-radius: var(--radius-sm);
+}
+
+.caution-note strong,
+.hazard-note strong {
+  color: var(--warn);
+}
+
+.cone-note p {
+  margin: 0.5rem 0 0.2rem;
+  font-size: 0.9rem;
+}
+
+.cone-note p:first-child {
+  display: flex;
+  gap: 0.45rem;
+  align-items: flex-start;
+}
+
+.cone-note .icon {
+  flex: none;
+  margin-top: 0.2em;
+  color: var(--warn);
+}
+
+.cone-note em {
+  color: var(--muted);
+  font-style: normal;
+}
+
+.cone-note details {
+  margin: 0 0 0 1.35rem;
+  font-size: 0.85rem;
+}
+
+.cone-note summary {
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.cone-note details .hint {
+  margin-top: 0.2rem;
+}
+
+.old-materials {
+  margin-top: 0.9rem;
+  padding-top: 0.75rem;
+  border-top: 1px dashed var(--line);
+  font-size: 0.9rem;
+}
+
+.old-material + .old-material {
+  margin-top: 0.6rem;
+}
+
+.old-material p {
+  display: flex;
+  gap: 0.45rem;
+  align-items: flex-start;
+  margin: 0;
+}
+
+.old-material .icon {
+  flex: none;
+  margin-top: 0.2em;
+  color: var(--warn);
+}
+
+.old-material ul {
+  margin: 0.25rem 0 0;
+  padding-left: 2.4rem;
+}
+
+.substitute-about {
+  color: var(--muted);
+}
+
 .warnings {
   color: var(--warn);
   font-size: 0.9rem;
@@ -2500,6 +2610,17 @@ details.fold[open] > summary {
   .paper .meta {
     color: var(--muted);
     margin: 0.2rem 0;
+  }
+  .paper .caution-note,
+  .paper .hazard-note {
+    background: none;
+    border: 1px solid #000;
+    color: #000;
+  }
+  .paper .caution-note strong,
+  .paper .hazard-note strong,
+  .paper .cone-note .icon {
+    color: #000;
   }
   .paper .dust {
     border: 1px solid #000;

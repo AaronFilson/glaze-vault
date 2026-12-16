@@ -77,11 +77,11 @@ pub(crate) fn create_demo_vault(dir: &Path) -> Result<Vault, Error> {
         collection,
         &json!({
             "name": "Cone 6 Porcelain Body",
-            "type": "body",
+            "type": "clay body",
             "cone": "6",
             "atmosphere": "oxidation",
             "bodyClass": "porcelain",
-            "forming": "wheel",
+            "forming": "throwing",
             "absorptionMin": "0",
             "absorptionMax": "1.5",
             "shrinkageMin": "11",

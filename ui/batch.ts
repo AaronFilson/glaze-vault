@@ -1,6 +1,7 @@
 // Scaling a recipe to a batch, for the batch sheet, and batch sheets kept for a batch operator.
 import type { RecipeHead, Revision } from './api';
 import { amountOf, sameName, type RecipeContent, type RecipeLine } from './chemistry';
+import type { Hazard } from './recipeNotes';
 
 export type BatchUnit = 'g' | 'kg' | 'lb' | 'oz';
 
@@ -64,6 +65,9 @@ export function formatWeight(weight: number, unit: BatchUnit): string {
 export interface BatchSheetContent extends RecipeContent {
   recipe: string | null;
   recipeNumber: number | null;
+  /** Lead or barium in the revision it was made from, for whoever weighs it out (ADR 41). Missing on a
+   * sheet made before sheets said so. */
+  contains?: Hazard[];
 }
 
 export type BatchSheet = Revision<BatchSheetContent>;
@@ -74,8 +78,15 @@ export interface CodePair {
   code: string;
 }
 
-/** A recipe's batch sheet, with `codes` in the order of its lines that have an amount. */
-export function sheetFrom(recipe: RecipeHead, codes: string[], name: string, notes: string): BatchSheetContent {
+/** A recipe's batch sheet, with `codes` in the order of its lines that have an amount, and what whoever
+ * weighs it out is told. */
+export function sheetFrom(
+  recipe: RecipeHead,
+  codes: string[],
+  name: string,
+  notes: string,
+  contains: Hazard[]
+): BatchSheetContent {
   return {
     name,
     notes,
@@ -85,7 +96,8 @@ export function sheetFrom(recipe: RecipeHead, codes: string[], name: string, not
       ...(line.addition ? { addition: true } : {})
     })),
     recipe: recipe.recordId,
-    recipeNumber: recipe.number
+    recipeNumber: recipe.number,
+    contains
   };
 }
 

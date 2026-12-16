@@ -135,3 +135,6 @@ crates/app/gen/
 
 # hostd built for the installers (.github/sidecar.cjs)
 crates/app/binaries/
+
+# npm run store:screenshots
+store-screenshots/
