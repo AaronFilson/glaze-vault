@@ -1,8 +1,8 @@
 # 41. Recipe tools from the core: what needs a look, swaps across the vault, and matching
 
-Proposed, 2026-12-14, with [the recipe tools plan](../plans/recipe-tools.md). Its decisions are
-the plan's defaults until Aaron answers the plan's questions. Adds to
-[ADR 15](0015-chemistry-tools.md) and [ADR 12](0012-teams-on-one-computer.md).
+Proposed, 2026-12-14, with [the recipe tools plan](../plans/recipe-tools.md); its decisions as
+Aaron answered the plan's questions on 2026-12-16. Adds to [ADR 15](0015-chemistry-tools.md) and
+[ADR 12](0012-teams-on-one-computer.md).
 
 ## Context
 
@@ -21,6 +21,9 @@ wrong cone. Glazecalc answers them for one recipe on a page.
 
 ## Decision
 
+- **All six of the plan's stages**, in its order: what needs a look, swapping in one recipe,
+  swapping across the vault, matching from what is on hand, replacing lead, and a recipe from a
+  formula. Each its own pull request.
 - **The core's tools, not copies.** Swaps (`modernMaterials`, `planSuggestion`,
   `suggestAmounts`), matching (`matchFromShelf`), lead (`recipeHasLead`, `leadIn`, `bariumIn`,
   `leadFreeBases`, `replaceLead`), the cone check (`coneFit`) and solving (`solveTarget`) are
@@ -29,35 +32,52 @@ wrong cone. Glazecalc answers them for one recipe on a page.
 - **What needs a look is shown first.** A recipe line whose material is not current says so, with
   the year and what replaces it; the formula panel says "Contains lead" or "Contains barium" as
   Glazecalc does, and when a glaze's chemistry looks like another firing than its cone field
-  (read with the catalog's firing reader), says that, as a guide and not a test. The recipe list
-  has a **Needs a look** filter for recipes with any of these.
+  (read with the catalog's firing reader), says that in one line under the unity formula, as a
+  guide and not a test; `coneFit` judges glazes only and says why it skips lead, lithium, zinc
+  and ash glazes. The recipe list has a **Needs a look** filter for recipes with any of these,
+  the cone note included.
+- **Batch sheets carry lead and barium** (adds to ADR 12). A sheet made from a revision with lead
+  or barium says "Contains lead" or "Contains barium" for whoever weighs it out, without naming
+  the line. The app works it out from the revision when the sheet is made or saved and keeps it
+  in the sheet, since a batch operator cannot open the recipe. It says no more about the recipe
+  than that.
+- **No region setting.** Every substitute and lead-free frit offered is labelled with where the
+  catalog says it is sold, and the person chooses; the core is called with no region, so it
+  offers every region's. The person's own materials are offered before the catalog's.
 - **Any material can be swapped for any other.** Besides the catalog's substitutes, a person can
   swap one material for another of their choosing, their own materials included, which also
   serves a new lot. The vault's lookup reports the chosen material as replaced by the chosen one,
   so the core's swaps and suggested amounts work unchanged.
-- **Across the vault, one recipe at a time.** From a material: the recipes that use it, among
-  those the person may read with chemistry, each with its suggested amounts worked out in the
-  worker Choose uses; any oxide that comes out short is asked about, recipe by recipe. Each
-  recipe changed is saved as a new revision of it, one by one or all those that asked nothing
-  at once, never without a click. Nothing is saved without being shown.
-- **What a swap writes:** the core's list of changes, dated, at the end of the recipe's notes,
-  in the editor before saving, where it can be edited.
-- **Where the vault buys materials:** one setting for the vault, in Settings (an admin's in a
-  team), choosing among the catalog's regions; blank means no regional preference. The person's
-  own materials are offered before the catalog's.
+- **Across the vault, in one step.** From a material: the recipes that use it, among those the
+  person may read with chemistry, each with its suggested amounts worked out in the worker
+  Choose uses. Any oxide that comes out short is asked about, recipe by recipe; a recipe whose
+  question is not answered is left out. Then one click saves every result as a new revision of
+  its recipe. Any result can be looked at first, none has to be; the summary after names every
+  recipe changed and the batch sheets left behind.
+- **A swap writes nothing in the recipe.** The new revision is the record: the history shows what
+  changed and the audit log who saved it.
+- **What is on hand is a record of a new kind** (stage 4), kept per collection like price lists
+  and shared the same way; a role may be given the right to change it as with any kind
+  ([ADR 4](0004-roles-and-collections.md)). A schema change.
 - **Batch sheets say when their recipe has moved on** (adds to ADR 12): a sheet made from an
   older revision says which, and which the recipe is at now, to those who may change sheets. A
-  swap never changes a sheet; the summary after a swap across the vault names the sheets left
-  behind.
+  swap never changes a sheet.
 - **Roles:** every tool needs "read chemistry" on the recipe's collection, and saving needs the
   right to change recipes there, as Fit does.
-- **Later, when asked:** matching from what is on hand, kept as a record of a new kind per
-  collection like price lists; replacing lead; a new recipe from a typed formula or analysis.
 
 ## Consequences
 
 - A works can find every recipe at risk before anything changes, and a discontinued material or
   a new lot costs a sitting, not a recipe at a time.
+- A swap across the vault can save results nobody looked at. The history keeps each recipe's
+  revision before the swap, so a result that fires badly can be found and put back.
+- Without a region, the substitutes and frits offered include ones not sold where the works buys;
+  the labels say where each is sold. Materials a suggestion brings in are only those the person
+  chose when asked, so a swap across the vault adds no material nobody picked.
+- A recipe's notes do not say it was swapped; whoever reads only the notes, or a printout, learns
+  it from the history.
+- The person weighing out a lead or barium glaze is told so, which tells a batch operator a
+  little about a recipe they otherwise see only as codes.
 - Suggestions follow the catalog's substitutes at its version; advancing the submodule can change
   what is suggested next time, never what was saved.
 - A swap across the vault saves many revisions at once; on a host they sync like any edits, and
