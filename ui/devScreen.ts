@@ -42,6 +42,18 @@ export function nameOf(element: HTMLElement): string {
   return squash(element.getAttribute('placeholder') ?? element.getAttribute('title') ?? element.textContent ?? '');
 }
 
+/** What a control says of itself besides its name: a description inside it (aria-describedby), which
+ * its token would otherwise hide, such as why a recipe in the list needs a look. */
+function ownDescription(element: HTMLElement): string {
+  const by = element.getAttribute('aria-describedby');
+  if (!by) return '';
+  const inside = by
+    .split(/\s+/)
+    .map((id) => document.getElementById(id))
+    .filter((found): found is HTMLElement => !!found && element.contains(found) && !hidden(found));
+  return squash(inside.map((found) => found.textContent ?? '').join(' '));
+}
+
 function states(element: HTMLElement): string {
   const found: string[] = [];
   if (element.matches(':disabled')) found.push('disabled');
@@ -135,7 +147,8 @@ export function describeScreen(root: Element = document.body, { secrets = false 
       const parent = node.parentElement;
       const alone = parent && (GROUPS[parent.tagName] || ROLES.has(parent.getAttribute('role') ?? ''));
       if (alone) flush();
-      line += ` ${token} `;
+      const described = ownDescription(node);
+      line += ` ${token}${described ? ` — ${described}` : ''} `;
       if (alone) flush();
       return;
     }

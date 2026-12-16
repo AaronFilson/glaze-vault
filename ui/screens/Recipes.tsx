@@ -29,7 +29,7 @@ import { newMix, sameMix, type Mix, type MixContent } from '../mix';
 import { offered } from '../phone';
 import { priceListFor, type PricesContent } from '../prices';
 import { printOut } from '../printing';
-import { needsALook, notesOf, recipeNotes, sheetHazards } from '../recipeNotes';
+import { lookReasons, notesOf, recipeNotes, sheetHazards } from '../recipeNotes';
 import { byCollection, canEdit, defaultCollection, editableCollections, may, onlyWeighs } from '../team';
 import { Icon } from '../Icon';
 import { DRAFT_DELAY_MS, followed, useDraftSync } from '../useDraftSync';
@@ -306,18 +306,18 @@ export function Recipes({
     () => analyse(shownRecipe.lines, library, { body: isBody(shownRecipe.type), additions }),
     [shownRecipe.lines, shownRecipe.type, library, additions]
   );
-  // What needs a look (ADR 41): in the recipe shown, and which of the recipes in the list, among
+  // What needs a look (ADR 41): in the recipe shown, and which of the recipes in the list and why, among
   // those whose chemistry the person reads.
   const notes = useMemo(() => recipeNotes(shownRecipe, library, analysis), [shownRecipe, library, analysis]);
-  const needsLook = useMemo(
-    () =>
-      new Set(
-        recipes
-          .filter((r) => may(access, r.collectionId, 'chemistry') && needsALook(notesOf(r.content, library, additions)))
-          .map((r) => r.recordId)
-      ),
-    [recipes, access, library, additions]
-  );
+  const needsLook = useMemo(() => {
+    const reasons = new Map<string, string[]>();
+    for (const r of recipes) {
+      if (!may(access, r.collectionId, 'chemistry')) continue;
+      const why = lookReasons(notesOf(r.content, library, additions));
+      if (why.length) reasons.set(r.recordId, why);
+    }
+    return reasons;
+  }, [recipes, access, library, additions]);
 
   const lockBySelf = async (reason: 'idle' | 'away') => {
     try {

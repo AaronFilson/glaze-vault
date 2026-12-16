@@ -267,7 +267,7 @@ export const bodiesFiringsAndToolsScenarios: Scenario[] = [
     }
   },
   {
-    name: 'See what needs a look: a material no longer made, a glaze stated at another cone, and lead',
+    name: 'See what needs a look, and why in the list: a material no longer made, a glaze stated at another cone, and lead',
     async run(app) {
       await app.run(
         'click "Leach 4321"',
@@ -298,6 +298,8 @@ export const bodiesFiringsAndToolsScenarios: Scenario[] = [
         ...recipeLines([['Silica', '100']]),
         'click "Save"',
         'expect "revision 1"',
+        'expect "[button \\"Low clear\\"] — Looks cooler than its cone"',
+        'expect "[button \\"Old majolica\\"] — Lead"',
         'check /^Needs a look/',
         'expect "[button \\"Low clear\\""',
         'expect "[button \\"Old majolica\\""',

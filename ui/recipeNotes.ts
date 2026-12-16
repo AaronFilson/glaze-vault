@@ -224,16 +224,22 @@ export function notesOf(content: RecipeContent, library: MaterialLibrary, additi
   return recipeNotes(content, library, analysis);
 }
 
-/** Whether a recipe is one to look at: an old material, lead or barium, or chemistry that looks like
- * another firing. A range leaning to one end, or a glaze not judged, is not. */
+/** Why a recipe is one to look at, in a few words each for its entry in the list: lead and barium
+ * first, so a cut-short line still shows them, then chemistry that looks like another firing, then
+ * each old material by name. A range leaning to one end, or a glaze not judged, is no reason. */
+export function lookReasons(notes: RecipeNotes): string[] {
+  return [
+    ...(notes.lead ? ['Lead'] : []),
+    ...(notes.barium ? ['Barium'] : []),
+    ...(notes.cone?.verdict === 'cooler' ? ['Looks cooler than its cone'] : []),
+    ...(notes.cone?.verdict === 'hotter' ? ['Looks hotter than its cone'] : []),
+    ...notes.old.map((old) => old.material)
+  ];
+}
+
+/** Whether a recipe is one to look at: there is a reason (lookReasons). */
 export function needsALook(notes: RecipeNotes): boolean {
-  return (
-    notes.old.length > 0 ||
-    !!notes.lead ||
-    !!notes.barium ||
-    notes.cone?.verdict === 'cooler' ||
-    notes.cone?.verdict === 'hotter'
-  );
+  return lookReasons(notes).length > 0;
 }
 
 /** Barium counts on a batch sheet from a material that is at least this much barium oxide: a trace in a

@@ -5,6 +5,7 @@ import {
   coneWords,
   hazardWords,
   leadNote,
+  lookReasons,
   marketsWords,
   needsALook,
   notesOf,
@@ -194,5 +195,20 @@ describe('needs a look', () => {
   it('does not count a range leaning to one end, or a glaze it cannot judge', () => {
     expect(needsALook({ ...none, cone: { verdict: 'closer', sentences: [] } })).toBe(false);
     expect(needsALook({ ...none, cone: { verdict: 'skipped', sentences: [] } })).toBe(false);
+  });
+
+  it('gives the reasons for the list, lead and barium first and old materials by name last', () => {
+    expect(lookReasons(none)).toEqual([]);
+    const old = (material: string) => ({ material, status: 'discontinued' as const, substitutes: [] });
+    expect(
+      lookReasons({
+        old: [old('Custer Spar'), old('EPK Kaolin')],
+        lead: { unity: 0.2, percent: 10 },
+        barium: { unity: 0.2, likely: false },
+        cone: { verdict: 'cooler', sentences: [] }
+      })
+    ).toEqual(['Lead', 'Barium', 'Looks cooler than its cone', 'Custer Spar', 'EPK Kaolin']);
+    expect(lookReasons({ ...none, cone: { verdict: 'hotter', sentences: [] } })).toEqual(['Looks hotter than its cone']);
+    expect(lookReasons({ ...none, cone: { verdict: 'closer', sentences: [] } })).toEqual([]);
   });
 });

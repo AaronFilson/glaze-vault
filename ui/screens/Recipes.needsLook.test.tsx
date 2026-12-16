@@ -54,6 +54,17 @@ describe('what needs a look (ADR 41)', () => {
     expect(within(list).getByRole('button', { name: 'Shino' })).toBeTruthy();
   });
 
+  it('says on each entry in the list why it needs a look, read out with its name', async () => {
+    fakeCore({ recipes: [shino, tenmoku, lowFire, majolica] });
+    show();
+    await screen.findByRole('button', { name: 'Shino' });
+    const list = screen.getByRole('navigation', { name: 'Recipes' });
+    expect(within(list).getByRole('button', { name: 'Tenmoku', description: 'Custer Spar' })).toBeTruthy();
+    expect(within(list).getByRole('button', { name: 'Low Clear', description: 'Looks cooler than its cone' })).toBeTruthy();
+    expect(within(list).getByRole('button', { name: 'Old Majolica', description: 'Lead' })).toBeTruthy();
+    expect(within(list).getByRole('button', { name: 'Shino', description: '' })).toBeTruthy();
+  });
+
   it('names a material no longer made under the lines, with what is used in its place', async () => {
     fakeCore({ recipes: [shino, tenmoku] });
     show();
