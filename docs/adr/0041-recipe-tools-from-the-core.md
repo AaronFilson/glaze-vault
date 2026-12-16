@@ -2,7 +2,7 @@
 
 Proposed, 2026-12-14, with [the recipe tools plan](../plans/recipe-tools.md); its decisions as
 Aaron answered the plan's questions on 2026-12-16. Adds to [ADR 15](0015-chemistry-tools.md) and
-[ADR 12](0012-teams-on-one-computer.md).
+[ADR 12](0012-teams-on-one-computer.md). Stage 1, what needs a look, built 2026-12-16.
 
 ## Context
 
@@ -29,18 +29,30 @@ wrong cone. Glazecalc answers them for one recipe on a page.
   `leadFreeBases`, `replaceLead`), the cone check (`coneFit`) and solving (`solveTarget`) are
   called with the vault's host (`ui/chemistryHost.ts`) and worded with the catalog's English, so a
   recipe gets the same answer here as in Glazecalc.
-- **What needs a look is shown first.** A recipe line whose material is not current says so, with
-  the year and what replaces it; the formula panel says "Contains lead" or "Contains barium" as
-  Glazecalc does, and when a glaze's chemistry looks like another firing than its cone field
-  (read with the catalog's firing reader), says that in one line under the unity formula, as a
-  guide and not a test; `coneFit` judges glazes only and says why it skips lead, lithium, zinc
-  and ash glazes. The recipe list has a **Needs a look** filter for recipes with any of these,
-  the cone note included.
-- **Batch sheets carry lead and barium** (adds to ADR 12). A sheet made from a revision with lead
-  or barium says "Contains lead" or "Contains barium" for whoever weighs it out, without naming
-  the line. The app works it out from the revision when the sheet is made or saved and keeps it
-  in the sheet, since a batch operator cannot open the recipe. It says no more about the recipe
-  than that.
+- **What needs a look is shown first.** Under a recipe's lines, each material the catalog lists
+  as discontinued, scarce or historical says so, with the year, and every current substitute its
+  record names, with where it is sold and whether it is like for like (the core's `likeForLike`);
+  a person's own material of that name is theirs, and nothing is said of it. The formula panel
+  says "Contains lead" (a material with lead, with an amount, additions included) or "Contains
+  barium" (a glaze past 0.10 BaO, the core's `bariumIn`) in Glazecalc's words. When a glaze's
+  chemistry looks like another firing than its cone field (read as `cone` and the field with the
+  catalog's `readFiring`; the atmosphere's salt or soda, wood or raku as the firing's process),
+  one line under the unity formula says so, "A guide, not a test", with the figures and what to
+  expect under **Why**; a range that leans to one end says so too. `coneFit` judges glazes only,
+  and a quieter line says why it skips lead, lithium, zinc, ash and process glazes. The recipe
+  list has a **Needs a look** filter: an old material, lead, barium, or chemistry that looks
+  cooler or hotter than the cone. The notes print under the recipe's formula. The core's message
+  codes are put in English in the vault (`ui/recipeNotes.ts`), as Glazecalc words them; the
+  catalog's English covers the chemistry's warnings, not the recipe tools'.
+- **Batch sheets carry lead and barium** (adds to ADR 12). A sheet made from a revision with a
+  lead material, or a material at least 1% barium oxide, with an amount, says "Contains lead" or
+  "Contains barium" for whoever weighs it out, with how to handle the powder (a respirator and
+  gloves, clean up wet, no eating, drinking or smoking there), on screen and on paper, without
+  naming the line. It is about the powders, so it holds for a body as for a glaze, and a trace of
+  barium in a feldspar's analysis does not count. The app works it out from the revision when
+  the sheet is made or saved and keeps it in the sheet, since a batch operator cannot open the
+  recipe. It says no more about the recipe than that. A sheet saved before has none; whoever may
+  change sheets sees it marked in the list until it is saved again.
 - **No region setting.** Every substitute and lead-free frit offered is labelled with where the
   catalog says it is sold, and the person chooses; the core is called with no region, so it
   offers every region's. The person's own materials are offered before the catalog's.
@@ -59,9 +71,9 @@ wrong cone. Glazecalc answers them for one recipe on a page.
 - **What is on hand is a record of a new kind** (stage 4), kept per collection like price lists
   and shared the same way; a role may be given the right to change it as with any kind
   ([ADR 4](0004-roles-and-collections.md)). A schema change.
-- **Batch sheets say when their recipe has moved on** (adds to ADR 12): a sheet made from an
-  older revision says which, and which the recipe is at now, to those who may change sheets. A
-  swap never changes a sheet.
+- **Batch sheets say when their recipe has moved on** (adds to ADR 12, where the recipe already
+  said so): a sheet made from an older revision says which, and which the recipe is at now, to
+  those who may change sheets, in the sheets list and on the sheet. A swap never changes a sheet.
 - **Roles:** every tool needs "read chemistry" on the recipe's collection, and saving needs the
   right to change recipes there, as Fit does.
 
@@ -83,3 +95,6 @@ wrong cone. Glazecalc answers them for one recipe on a page.
 - A swap across the vault saves many revisions at once; on a host they sync like any edits, and
   a recipe changed elsewhere meanwhile forks as ADR 17 has it.
 - The lead, barium and cone notes are not safety tests, and say so.
+- The catalog lists EPK Kaolin as scarce since 2025, and most US glazes use it, so in a US works
+  most recipes need a look until their kaolin is swapped or the person keeps EPK as a material
+  of their own.

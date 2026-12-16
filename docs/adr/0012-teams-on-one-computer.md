@@ -86,6 +86,10 @@ decides the steps people take and what is built first.
   signing key, so signatures there show little; with a host, the host checks each signature
   against keys the organization has signed, and keeps the log where a member cannot rewrite it.
   Both need the same organization-signed keys, so they are built with it.
+- Added after ([ADR 41](0041-recipe-tools-from-the-core.md)): a batch sheet says "Contains lead"
+  or "Contains barium" for whoever weighs it out, worked out when it is made and kept in it,
+  without naming the line; and whoever may change sheets sees, in the sheets list and on the
+  sheet, one whose recipe has moved on or that was made before sheets said what they contain.
 
 ## Consequences
 

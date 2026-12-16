@@ -80,6 +80,11 @@ type, in their name, details, tags, materials or notes: `celadon production`, `r
 `^6` or `cone6` for cone 6. **Sort by** orders the list by when each recipe last changed, by
 name, or by cone, from the coolest; recipes with no cone come last.
 
+**Needs a look**, under them, shows only the recipes with something in
+[What needs a look](#what-needs-a-look): a material no longer made or hard to get, lead or barium,
+or chemistry that looks like another firing than the recipe's cone. It counts them, and is there
+only while some recipe has something.
+
 ### Materials
 
 The list has Glazecalc's standard catalog: 184 materials from manufacturers' data sheets and
@@ -123,6 +128,29 @@ chosen.
 Warnings, such as a material's analysis that does not add up to 100%, are listed below. A
 material Glaze Vault does not know is named in red instead of a formula. A material with no
 oxides, such as CMC gum or a stain with no analysis, is left out of the formula, with a note.
+
+### What needs a look
+
+Glaze Vault reads each recipe against Glazecalc's catalog and says, as Glazecalc does, what may
+need a second look. Nothing here changes a recipe.
+
+- **A material no longer made, or hard to get.** Under the lines, a material the catalog lists as
+  discontinued, scarce or historical says so, with the year: *Custer Spar has not been made since
+  2023*. Below it, what is used in its place now, where each is sold (*the US*, *the UK*, *the EU*,
+  *Australia*…), and whether it takes the old one's place **gram for gram** or is **not like for
+  like**, so its amount has to be worked out again. A material of [your own](materials.md) with the
+  same name is yours, and nothing is said of it.
+- **Contains lead** and **Contains barium**, under the unity formula, with how much: lead whenever a
+  material with lead has an amount, barium in a glaze from 0.10 BaO. Only a laboratory leach test of
+  the fired piece can tell whether a glaze leaches; a calculation cannot.
+- **The cone.** For a glaze with a cone, one line under the unity formula says when its chemistry
+  looks like another firing: *This glaze's chemistry looks more like a low-fire glaze than one for
+  cone 6.* **Why** gives the boron, silica and alumina it rests on, and what to expect at that
+  firing. It is a guide, not a test: if the glaze has fired well for you at that cone, trust your
+  tiles. Lead, lithium, zinc and ash glazes, and those for raku, salt or soda and wood firings, are
+  not judged, and a quieter line says why.
+
+These print with the recipe, under its formula.
 
 ### Additions in the unity formula
 

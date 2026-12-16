@@ -109,6 +109,13 @@ for one material: Glaze Vault says so if you give one code to two.
 When you change the recipe, the sheet stays as it was, and the recipe says *Its batch sheet was
 made from revision …*. Choose **Batch sheet…** again to bring it up to date.
 
+A sheet made from a recipe with lead, or with a material that is at least 1% barium oxide, says
+**Contains lead** or **Contains barium** at the top, on screen and on paper, with how to weigh it
+safely. It does not say which line. A sheet made before sheets said so does not, and whoever may
+change it sees *Does not say what it contains* in the list until it is saved again from its recipe.
+They also see a sheet whose recipe has changed since, marked *Its recipe has changed*, with which
+revision it was made from.
+
 **Batch sheets**, at the top, lists the sheets you can open. Choose one, type the batch size, and
 **Print** it, with its running totals and a place to sign. Someone who is a batch operator in
 every shared collection they have starts there.

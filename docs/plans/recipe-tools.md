@@ -1,7 +1,7 @@
 # Plan: Glazecalc's recipe tools in the vault
 
 Proposed 2026-12-14; Aaron answered [section 6](#6-aarons-answers) on 2026-12-16: all six stages.
-The decisions are [ADR 41](../adr/0041-recipe-tools-from-the-core.md).
+The decisions are [ADR 41](../adr/0041-recipe-tools-from-the-core.md). Stage 1 built 2026-12-16.
 
 ## 1. Why
 
@@ -48,9 +48,10 @@ Glazecalc's tools work on the one recipe open in the page. In the vault they als
   vault-wide list shows only the recipes the person may read with chemistry; a batch operator
   never sees any of it.
 - **Keep batch sheets honest.** A sheet is made from one revision of a recipe and keeps its codes
-  ([ADR 12](../adr/0012-teams-on-one-computer.md)). Today nothing says when the recipe has moved
-  on. Once a swap can change many recipes at once, a sheet made from an older revision needs to
-  say so to whoever manages sheets, who makes it again; sheets are never changed by a swap. And a
+  ([ADR 12](../adr/0012-teams-on-one-computer.md)). The recipe says when its sheet is behind, but
+  the sheets list does not. Once a swap can change many recipes at once, a sheet made from an
+  older revision needs to say so there too, to whoever manages sheets, who makes it again; sheets
+  are never changed by a swap. And a
   batch operator sees only codes, so a sheet from a recipe with lead or barium needs to say so
   itself, for the person weighing out the powder.
 - **Buy locally.** The catalog's substitutes are regional: Custer Spar's are G-200 EU and Mahavir
@@ -67,7 +68,7 @@ Sizes as in the phase 2 plan: S under 500 lines changed, M 500 to 1,500, L 1,500
 
 | # | Stage | Contents | Useful on its own | Size |
 | --- | --- | --- | --- | --- |
-| 1 | **What needs looking at** | On a recipe: a note on each line whose material is discontinued, scarce or historical, with the year and what replaces it (`modernMaterials`' swaps, like for like or not); "Contains lead" and "Contains barium" under the unity formula, with Glazecalc's words; a cone note when the chemistry looks like another firing than the recipe's cone (`coneFit`, glazes only, read from the cone field with the catalog's firing reader, always "a guide, not a test"). Across the vault: a **Needs a look** filter in the recipe list for recipes with any of these. On a batch sheet: **Made from revision 3; the recipe is at revision 5**, for those who manage sheets; and "Contains lead" or "Contains barium" for whoever weighs it out, without naming the line, worked out from the revision when the sheet is made or saved and kept in the sheet (sheets made before say it once saved again, and the sheets list says which those are to whoever manages sheets). | Every recipe at risk is found, before anything is changed. | M |
+| 1 | **What needs looking at** | On a recipe: a note on each line whose material is discontinued, scarce or historical, with the year and every current substitute its record names, with where each is sold, like for like or not (`likeForLike`); "Contains lead" and "Contains barium" under the unity formula, with Glazecalc's words; a cone note when the chemistry looks like another firing than the recipe's cone (`coneFit`, glazes only, read from the cone field with the catalog's firing reader, always "a guide, not a test"). Across the vault: a **Needs a look** filter in the recipe list for recipes with any of these. On a batch sheet: **Made from revision 3; the recipe is at revision 5**, for those who manage sheets; and "Contains lead" or "Contains barium" for whoever weighs it out, without naming the line, worked out from the revision when the sheet is made or saved and kept in the sheet (sheets made before say it once saved again, and the sheets list says which those are to whoever manages sheets). | Every recipe at risk is found, before anything is changed. | M |
 | 2 | **Swapping in one recipe** | A **Swap materials** panel beside Fit: the swaps the catalog gives (choosing among a material's substitutes, each labelled with where it is sold), or any material swapped for any other, the person's own included; **Suggest amounts** (`planSuggestion`, then `suggestAmounts` in the worker) asks first about each oxide that comes out short, offering up to three materials, and shows the result as Compare does, with the core's report (what each material does), cautions (limits newly crossed, small amounts) and the list of changes. Into the editor or saved as a new recipe, as Fit's results are. | Custer is gone: this recipe works again. | M |
 | 3 | **Swapping across the vault** | From a material (Materials, or a catalog material by name): **Recipes that use it**, each with its suggested amounts worked out in turn; the person answers any shortfall question (a recipe whose question is left unanswered is left out), may look at any result, and saves them all in one step, each as a new revision of its recipe. A summary at the end names the recipes changed, those left out, and the batch sheets now behind. The same flow for a new lot: swap the old lot's material for the new one. | A discontinued material or a new lot handled for the whole works in one sitting. | M |
 | 4 | **Match with what I have** | **On hand**, a record of a new kind kept per collection and shared as price lists are (a schema change), and `matchFromShelf` on a recipe: made again from only those materials, as few as come near, raw clay held as Glazecalc holds it. Shown and kept as stage 2's results are. | Recipes from another works, or a book, made with the shop's own materials. | M |
