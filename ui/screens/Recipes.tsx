@@ -29,6 +29,7 @@ import { newMix, sameMix, type Mix, type MixContent } from '../mix';
 import { offered } from '../phone';
 import { priceListFor, type PricesContent } from '../prices';
 import { printOut } from '../printing';
+import { needsALook, notesOf, recipeNotes, sheetHazards } from '../recipeNotes';
 import { byCollection, canEdit, defaultCollection, editableCollections, may, onlyWeighs } from '../team';
 import { Icon } from '../Icon';
 import { DRAFT_DELAY_MS, followed, useDraftSync } from '../useDraftSync';
@@ -304,6 +305,18 @@ export function Recipes({
   const analysis = useMemo(
     () => analyse(shownRecipe.lines, library, { body: isBody(shownRecipe.type), additions }),
     [shownRecipe.lines, shownRecipe.type, library, additions]
+  );
+  // What needs a look (ADR 41): in the recipe shown, and which of the recipes in the list, among
+  // those whose chemistry the person reads.
+  const notes = useMemo(() => recipeNotes(shownRecipe, library, analysis), [shownRecipe, library, analysis]);
+  const needsLook = useMemo(
+    () =>
+      new Set(
+        recipes
+          .filter((r) => may(access, r.collectionId, 'chemistry') && needsALook(notesOf(r.content, library, additions)))
+          .map((r) => r.recordId)
+      ),
+    [recipes, access, library, additions]
   );
 
   const lockBySelf = async (reason: 'idle' | 'away') => {
@@ -928,6 +941,8 @@ export function Recipes({
           sheets={sheets}
           access={access}
           names={names}
+          recipes={recipes}
+          library={library}
           current={sheet}
           onOpen={setSheet}
           mixCount={sheet ? mixes.filter((m) => m.content.sheet === sheet.recordId).length : 0}
@@ -1049,6 +1064,8 @@ export function Recipes({
           groups={team && access ? byCollection(recipes, access, names) : undefined}
           newIn={picker || undefined}
           withoutChemistry={!chemistry}
+          notes={notes}
+          needsLook={needsLook}
           limits={
             <>
               <CostLine lines={shownRecipe.lines} list={prices} />
@@ -1098,6 +1115,7 @@ export function Recipes({
                   recipe={recipe}
                   recipes={recipes}
                   sheets={sheets}
+                  library={library}
                   making={makingSheet}
                   onMaking={setMakingSheet}
                   onSaved={(saved) => {
@@ -1131,7 +1149,15 @@ export function Recipes({
       )}
 
       {view === 'blend' || view === 'fit' || view === 'mixes' ? null : view === 'batches' && sheet ? (
-        <PrintView job={printJob} content={sheet.content} saved={sheet} changed={false} analysis={null} sheet />
+        <PrintView
+          job={printJob}
+          content={sheet.content}
+          saved={sheet}
+          changed={false}
+          analysis={null}
+          sheet
+          hazards={sheet.content.contains ?? []}
+        />
       ) : (
         <PrintView
           job={printJob}
@@ -1139,6 +1165,8 @@ export function Recipes({
           saved={recipe.viewing ?? recipe.current}
           changed={!recipe.viewing && recipe.changed}
           analysis={analysis}
+          notes={notes}
+          hazards={sheetHazards(shownRecipe.lines, library)}
           prices={prices}
           own={library.own}
         />

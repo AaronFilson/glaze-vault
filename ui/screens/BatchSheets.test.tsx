@@ -4,6 +4,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { describe, expect, it, vi } from 'vitest';
 import type { Access, RecipeHead } from '../api';
 import type { BatchSheet } from '../batch';
+import { STANDARD_LIBRARY } from '../chemistry';
 import { BatchSheetForm, BatchSheets } from './BatchSheets';
 
 const ALL = ['recipe', 'material', 'batch', 'firing', 'mix', 'limits', 'prices'] as const;
@@ -163,6 +164,72 @@ describe('BatchSheets viewer decision trees', () => {
   });
 });
 
+describe('what a sheet tells whoever weighs it out, and whoever manages it (ADR 41)', () => {
+  const leadGlaze: RecipeHead = {
+    recordId: 'r1',
+    revisionId: 'r1-v3',
+    number: 3,
+    savedAt: 0,
+    collectionId: 'shared',
+    content: {
+      name: 'Old Majolica',
+      notes: '',
+      lines: [
+        { material: 'Lead Bisilicate Frit (Potclays 2261)', amount: '70' },
+        { material: 'Silica', amount: '30' }
+      ]
+    }
+  };
+  const view = (access: Access, shown: BatchSheet, recipes: RecipeHead[] = [leadGlaze]) =>
+    render(
+      <BatchSheets
+        sheets={[shown]}
+        access={access}
+        names={{}}
+        recipes={recipes}
+        library={STANDARD_LIBRARY}
+        current={shown}
+        onOpen={() => {}}
+        mixCount={0}
+        onMixes={() => {}}
+        onPrint={() => {}}
+        onDeleted={() => {}}
+        onSaved={() => {}}
+      />
+    );
+
+  it('says lead is in it, without saying which line, to a batch operator', () => {
+    view(NO_PRINT_OPERATOR, { ...sheet, content: { ...sheet.content, recipeNumber: 3, contains: ['lead'] } }, []);
+    const note = screen.getByRole('note');
+    expect(note.textContent).toContain('Contains lead:');
+    expect(note.textContent).toContain('respirator');
+    expect(note.textContent).not.toContain('C-101');
+    expect(screen.queryByText(/made before sheets said so/)).toBeNull();
+  });
+
+  it('tells whoever manages sheets of one made before sheets said what it contains, and of one behind', () => {
+    const old = { ...sheet, content: { ...sheet.content, recipeNumber: 3 } };
+    const { unmount } = view(FORMULATOR, old);
+    expect(screen.getByText(/Its recipe has lead or barium, which this sheet does not tell/)).toBeTruthy();
+    expect(screen.getByText('Does not say what it contains')).toBeTruthy();
+    expect(screen.queryByRole('note')).toBeNull();
+    unmount();
+
+    // Saved since, from revision 1 of a recipe now at 3: it says lead, and that it is behind.
+    view(FORMULATOR, { ...sheet, content: { ...sheet.content, contains: ['lead'] } });
+    expect(screen.getByText(/Made from revision 1 of its recipe, which is at revision 3/)).toBeTruthy();
+    expect(screen.getByText('Its recipe has changed')).toBeTruthy();
+    expect(screen.queryByText(/made before sheets said so/)).toBeNull();
+  });
+
+  it('says nothing of a sheet’s recipe to a batch operator', () => {
+    view(NO_PRINT_OPERATOR, { ...sheet, content: { ...sheet.content, recipeNumber: 1 } });
+    expect(screen.queryByText(/made before sheets said so/)).toBeNull();
+    expect(screen.queryByText(/Made from revision/)).toBeNull();
+    expect(screen.queryByText('Its recipe has changed')).toBeNull();
+  });
+});
+
 describe('BatchSheetForm decision trees', () => {
   const r1Old: RecipeHead = {
     recordId: 'r1',
@@ -202,6 +269,7 @@ describe('BatchSheetForm decision trees', () => {
         sheet={sheet}
         sheets={[sheet]}
         recipes={[r1Current]}
+        library={STANDARD_LIBRARY}
         onSaved={onSaved}
         onCancel={onCancel}
       />
@@ -226,7 +294,9 @@ describe('BatchSheetForm decision trees', () => {
     await waitFor(() => expect(onSaved).toHaveBeenCalledTimes(1));
     expect(calls.find(([c]) => c === 'save_record')?.[1]).toMatchObject({
       kind: 'batch',
-      parent: 's1-v1'
+      parent: 's1-v1',
+      // Custer Spar, Silica and Whiting: nothing for whoever weighs it out to take care over.
+      content: { contains: [] }
     });
 
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));

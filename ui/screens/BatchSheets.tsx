@@ -13,19 +13,41 @@ import {
   type BatchUnit,
   type CodePair
 } from '../batch';
-import { amountOf, sameName } from '../chemistry';
+import { amountOf, sameName, type MaterialLibrary } from '../chemistry';
 import { Icon } from '../Icon';
+import { listOf, sheetHazards } from '../recipeNotes';
 import { byCollection, canEdit, may } from '../team';
 import { ConfirmNotice } from './Deleted';
 import { ForkChoice } from './ForkChoice';
 import { CheckoutBar } from './CheckoutBar';
-import { BatchTable } from './PrintView';
+import { BatchTable, HazardNote } from './PrintView';
+
+/**
+ * What someone who may change a sheet should know of it (ADR 41): the recipe has moved on since it was
+ * made, or it was made before sheets said what has lead or barium and its recipe has some. Nothing when
+ * the recipe cannot be read here, or for anyone else.
+ */
+export function sheetNeeds(
+  sheet: BatchSheet,
+  recipes: RecipeHead[],
+  library: MaterialLibrary
+): { behind: { made: number; now: number } | null; unsaid: boolean } {
+  const recipe = recipes.find((r) => r.recordId === sheet.content.recipe);
+  const made = sheet.content.recipeNumber;
+  if (!recipe) return { behind: null, unsaid: false };
+  return {
+    behind: made !== null && recipe.number !== made ? { made, now: recipe.number } : null,
+    unsaid: !sheet.content.contains && sheetHazards(recipe.content.lines, library).length > 0
+  };
+}
 
 /** The batch sheets this person can open, one at a time, at the size they weigh. */
 export function BatchSheets({
   sheets,
   access,
   names,
+  recipes = [],
+  library,
   current,
   onOpen,
   mixCount,
@@ -37,6 +59,9 @@ export function BatchSheets({
   sheets: BatchSheet[];
   access: Access;
   names: Record<string, string>;
+  /** The recipes the sheets were made from, as far as this person may read them. */
+  recipes?: RecipeHead[];
+  library?: MaterialLibrary;
   current: BatchSheet | null;
   onOpen: (sheet: BatchSheet) => void;
   /** How many mixes the open sheet has. */
@@ -54,6 +79,9 @@ export function BatchSheets({
   const [error, setError] = useState('');
   const amount = amountOf(size);
   const ready = Number.isFinite(amount) && amount > 0;
+  const needs = (sheet: BatchSheet) =>
+    library && canEdit(access, sheet.collectionId, 'batch') ? sheetNeeds(sheet, recipes, library) : null;
+  const shownNeeds = current ? needs(current) : null;
 
   const remove = async () => {
     setConfirming(false);
@@ -78,24 +106,35 @@ export function BatchSheets({
                 {group.label}
               </h2>
               <ul className="list">
-                {group.items.map((sheet) => (
-                  <li key={sheet.recordId}>
-                    <button
-                      type="button"
-                      aria-current={sheet.recordId === current?.recordId}
-                      onClick={() => {
-                        setError('');
-                        setConfirming(false);
-                        onOpen(sheet);
-                      }}
-                    >
-                      <span className="entry-icon" aria-hidden="true">
-                        <Icon name="clipboard" size={15} />
-                      </span>
-                      <span className="entry-name">{sheet.content.name || 'Untitled'}</span>
-                    </button>
-                  </li>
-                ))}
+                {group.items.map((sheet) => {
+                  const need = needs(sheet);
+                  const toUpdate = !!need && (!!need.behind || need.unsaid);
+                  return (
+                    <li key={sheet.recordId}>
+                      <button
+                        type="button"
+                        aria-current={sheet.recordId === current?.recordId}
+                        onClick={() => {
+                          setError('');
+                          setConfirming(false);
+                          onOpen(sheet);
+                        }}
+                      >
+                        <span className="entry-icon" aria-hidden="true">
+                          <Icon name="clipboard" size={15} />
+                        </span>
+                        <span className="entry">
+                          <span className="entry-name">{sheet.content.name || 'Untitled'}</span>
+                          {toUpdate && (
+                            <span className="entry-meta warn">
+                              {need.unsaid ? 'Does not say what it contains' : 'Its recipe has changed'}
+                            </span>
+                          )}
+                        </span>
+                      </button>
+                    </li>
+                  );
+                })}
               </ul>
             </section>
           ))
@@ -120,6 +159,19 @@ export function BatchSheets({
             </span>
             <h1>{current.content.name || 'Untitled'}</h1>
             <p className="hint">Saved {new Date(current.savedAt).toLocaleString()}</p>
+            {shownNeeds?.unsaid && (
+              <p className="notice warning">
+                Its recipe has lead or barium, which this sheet does not tell whoever weighs it out: it was made before
+                sheets said so. Update it from the recipe: Batch sheet…, below the recipe.
+              </p>
+            )}
+            {shownNeeds?.behind && (
+              <p className="notice">
+                Made from revision {shownNeeds.behind.made} of its recipe, which is at revision {shownNeeds.behind.now}{' '}
+                now. Update it from the recipe to weigh the newest: Batch sheet…, below the recipe.
+              </p>
+            )}
+            {!!current.content.contains?.length && <HazardNote hazards={current.content.contains} />}
             <ForkChoice
               kind="batch"
               head={current}
@@ -199,10 +251,13 @@ export function BatchSheetForm({
   sheet,
   sheets,
   recipes,
+  library,
   onSaved,
   onCancel
 }: {
   recipe: RecipeHead;
+  /** For what the sheet tells whoever weighs it out: lead or barium. */
+  library: MaterialLibrary;
   /** The recipe's sheet, if it has one. */
   sheet: BatchSheet | null;
   sheets: BatchSheet[];
@@ -211,6 +266,7 @@ export function BatchSheetForm({
   onCancel: () => void;
 }) {
   const materials = usableLines(recipe.content.lines).map((line) => line.material);
+  const hazards = sheetHazards(recipe.content.lines, library);
   const [known, setKnown] = useState<CodePair[] | null>(null);
   const [codes, setCodes] = useState<string[]>(() => materials.map(() => ''));
   const [name, setName] = useState(sheet?.content.name ?? recipe.content.name);
@@ -256,7 +312,13 @@ export function BatchSheetForm({
     setSaving(true);
     setError('');
     try {
-      const content = sheetFrom(recipe, codes, name.trim() || recipe.content.name, notes);
+      const content = sheetFrom(
+        recipe,
+        codes,
+        name.trim() || recipe.content.name,
+        notes,
+        hazards
+      );
       const saved = sheet
         ? await api.saveRecord('batch', sheet.revisionId, content)
         : await api.saveRecord('batch', null, content, recipe.collectionId ?? null);
@@ -276,6 +338,12 @@ export function BatchSheetForm({
           A batch operator sees the sheet with these codes instead of the materials, and none of the chemistry. They
           still see the amounts.
         </p>
+        {hazards.length > 0 && (
+          <p className="hint">
+            It will say it contains {listOf(hazards)}, without saying which line, so whoever weighs it out can take
+            care.
+          </p>
+        )}
         <label htmlFor="sheet-name">Name on the sheet</label>
         <input id="sheet-name" value={name} onChange={(e) => setName(e.target.value)} />
         <table className="lines">

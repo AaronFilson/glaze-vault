@@ -4,6 +4,7 @@ import { BATCH_UNITS, baseOf, formatWeight, scaleBatch, usableLines, type BatchU
 import type { Analysis, MaterialContent, RecipeContent } from '../chemistry';
 import { batchCosts, money, type PricesContent } from '../prices';
 import { describeDetails } from '../recipeFields';
+import { hazardWords, listOf, type Hazard, type RecipeNotes } from '../recipeNotes';
 import { AnalysisPanel } from './AnalysisPanel';
 
 export type PrintJob = { kind: 'recipe' } | { kind: 'batch'; size: number; unit: BatchUnit };
@@ -17,6 +18,8 @@ export function PrintView({
   changed,
   analysis,
   sheet = false,
+  notes = null,
+  hazards = [],
   prices = null,
   own = []
 }: {
@@ -27,6 +30,10 @@ export function PrintView({
   analysis: Analysis;
   /** A batch sheet, whose materials are codes. */
   sheet?: boolean;
+  /** Lead, barium and the cone check, under the printed formula. */
+  notes?: RecipeNotes | null;
+  /** On a printed batch: what whoever weighs it out is told (ADR 41). */
+  hazards?: Hazard[];
   /** For what a batch costs. */
   prices?: PricesContent | null;
   /** The person's materials, for what a body's are. */
@@ -67,9 +74,17 @@ export function PrintView({
       )}
       {job.kind === 'recipe' && analysis?.result && (
         <div className="paper-analysis">
-          <AnalysisPanel analysis={analysis} body={body} makeup={makeup} bodyClass={content.bodyClass} paper />
+          <AnalysisPanel
+            analysis={analysis}
+            body={body}
+            makeup={makeup}
+            bodyClass={content.bodyClass}
+            notes={notes}
+            paper
+          />
         </div>
       )}
+      {job.kind === 'batch' && hazards.length > 0 && <HazardNote hazards={hazards} />}
       {job.kind === 'batch' && body && (
         <p className="dust">
           <strong>Dust:</strong>{' '}
@@ -91,6 +106,16 @@ export function PrintView({
         </dl>
       )}
     </section>
+  );
+}
+
+/** What a batch sheet tells whoever weighs it out: lead or barium is in it, not which line. On paper and on
+ * screen. */
+export function HazardNote({ hazards }: { hazards: Hazard[] }) {
+  return (
+    <p className="dust hazard-note" role="note">
+      <strong>Contains {listOf(hazards)}:</strong> {hazardWords(hazards)}
+    </p>
   );
 }
 

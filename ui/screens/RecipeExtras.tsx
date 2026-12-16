@@ -1,12 +1,12 @@
 import { api, type Access, type Kind, type MaterialHead, type RecipeHead } from '../api';
 import type { BatchSheet } from '../batch';
-import { sameName, type MaterialContent, type RecipeContent } from '../chemistry';
+import { sameName, type MaterialContent, type MaterialLibrary, type RecipeContent } from '../chemistry';
 import { firingOf, newFiring, type Firing } from '../firing';
 import { mixOf, newMix, type Mix } from '../mix';
 import { Icon } from '../Icon';
 import { canEdit, may } from '../team';
 import type { Editor } from '../useEditor';
-import { BatchSheetForm } from './BatchSheets';
+import { BatchSheetForm, sheetNeeds } from './BatchSheets';
 import type { FiringEditing } from './FiringLog';
 import type { MixEditing } from './MixLog';
 import { MoveTo } from './Team';
@@ -18,6 +18,7 @@ export function RecipeBatchSheetSection({
   recipe,
   recipes,
   sheets,
+  library,
   making,
   onMaking,
   onSaved
@@ -27,6 +28,7 @@ export function RecipeBatchSheetSection({
   recipe: Editor<RecipeContent>;
   recipes: RecipeHead[];
   sheets: BatchSheet[];
+  library: MaterialLibrary;
   making: boolean;
   onMaking: (making: boolean) => void;
   onSaved: (saved: BatchSheet) => void;
@@ -42,16 +44,20 @@ export function RecipeBatchSheetSection({
         sheet={made}
         sheets={sheets}
         recipes={recipes}
+        library={library}
         onSaved={onSaved}
         onCancel={() => onMaking(false)}
       />
     );
   }
+  const needs = made && sheetNeeds(made, [current], library);
   const status = !made
     ? ''
-    : made.content.recipeNumber === current.number
-      ? 'Its batch sheet is up to date.'
-      : `Its batch sheet was made from revision ${made.content.recipeNumber}. Update it to weigh this one.`;
+    : needs?.behind
+      ? `Its batch sheet was made from revision ${made.content.recipeNumber}. Update it to weigh this one.`
+      : needs?.unsaid
+        ? 'Its batch sheet does not say this recipe has lead or barium: it was made before sheets said so. Update it.'
+        : 'Its batch sheet is up to date.';
   return (
     <div className="row">
       <button type="button" disabled={recipe.changed} onClick={() => onMaking(true)}>

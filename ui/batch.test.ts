@@ -61,18 +61,19 @@ describe('batch sheets', () => {
   const codes = ['M-104', 'M-200', 'M-310', 'M-401'];
 
   it('names the materials by their codes, and keeps out the notes', () => {
-    const sheet = sheetFrom(recipe, [...codes.slice(0, 3), ' M-401 '], 'Leach', 'Sieve 80 mesh');
+    const sheet = sheetFrom(recipe, [...codes.slice(0, 3), ' M-401 '], 'Leach', 'Sieve 80 mesh', ['lead']);
     expect(sheet).toEqual({
       name: 'Leach',
       notes: 'Sieve 80 mesh',
       lines: codes.map((code, i) => ({ material: code, amount: leach[i].amount })),
       recipe: 'leach',
-      recipeNumber: 2
+      recipeNumber: 2,
+      contains: ['lead']
     });
   });
 
   it('finds the codes already given, from sheets and the recipes they were made from', () => {
-    const sheet: BatchSheetContent = sheetFrom(recipe, codes, 'Leach', '');
+    const sheet: BatchSheetContent = sheetFrom(recipe, codes, 'Leach', '', []);
     const known = knownCodes([{ recipe: recipe.content, sheet }]);
     expect(known).toContainEqual({ material: 'Silica', code: 'M-200' });
     // A sheet that no longer lines up with its recipe tells nothing.
