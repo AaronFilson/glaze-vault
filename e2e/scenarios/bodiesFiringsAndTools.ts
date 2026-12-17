@@ -359,7 +359,7 @@ export const bodiesFiringsAndToolsScenarios: Scenario[] = [
   {
     name: 'Keep a list of what is on hand, and match a recipe with only those materials',
     async run(app) {
-      const add = (material: string) => [`type "Add a material" ${quote(material)}`, 'click "Add"'];
+      const add = (material: string) => [`type "Add a material" ${quote(material)}`, 'click "Add to the list"'];
       await app.run(
         'click "Settings"',
         ...add('Silica'),

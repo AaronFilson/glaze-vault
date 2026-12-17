@@ -143,7 +143,7 @@ describe('matching a recipe with what is on hand', () => {
     expect(select('On hand in').value).toBe('studio');
     expect(screen.queryByRole('button', { name: 'Take Silica off the list' })).toBeNull();
     fireEvent.change(screen.getByLabelText('Add a material'), { target: { value: 'Custer Spar' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Add' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add to the list' }));
     expect(select('How the match uses Custer Spar').value).toBe('may');
     expect(screen.getByText('You may not change this list: what you add here is for this match only.')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Save the list' })).toBeNull();
@@ -172,7 +172,7 @@ describe('the On hand list in Settings', () => {
     );
     expect(screen.getByText('Nothing on the list yet.')).toBeTruthy();
     fireEvent.change(screen.getByLabelText('Add a material'), { target: { value: 'Talc' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Add' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add to the list' }));
     fireEvent.click(screen.getByRole('button', { name: 'Add the materials your recipes use (3 not on it)' }));
     const listed = screen.getByRole('list', { name: 'On hand' });
     expect([...listed.children].map((li) => li.textContent)).toEqual([

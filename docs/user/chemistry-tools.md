@@ -162,7 +162,7 @@ works, made with what is on your own shelf.
 ### The On hand list
 
 **Settings** › **On hand** lists which materials you have, not how much. Type each under **Add a
-material** and **Add**, or choose **Add the materials your recipes use** and take off (×) those you
+material** and **Add to the list**, or choose **Add the materials your recipes use** and take off (×) those you
 do not have, then **Save On hand**. A material Glaze Vault does not know, or one that adds nothing
 once fired, such as CMC gum, can be on the list, but says so, and no match uses it.
 

@@ -251,7 +251,7 @@ export function AddOnHand({
       <input id={id} list={`${id}-materials`} value={adding} onChange={(e) => setAdding(e.target.value)} />
       <button type="submit" disabled={!adding.trim()}>
         <Icon name="plus" />
-        Add
+        Add to the list
       </button>
       <datalist id={`${id}-materials`}>
         {library.names.map(({ name }) => (
