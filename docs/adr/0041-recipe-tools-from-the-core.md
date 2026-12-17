@@ -3,7 +3,7 @@
 Proposed, 2026-12-14, with [the recipe tools plan](../plans/recipe-tools.md); its decisions as
 Aaron answered the plan's questions on 2026-12-16, and those stage 1 raised the same day. Adds to
 [ADR 15](0015-chemistry-tools.md) and [ADR 12](0012-teams-on-one-computer.md). Stage 1, what needs
-a look, built 2026-12-16.
+a look, and stage 2, swapping in one recipe, built 2026-12-16.
 
 ## Context
 
@@ -71,6 +71,18 @@ wrong cone. Glazecalc answers them for one recipe on a page.
   swap one material for another of their choosing, their own materials included, which also
   serves a new lot. The vault's lookup reports the chosen material as replaced by the chosen one,
   so the core's swaps and suggested amounts work unchanged.
+- **Swapping in one recipe** (stage 2) is a view of its own, as Fit is, opened beside Fit or from
+  the note on old materials. Each line starts as the core would choose with no region: an old
+  material's first current substitute, the rest kept. **Swap gram for gram** is the core's
+  `modernMaterials`; **Suggest amounts** is `planSuggestion` then `suggestAmounts`, both in the
+  worker Choose uses (`ui/swapRun.ts`, `ui/work.ts`), on the recipe's base lines: additions, and
+  materials with nothing once fired, are swapped by name at their own amount. The materials offered
+  for a short oxide are those Fit may choose from (none with lead), labelled with where each is
+  sold, best first, the first chosen to start with. The result shows the core's report (what each
+  material does, what could help, caps it held), its cautions in Glazecalc's English
+  (`ui/recipeWords.ts`) and what changed; for a body only the cautions that hold for a body
+  (expansion, small amounts), with a caution of its own. Replace lead comes with stage 5; until
+  then a lead frit chosen in place of raw lead is said to still contain lead.
 - **Across the vault, in one step.** From a material: the recipes that use it, among those the
   person may read with chemistry, each with its suggested amounts worked out in the worker
   Choose uses. Any oxide that comes out short is asked about, recipe by recipe; a recipe whose

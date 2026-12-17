@@ -93,6 +93,38 @@ The amounts then say **What it is for**: the share of each oxide a material supp
 any oxide of the target that nothing has. **Leave out** beside a material it brought in puts it
 under **Not to use**; **Fit** again to choose without it, and **(use again)** to take it back.
 
+## Swapping materials
+
+**Swap materials…**, below **Fit to a formula…**, or under a recipe's lines where a material is no
+longer made or hard to get ([What needs a look](recipes.md#what-needs-a-look)), puts one material in
+another's place, and can work out amounts that bring the recipe's fired oxides back.
+
+1. Under **Swaps**, each line says **In its place**. A material the catalog lists as no longer made
+   or hard to get starts with the first it names to use instead, such as *G-200 EU Feldspar* for
+   Custer Spar; the list has the rest, each with where it is sold, whether it is **gram for gram**,
+   and, for raw lead, that its frit **still has lead**. **Another material…** takes any material,
+   yours or the catalog's, such as a new lot of your own for the old one, and says whether it is like
+   for like. **Keep it** leaves a line as it is. **Also try** offers a material to bring in if it
+   helps.
+2. **Swap gram for gram** puts each in the old one's place at the same amount. **Suggest amounts**
+   works out new amounts with Glazecalc's chemistry, keeping the recipe's other materials and
+   changing it as little as it can.
+3. When a swap leaves an oxide well short, such as the soda Custer Spar gave, it asks first: up to
+   three materials that could bring it back, each with how much of the oxide it has and where it is
+   sold, or **Leave it out**. Then **Work it out**.
+4. The result shows the amounts now and swapped, with what each material does, the unity formula
+   before and after (for a clay body, its fired oxides in percent), what changed, and **What to watch
+   for**: limits newly crossed, an amount too small to weigh well, a frit that still has lead.
+   **Leave out** beside a material it brought in works it out again without it.
+5. **Use the swapped recipe** puts it in the editor as unsaved changes, to look over and **Save** as
+   a new revision; **Save as a new recipe** keeps it as *Name, swapped*. The recipe's history is the
+   record of the swap: nothing is written in its notes.
+
+Additions, such as a colorant, are swapped at their own amount and left out of the sums. A clay body,
+slip or engobe is swapped the same way, but the chemistry says nothing of how it throws, dries,
+shrinks or casts, and it says so: test it before making it in quantity. Nothing with lead is
+suggested to bring an oxide back.
+
 ## Costs
 
 Open **Settings** › **Prices**. Choose the currency as you write it (`$`, `€`, `SEK`) and whether

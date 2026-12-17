@@ -143,6 +143,8 @@ need a second look. Nothing here changes a recipe.
   like**, so its amount has to be worked out again. Hard to get counts as much as no longer made:
   the catalog has listed EPK Kaolin as scarce since 2025, so most US recipes with it need a look.
   A material of [your own](materials.md) with the same name is yours, and nothing is said of it.
+  **Swap materials…**, below the note, puts what is used now in its place
+  ([Swapping materials](chemistry-tools.md#swapping-materials)).
 - **Contains lead** and **Contains barium**, under the unity formula, with how much: lead whenever a
   material with lead has an amount, barium in a glaze from 0.10 BaO. Only a laboratory leach test of
   the fired piece can tell whether a glaze leaches; a calculation cannot.
