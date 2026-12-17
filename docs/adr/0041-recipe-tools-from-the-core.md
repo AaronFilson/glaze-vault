@@ -3,7 +3,7 @@
 Proposed, 2026-12-14, with [the recipe tools plan](../plans/recipe-tools.md); its decisions as
 Aaron answered the plan's questions on 2026-12-16, and those stage 1 raised the same day. Adds to
 [ADR 15](0015-chemistry-tools.md) and [ADR 12](0012-teams-on-one-computer.md). Stage 1, what needs
-a look, and stage 2, swapping in one recipe, built 2026-12-16.
+a look, stage 2, swapping in one recipe, and stage 3, swapping across the vault, built 2026-12-16.
 
 ## Context
 
@@ -82,17 +82,31 @@ wrong cone. Glazecalc answers them for one recipe on a page.
   material does, what could help, caps it held), its cautions in Glazecalc's English
   (`ui/recipeWords.ts`) and what changed; for a body only the cautions that hold for a body
   (expansion, small amounts), with a caution of its own. Replace lead comes with stage 5; until
-  then a lead frit chosen in place of raw lead is said to still contain lead.
+  then a lead frit chosen in place of raw lead is said to still contain lead. A mineral as a
+  formula ("Soda Feldspar (theoretical)") is not offered for a short oxide: nobody sells it, and the
+  core leaves out only the catalog's own records of them, by their source.
 - **Across the vault, in one step.** From a material: the recipes that use it, among those the
   person may read with chemistry, each with its suggested amounts worked out in the worker
   Choose uses. Any oxide that comes out short is asked about, recipe by recipe; a recipe whose
   question is not answered is left out. Then one click saves every result as a new revision of
   its recipe. Any result can be looked at first, none has to be; the summary after names every
   recipe changed, to test fire, and the batch sheets left behind.
+- **Swapping across the vault** (stage 3) is a view of its own, opened from the note on an old
+  material (**Swap Custer Spar in every recipe…**), from a material of the person's own (**Swap it in
+  every recipe…**, for a new lot), or from the materials list. A recipe uses the material when a
+  line names it by any name that finds the same standard record ("Custer", "Custer Spar"); a
+  person's own material only by its own name. Left out, and saying why: a recipe the person may not
+  change, one with forks waiting (ADR 17), and the one open with changes not saved, which saving
+  would fork. Questions start unanswered; **Every recipe short of …** answers all those it is
+  offered for at once, saying how many. The save is the core's `save_records`, all or none. Recipes
+  are worked out one at a time in the worker, and **Stop** stops between them.
 - **Not fired since its materials changed.** A recipe with a logged firing whose newest revision
   has other materials than the last one fired says so on the recipe until a firing of the new
   revision is logged, and counts in **Needs a look**. A recipe never logged says nothing. It
-  holds for any edit, not only a swap, since a swap writes nothing of its own.
+  holds for any edit, not only a swap, since a swap writes nothing of its own. Materials means the
+  lines: a material, its amount or whether it is an addition, in any order; notes and details do
+  not count. The revision last fired is read from the recipe's history once and kept. A glaze fired
+  on a body counts for the glaze only, as the log keeps no revision of the body.
 - **A swap writes nothing in the recipe.** The new revision is the record: the history shows what
   changed and the audit log who saved it.
 - **What is on hand is a record of a new kind** (stage 4), kept per collection like price lists

@@ -123,7 +123,35 @@ another's place, and can work out amounts that bring the recipe's fired oxides b
 Additions, such as a colorant, are swapped at their own amount and left out of the sums. A clay body,
 slip or engobe is swapped the same way, but the chemistry says nothing of how it throws, dries,
 shrinks or casts, and it says so: test it before making it in quantity. Nothing with lead is
-suggested to bring an oxide back.
+suggested to bring an oxide back, nor a mineral as a formula, such as *Soda Feldspar (theoretical)*,
+which nobody sells.
+
+### In every recipe at once
+
+When a material is gone, or a new lot comes in, every recipe that uses it can be swapped in one
+sitting. Choose **Swap Custer Spar in every recipe…** under a recipe's note on old materials,
+**Swap it in every recipe…** under **Used in** on one of [your materials](materials.md), or
+**In every recipe…** in the list of materials to choose any.
+
+1. **Material to swap out** and **In its place** work as on one recipe. Below them, **Recipes that
+   use** it lists every recipe that names it, under any of its names (*Custer* and *Custer Spar*),
+   among those whose chemistry you read. Untick any to leave out. A recipe you may not change, one
+   with two versions waiting to be settled, or the one open with changes not saved is left out, and
+   says why.
+2. Choose **Suggest amounts for each**, or **Gram for gram**, and **Work them out**. Each recipe is
+   worked out in turn, saying how far it has got; **Stop** stops after the one it is on.
+3. A recipe that leaves an oxide short asks, as on one recipe, under **Bring back what … gave**.
+   Nothing is chosen to start with. **Every recipe short of soda (Na₂O)** answers them all at once:
+   each material says how many of the recipes it is offered for, and answers only those. Then **Work
+   out the answered**. A recipe whose question is not answered is left out when you save.
+4. **Look** beside a recipe shows its result, as on one recipe; none has to be looked at.
+5. **Save** saves every recipe worked out, each as a new revision, all at once or, if anything goes
+   wrong, none. It then lists the recipes to test fire, those left out and why, and the
+   [batch sheets](sharing.md) now made from an earlier revision of their recipe, to make again once
+   the recipe has been fired.
+
+Each recipe keeps its earlier revisions: **Compare** shows what the swap changed, and the
+[firing log](firing-log.md) says which have not been fired since.
 
 ## Costs
 

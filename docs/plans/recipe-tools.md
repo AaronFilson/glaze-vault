@@ -2,8 +2,8 @@
 
 Proposed 2026-12-14; Aaron answered [section 6](#6-aarons-answers) on 2026-12-16: all six stages.
 The decisions are [ADR 41](../adr/0041-recipe-tools-from-the-core.md). Stage 1 built 2026-12-16,
-and Aaron answered the questions it raised for it and stages 2 to 4 the same day; stage 2 built
-the same day.
+and Aaron answered the questions it raised for it and stages 2 to 4 the same day; stages 2 and 3
+built the same day.
 
 ## 1. Why
 
