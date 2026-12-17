@@ -315,7 +315,8 @@ export const bodiesFiringsAndToolsScenarios: Scenario[] = [
     async run(app) {
       await app.run(
         'click "Leach 4321"',
-        'click "Swap materials…"',
+        // The note under the lines has one, and so does the formula panel, beside Fit.
+        'click "Swap materials…" #1',
         'expect "Swap materials in Leach 4321"',
         'expect "[select \\"In place of Custer\\" = \\"G-200 EU Feldspar · sold in the US · gram for gram\\"]"',
         'select "In place of Custer" /^Potash Feldspar \\(Valentine Clays\\)/',
