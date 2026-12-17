@@ -19,12 +19,18 @@ export type ShellView =
   | 'blend'
   | 'fit'
   | 'swap'
-  | 'swapAcross';
+  | 'swapAcross'
+  | 'match';
 
-/** Which tab of the bar a view belongs to: compare, blends, fitting and swapping are a recipe's,
- * importing is Settings'. */
+/** Which tab of the bar a view belongs to: compare, blends, fitting, swapping and matching are a
+ * recipe's, importing is Settings'. */
 function tabOf(view: ShellView): ShellView {
-  return view === 'compare' || view === 'blend' || view === 'fit' || view === 'swap' || view === 'swapAcross'
+  return view === 'compare' ||
+    view === 'blend' ||
+    view === 'fit' ||
+    view === 'swap' ||
+    view === 'swapAcross' ||
+    view === 'match'
     ? 'recipes'
     : view === 'import'
       ? 'settings'

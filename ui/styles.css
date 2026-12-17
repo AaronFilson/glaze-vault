@@ -2283,6 +2283,52 @@ table.swap-across-lines td:first-child input[type='checkbox'] {
   margin-top: 1.25rem;
 }
 
+/* On hand and Match with what I have (ADR 41, stage 4). */
+ul.on-hand-list {
+  list-style: none;
+  padding: 0;
+  columns: 14rem auto;
+  column-gap: 1.5rem;
+  margin: 0.5rem 0 0.75rem;
+}
+
+ul.on-hand-list li {
+  break-inside: avoid;
+  display: flex;
+  align-items: baseline;
+  gap: 0.35rem;
+}
+
+ul.on-hand-list li + li {
+  margin-top: 0.15rem;
+}
+
+ul.on-hand-list .link,
+table.match-lines .link {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.15rem;
+  color: var(--muted);
+}
+
+table.match-lines td:nth-child(2) {
+  width: 16rem;
+  padding-left: 1rem;
+}
+
+table.match-lines th:nth-child(2) {
+  padding-left: 1rem;
+}
+
+table.match-lines select {
+  width: 100%;
+}
+
+table.match-lines td:nth-child(3) {
+  width: 2rem;
+  text-align: right;
+}
+
 fieldset.plain.shortfall {
   margin: 0.75rem 0;
 }
@@ -3545,9 +3591,20 @@ ul.roles {
   table.swap-lines th:first-child,
   table.swap-lines td:first-child,
   table.swap-across-lines th:first-child,
-  table.swap-across-lines td:first-child {
+  table.swap-across-lines td:first-child,
+  table.match-lines th:first-child,
+  table.match-lines td:first-child {
     position: static;
     background: none;
+  }
+  table.match-lines {
+    display: table;
+    width: 100%;
+  }
+  table.match-lines th:nth-child(2),
+  table.match-lines td:nth-child(2) {
+    width: 8.5rem;
+    padding-left: 0.5rem;
   }
   table.swap-across-lines {
     display: table;

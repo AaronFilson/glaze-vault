@@ -51,6 +51,7 @@ export function Settings({
   onLeft,
   limitFormulas,
   prices,
+  onHand,
   offered = OFFERED_EVERYWHERE
 }: {
   settings: VaultSettings;
@@ -90,6 +91,8 @@ export function Settings({
   limitFormulas?: React.ReactNode;
   /** The price list (Prices.tsx). */
   prices?: React.ReactNode;
+  /** The On hand list (OnHand.tsx). */
+  onHand?: React.ReactNode;
 }) {
   const [shrunkTo, setShrunkTo] = useState<string | null>(null);
   const sectionsRef = useRef<HTMLDivElement>(null);
@@ -151,6 +154,7 @@ export function Settings({
           )}
           {limitFormulas && <Section title="Limit formulas">{limitFormulas}</Section>}
           {prices && <Section title="Prices">{prices}</Section>}
+          {onHand && <Section title="On hand">{onHand}</Section>}
           <Appearance />
           <AutoLock settings={settings} onSettings={onSettings} />
           {admin && offered.backups && (

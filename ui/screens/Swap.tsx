@@ -519,8 +519,12 @@ export function InItsPlace({
   );
 }
 
-/** A swap worked out: how near it comes, the amounts and chemistry before and after, what changed, and
- * what to watch for; and the buttons to use or keep it. */
+/** What the core worked out: a suggestion's amounts, or a match's (stage 4), which has no question. */
+type Worked = Pick<Suggestion<SwapRecord>, 'materials' | 'changes' | 'report' | 'cautions'> &
+  Partial<Pick<Suggestion<SwapRecord>, 'unused' | 'stillShort'>>;
+
+/** A swap worked out, or a recipe matched with what is on hand: how near it comes, the amounts and
+ * chemistry before and after, what changed, and what to watch for; and the buttons to use or keep it. */
 export function SwapResult({
   recipe,
   library,
@@ -528,6 +532,8 @@ export function SwapResult({
   swapped,
   saved,
   busy,
+  kind = 'swap',
+  watchFirst = [],
   onLeaveOut,
   onAllowMore,
   onUse,
@@ -536,14 +542,20 @@ export function SwapResult({
   recipe: RecipeContent;
   library: MaterialLibrary;
   additions: ReturnType<typeof useFormulaView>['additions'];
-  swapped: Swapped;
+  swapped: { setup: Pick<SwapSetup, 'body' | 'swaps'>; lines: RecipeLine[]; suggestion?: Worked };
   saved: boolean;
   busy: boolean;
-  onLeaveOut: (name: string) => void;
+  /** A match may leave out any material it uses; a swap, those it brought in. */
+  kind?: 'swap' | 'match';
+  /** Said first under What to watch for. */
+  watchFirst?: string[];
+  /** Works it out again without a material: its record's name, and the words of its line. */
+  onLeaveOut: (name: string, line: string) => void;
   onAllowMore: (names: string[]) => void;
   onUse?: () => void;
   onSaveNew?: () => void;
 }) {
+  const match = kind === 'match';
   const { setup, lines, suggestion } = swapped;
   const body = setup.body;
   const before = useMemo(() => analyse(recipe.lines, library, { body, additions }), [recipe.lines, library, body, additions]);
@@ -561,19 +573,23 @@ export function SwapResult({
   const use = (line: string) => report?.uses.find((u) => u.name === (nameOf.get(line) ?? line));
   const newLines = lines.filter((l) => !recipe.lines.some((r) => sameName(r.material, l.material)));
   const brought = new Set(
-    newLines.filter((l) => !setup.swaps.some((s) => sameName(s.to, l.material))).map((l) => l.material)
+    match
+      ? lines.filter((l) => nameOf.has(l.material)).map((l) => l.material)
+      : newLines.filter((l) => !setup.swaps.some((s) => sameName(s.to, l.material))).map((l) => l.material)
   );
   const leaded = setup.swaps.filter((s) => leadNote([{ material: s.to, amount: '1' }], library));
   const cautions = suggestion ? cautionsFor(suggestion.cautions, body) : [];
   const watch = [
+    ...watchFirst,
     ...(body ? [BODY_CAUTION] : []),
     ...leaded.map((s) => `${s.to} still contains lead.`),
-    ...cautions.map(cautionWords)
+    ...cautions.map(cautionWords),
+    ...(match ? ['This matches the fired oxides only: test a small batch first.'] : [])
   ];
   const changes = suggestion?.changes.map(recipeWords) ?? [];
 
   return (
-    <section aria-label="Swapped">
+    <section aria-label={match ? 'Matched' : 'Swapped'}>
       <p role="status" className="hint">
         {suggestion ? nearWords(suggestion) : 'Swapped gram for gram: the formula below shows what moved.'}
       </p>
@@ -587,7 +603,7 @@ export function SwapResult({
                 Now
               </th>
               <th scope="col" className="num">
-                Swapped
+                {match ? 'Matched' : 'Swapped'}
               </th>
               {report && <th scope="col">What it does</th>}
             </tr>
@@ -620,7 +636,7 @@ export function SwapResult({
                             className="link"
                             disabled={busy}
                             aria-label={`Leave ${row.material} out`}
-                            onClick={() => onLeaveOut(nameOf.get(row.material) ?? row.material)}
+                            onClick={() => onLeaveOut(nameOf.get(row.material) ?? row.material, row.material)}
                           >
                             Leave out
                           </button>
@@ -643,7 +659,7 @@ export function SwapResult({
                   Now
                 </th>
                 <th scope="col" className="num">
-                  Swapped
+                  {match ? 'Matched' : 'Swapped'}
                 </th>
               </tr>
             </thead>
@@ -670,15 +686,15 @@ export function SwapResult({
         {changes.map((change) => (
           <li key={change}>{change}</li>
         ))}
-        {suggestion && suggestion.unused.length > 0 && <li>Not needed: {listOf(suggestion.unused.map(String))}</li>}
+        {!!suggestion?.unused?.length && <li>Not needed: {listOf(suggestion.unused.map(String))}</li>}
       </ul>
-      {suggestion && suggestion.stillShort.length > 0 && (
+      {!!suggestion?.stillShort?.length && (
         <p className="hint">Still short of {listOf(suggestion.stillShort.map(oxideWords))}.</p>
       )}
       {report && report.unreachable.length > 0 && (
         <p className="hint">
-          Nothing on offer has {listOf(report.unreachable.map(oxideWords))}. Add a material with it to try, above, to bring it
-          back.
+          Nothing {match ? 'on hand' : 'on offer'} has {listOf(report.unreachable.map(oxideWords))}. Add a material with it
+          {match ? '' : ' to try'}, above, to bring it back.
         </p>
       )}
       {report?.capped.map((cap) => {
@@ -728,7 +744,7 @@ export function SwapResult({
       <div className="row">
         {onUse && (
           <button type="button" className="primary" disabled={busy} onClick={onUse}>
-            Use the swapped recipe
+            {match ? 'Use the matched recipe' : 'Use the swapped recipe'}
           </button>
         )}
         {onSaveNew && (

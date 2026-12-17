@@ -355,5 +355,36 @@ export const bodiesFiringsAndToolsScenarios: Scenario[] = [
         'expect "[button \\"Studio Porcelain\\" (current)] — Not fired since its materials changed"'
       );
     }
+  },
+  {
+    name: 'Keep a list of what is on hand, and match a recipe with only those materials',
+    async run(app) {
+      const add = (material: string) => [`type "Add a material" ${quote(material)}`, 'click "Add"'];
+      await app.run(
+        'click "Settings"',
+        ...add('Silica'),
+        ...add('Whiting'),
+        ...add('EPK Kaolin'),
+        ...add('Minspar 200'),
+        ...add('Talc'),
+        'click "Save On hand"',
+        'expect "On hand saved." 10000',
+        'click "Back to recipes"',
+        // Since the last scenario, Leach 4321 has G-200 EU Feldspar, which is not on hand.
+        'click "Leach 4321"',
+        'click "Match with what I have…"',
+        'expect "# Match Leach 4321 with what is on hand"',
+        'expect "[select \\"How the match uses Minspar 200\\" = \\"May use\\"]"',
+        'click "Match"',
+        'expect "This matches the fired oxides only: test a small batch first." 30000',
+        'expect /G-200 EU Feldspar [\\d.]+ → 0/',
+        'click "Save as a new recipe"',
+        'expect "[button \\"Saved\\" (disabled)]" 10000',
+        'click "Done"',
+        'click "Leach 4321, matched"',
+        'expect "= \\"Minspar 200\\"]"',
+        'expect not "= \\"G-200 EU Feldspar\\"]"'
+      );
+    }
   }
 ];

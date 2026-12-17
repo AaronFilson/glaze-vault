@@ -3,9 +3,10 @@
 import { mockIPC } from '@tauri-apps/api/mocks';
 import { render } from '@testing-library/react';
 import { vi } from 'vitest';
-import type { Access, Draft, LastBackup, MaterialHead, Platform, RecipeHead, Settings } from '../api';
+import type { Access, Draft, LastBackup, MaterialHead, Platform, RecipeHead, Revision, Settings } from '../api';
 import type { BatchSheet } from '../batch';
 import type { Firing } from '../firing';
+import type { OnHandContent } from '../onHand';
 import { Recipes } from './Recipes';
 
 export const STATUS = { exists: true, unlocked: true, version: '0.2.0', updatesConfigured: false, platform: 'desktop' as const, people: [] };
@@ -40,7 +41,7 @@ export const spar: MaterialHead = {
 export const ONE_PERSON: Access = {
   team: false,
   me: { id: 'me', name: '', admin: false, mustSetPassword: false },
-  collections: [{ id: 'collection-1', name: '', owner: null, role: 'admin', changes: ['recipe', 'material', 'batch', 'firing', 'mix', 'limits', 'prices'] , export: true, print: true, chemistry: true, manage: true }]
+  collections: [{ id: 'collection-1', name: '', owner: null, role: 'admin', changes: ['recipe', 'material', 'batch', 'firing', 'mix', 'limits', 'prices', 'onhand'] , export: true, print: true, chemistry: true, manage: true }]
 };
 
 /** A record the fake core refuses to save. */
@@ -61,7 +62,8 @@ export function fakeCore({
   access = ONE_PERSON,
   replica = false,
   firings = [],
-  sheets = []
+  sheets = [],
+  onHand = []
 }: {
   settings?: Settings;
   lastBackup?: LastBackup | null;
@@ -77,6 +79,8 @@ export function fakeCore({
   replica?: boolean;
   firings?: Firing[];
   sheets?: BatchSheet[];
+  /** On hand lists (ADR 41, stage 4). */
+  onHand?: Revision<OnHandContent>[];
 } = {}) {
   const calls: { cmd: string; args: Record<string, unknown> }[] = [];
   const revisions = new Map<string, { recordId: string; number: number }>(
@@ -110,7 +114,9 @@ export function fakeCore({
               ? firings
               : a.kind === 'batch'
                 ? sheets
-                : [];
+                : a.kind === 'onhand'
+                  ? onHand
+                  : [];
       case 'save_record':
         return save(a.parent as string | null, a.content as { name?: string });
       case 'save_records': {

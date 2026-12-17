@@ -6,6 +6,7 @@ import type { BatchSheet } from './batch';
 import type { Firing, FiringContent } from './firing';
 import type { LimitsContent } from './limits';
 import type { Mix, MixContent } from './mix';
+import type { OnHandContent } from './onHand';
 import type { PricesContent } from './prices';
 import type { MaterialContent, RecipeContent } from './chemistry';
 
@@ -188,7 +189,7 @@ export interface RestoreResult {
   recoveryWords: string[] | null;
 }
 
-export type Kind = 'recipe' | 'material' | 'batch' | 'firing' | 'mix' | 'limits' | 'prices';
+export type Kind = 'recipe' | 'material' | 'batch' | 'firing' | 'mix' | 'limits' | 'prices' | 'onhand';
 
 /** A file kept with a record, such as a firing's photo. */
 export interface Attachment {
@@ -462,6 +463,7 @@ export const api = {
   mixes: () => invoke<Mix[]>('list_records', { kind: 'mix' }),
   limitSets: () => invoke<Revision<LimitsContent>[]>('list_records', { kind: 'limits' }),
   priceLists: () => invoke<Revision<PricesContent>[]>('list_records', { kind: 'prices' }),
+  onHandLists: () => invoke<Revision<OnHandContent>[]>('list_records', { kind: 'onhand' }),
   /** Asks for a photo and returns its bytes; empty if cancelled. */
   choosePhoto: () => invoke<ArrayBuffer | number[]>('choose_photo').then((bytes) => new Uint8Array(bytes)),
   addAttachment: (kind: Kind, recordId: string, mediaType: string, bytes: Uint8Array) =>

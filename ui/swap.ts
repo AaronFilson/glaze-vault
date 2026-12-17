@@ -60,7 +60,7 @@ export interface SwapSetup {
 const THEORETICAL = /\(theoretical\)/i;
 
 /** A material as the swaps read it, by the words it was given; null when it adds nothing once fired. */
-function recordOf(library: MaterialLibrary, words: string, amount = ''): SwapRecord | null | { problem: string } {
+export function recordOf(library: MaterialLibrary, words: string, amount = ''): SwapRecord | null | { problem: string } {
   const input = materialInput(library, words);
   if (!input || isProblem(input)) return input;
   return { ...input, name: String(input.name ?? words.trim()), line: words.trim(), amount };
@@ -124,7 +124,7 @@ export function triesOf(library: MaterialLibrary, names: string[]): SwapRecord[]
 }
 
 /** The swapped recipe's lines: the base as the core gives it back, then the lines kept out of it. */
-export function swappedLines(setup: SwapSetup, materials: SwapRecord[]): RecipeLine[] {
+export function swappedLines(setup: { kept: RecipeLine[] }, materials: SwapRecord[]): RecipeLine[] {
   return [...materials.map((m) => ({ material: m.line, amount: m.amount ?? '' })), ...setup.kept];
 }
 
@@ -151,8 +151,8 @@ const CLOSE = 1;
 /** More than this above the best the materials could do, and it could come nearer (COULD_BE_NEARER). */
 const COULD_BE_NEARER = 0.5;
 
-/** How near a suggestion comes to the old recipe, as Glazecalc says it. */
-export function nearWords(suggestion: Suggestion<SwapRecord>): string {
+/** How near a suggestion or a match comes to the old recipe, as Glazecalc says it. */
+export function nearWords(suggestion: Pick<Suggestion<SwapRecord>, 'report'>): string {
   const { miss, best } = suggestion.report;
   if (miss < CLOSE) return 'Its fired oxides come close to the old recipe’s.';
   if (miss - best < COULD_BE_NEARER) {
@@ -162,7 +162,7 @@ export function nearWords(suggestion: Suggestion<SwapRecord>): string {
 }
 
 /** How near a suggestion comes, in a few words for a list of recipes. */
-export function nearShort(suggestion: Suggestion<SwapRecord>): string {
+export function nearShort(suggestion: Pick<Suggestion<SwapRecord>, 'report'>): string {
   const { miss, best } = suggestion.report;
   if (miss < CLOSE) return 'Comes close to the old recipe';
   if (miss - best < COULD_BE_NEARER) return 'As near as these materials come';

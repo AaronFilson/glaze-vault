@@ -35,6 +35,7 @@ import type { LimitsContent } from '../limits';
 import { newMix, sameMix, type Mix, type MixContent } from '../mix';
 import { offered } from '../phone';
 import { priceListFor, type PricesContent } from '../prices';
+import type { OnHandContent } from '../onHand';
 import { printOut } from '../printing';
 import { lookReasons, notesOf, recipeNotes, sheetHazards } from '../recipeNotes';
 import { lastFirings, sameLines, type LastFiring } from '../unfired';
@@ -79,6 +80,9 @@ import {
 } from './RecipesShell';
 import { Settings } from './Settings';
 import { Swap } from './Swap';
+import { materialsUsed } from '../swapAcross';
+import { Match } from './Match';
+import { OnHandLists } from './OnHand';
 import { SwapAcross } from './SwapAcross';
 import { CollectionPicker } from './Team';
 
@@ -97,6 +101,9 @@ interface Records<Content> {
 }
 
 export type LockReason = 'manual' | 'idle' | 'idle-with-draft' | 'away' | 'away-with-draft' | 'switched' | 'left';
+
+/** The tools' views, which have nothing to print. */
+const NOTHING_TO_PRINT: ReadonlySet<ShellView> = new Set(['blend', 'fit', 'swap', 'swapAcross', 'match', 'mixes']);
 
 /** The open vault: the recipe list and editor, materials, settings, printing, and the notices
  * above them. */
@@ -162,6 +169,9 @@ export function Recipes({
   const [ownLimits, setOwnLimits] = useState<Revision<LimitsContent>[]>([]);
   const [limitChoice, setLimitChoice] = useState(savedLimitChoice);
   const [priceLists, setPriceLists] = useState<Revision<PricesContent>[]>([]);
+  const [onHandLists, setOnHandLists] = useState<Revision<OnHandContent>[]>([]);
+  const keepOnHand = (saved: Revision<OnHandContent>) =>
+    setOnHandLists((lists) => [saved, ...lists.filter((l) => l.recordId !== saved.recordId)]);
   const [sheets, setSheets] = useState<BatchSheet[]>([]);
   const [sheet, setSheet] = useState<BatchSheet | null>(null);
   const [makingSheet, setMakingSheet] = useState(false);
@@ -235,10 +245,12 @@ export function Recipes({
       api.firings(),
       api.limitSets(),
       api.priceLists(),
-      api.mixes()
+      api.mixes(),
+      api.onHandLists()
     ])
-      .then(([, heads, ownMaterials, batchSheets, allFirings, limits, priceLists, allMixes]) => {
+      .then(([, heads, ownMaterials, batchSheets, allFirings, limits, priceLists, allMixes, onHand]) => {
         setPriceLists(priceLists);
+        setOnHandLists(onHand);
         setRecipes(heads);
         setMaterials(ownMaterials);
         recipe.follow(heads);
@@ -257,7 +269,7 @@ export function Recipes({
 
   useEffect(() => {
     (async () => {
-      const [now, heads, ownMaterials, gone, goneMaterials, settings, last, draft, batchSheets, allFirings, limits, priceLists, allMixes] =
+      const [now, heads, ownMaterials, gone, goneMaterials, settings, last, draft, batchSheets, allFirings, limits, priceLists, allMixes, onHand] =
         await Promise.all([
           loadAccess(),
           api.recipes(),
@@ -271,9 +283,11 @@ export function Recipes({
           api.firings(),
           api.limitSets(),
           api.priceLists(),
-          api.mixes()
+          api.mixes(),
+          api.onHandLists()
         ]);
       setOwnLimits(limits);
+      setOnHandLists(onHand);
       setMixes(allMixes);
       setPriceLists(priceLists);
       setRecipes(heads);
@@ -894,6 +908,16 @@ export function Recipes({
               onSaved={(saved) => setPriceLists((lists) => [saved, ...lists.filter((l) => l.recordId !== saved.recordId)])}
             />
           }
+          onHand={
+            <OnHandLists
+              lists={onHandLists}
+              access={access}
+              names={names}
+              library={library}
+              used={materialsUsed(recipes, access)}
+              onSaved={keepOnHand}
+            />
+          }
         />
       ) : view === 'import' && importing ? (
         <Import
@@ -978,6 +1002,33 @@ export function Recipes({
           }}
           onOpen={openRecipe}
           onClose={() => setView(swapAcross.back)}
+        />
+      ) : view === 'match' ? (
+        <Match
+          recipe={shownRecipe}
+          library={library}
+          lists={onHandLists}
+          collection={(recipe.viewing ?? recipe.current)?.collectionId ?? newCollection ?? null}
+          access={access}
+          names={names}
+          onListSaved={keepOnHand}
+          onUse={
+            !recipe.viewing && canEdit(access, recipe.current ? recipe.current.collectionId : newCollection)
+              ? (lines) => {
+                  recipe.edit({ ...recipe.draft, lines });
+                  setView('recipes');
+                }
+              : undefined
+          }
+          onSaveNew={
+            mayCreate
+              ? async (content) => {
+                  const saved = await api.saveRecipe(null, content, newCollection);
+                  setRecipes((list) => [saved, ...list]);
+                }
+              : undefined
+          }
+          onClose={() => setView('recipes')}
         />
       ) : view === 'swap' ? (
         <Swap
@@ -1182,6 +1233,12 @@ export function Recipes({
                   Swap materials…
                 </button>
               )}
+              {analysis?.result && (
+                <button type="button" className="fit-button" onClick={() => setView('match')}>
+                  <Icon name="layers" />
+                  Match with what I have…
+                </button>
+              )}
             </>
           }
           batchSheet={
@@ -1252,7 +1309,7 @@ export function Recipes({
         />
       )}
 
-      {view === 'blend' || view === 'fit' || view === 'swap' || view === 'swapAcross' || view === 'mixes' ? null : view === 'batches' && sheet ? (
+      {NOTHING_TO_PRINT.has(view) ? null : view === 'batches' && sheet ? (
         <PrintView
           job={printJob}
           content={sheet.content}

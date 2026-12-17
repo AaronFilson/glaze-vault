@@ -106,10 +106,12 @@ const WORDS: Record<string, string> = {
   'pool.added': '{name} {amount}, new',
   'pool.why.rawClay':
     'raw clay shrinks as the glaze dries, and much of it can crack on the pot and crawl in the kiln; calcined kaolin can make up the rest',
+  'shelf.empty': 'There are no materials on hand to match with.',
   'solve.noFlux': 'The target needs at least one flux, such as CaO, K₂O or Na₂O.',
   'solve.noFlux.offered':
     'None of these materials has a flux, such as CaO, K₂O or Na₂O, so no glaze can be made of them.',
-  'solve.noFlux.recipe': 'The recipe has no flux, such as CaO, K₂O or Na₂O, so it has no unity formula to match.'
+  'solve.noFlux.recipe': 'The recipe has no flux, such as CaO, K₂O or Na₂O, so it has no unity formula to match.',
+  'solve.noMatch': 'None of these materials has any of the target’s oxides.'
 };
 
 /** A message of the core's recipe tools in English, its figures written out. */

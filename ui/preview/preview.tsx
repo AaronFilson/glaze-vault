@@ -390,7 +390,7 @@ const people: Person[] = team
     ]
   : [];
 
-const everything = ['recipe', 'material', 'batch', 'firing', 'mix', 'limits', 'prices'] as const;
+const everything = ['recipe', 'material', 'batch', 'firing', 'mix', 'limits', 'prices', 'onhand'] as const;
 const access: Access = team
   ? {
       team: true,
@@ -423,7 +423,34 @@ const byKind: Record<string, unknown[]> = {
   mix: mixes,
   batch: sheets,
   limits,
-  prices: []
+  prices: [],
+  // What the studio has: no Custer Spar, G-200 or Gerstley Borate, for Match with what I have.
+  onhand: [
+    {
+      recordId: 'on-hand-1',
+      revisionId: 'on-hand-revision-1',
+      number: 1,
+      savedAt: now - 9 * DAY,
+      collectionId: 'studio',
+      content: {
+        materials: [
+          'Cobalt Carbonate (theoretical)',
+          'EPK Kaolin',
+          'Ferro Frit 3124',
+          'Ferro Frit 3134',
+          'Grolleg China Clay',
+          'Minspar 200',
+          'Nepheline Syenite A270',
+          'Red Iron Oxide',
+          'Red Iron Oxide (theoretical)',
+          'Silica',
+          'Talc',
+          'Whiting',
+          'Wollastonite'
+        ]
+      }
+    }
+  ]
 };
 
 let saved = 0;

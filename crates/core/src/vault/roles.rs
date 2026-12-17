@@ -271,6 +271,38 @@ mod tests {
     }
 
     #[test]
+    fn an_on_hand_list_is_changed_by_a_role_that_names_it_not_by_one_for_prices() {
+        let (dir, mut ana, shared) = team();
+        let stores = ana
+            .create_role("Stores", &[Kind::OnHand], Capabilities::BUILT_IN)
+            .unwrap();
+        let costing = ana
+            .create_role("Costing", &[Kind::Prices], Capabilities::BUILT_IN)
+            .unwrap();
+        let ben = ana
+            .add_person("Ben", ONE_TIME, &[(shared, Role::Custom(stores.id))])
+            .unwrap();
+        let mut as_ben = Vault::unlock_as(dir.path(), Some(ben.id), ONE_TIME).unwrap();
+        as_ben.set_own_password(BENS).unwrap();
+        let list = as_ben
+            .save_in(Kind::OnHand, shared, &json!({ "materials": ["Silica"] }))
+            .unwrap();
+        assert_eq!(as_ben.heads(Kind::OnHand).unwrap()[0].record_id, list.record_id);
+        assert!(matches!(
+            as_ben.save_in(Kind::Prices, shared, &json!({ "prices": [] })),
+            Err(Error::NotAllowed)
+        ));
+        drop(as_ben);
+
+        ana.set_role(ben.id, shared, Some(Role::Custom(costing.id))).unwrap();
+        let mut as_ben = Vault::unlock_as(dir.path(), Some(ben.id), BENS).unwrap();
+        assert!(matches!(
+            as_ben.save(Kind::OnHand, Some(list.revision_id), &json!({ "materials": [] })),
+            Err(Error::NotAllowed)
+        ));
+    }
+
+    #[test]
     fn a_manager_gives_and_takes_away_lesser_roles_on_their_collections() {
         let (dir, mut ana, shared) = team();
         let production = ana.create_collection("Production").unwrap().id;
