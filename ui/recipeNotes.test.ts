@@ -44,7 +44,7 @@ describe('materials the catalog no longer counts as current', () => {
     expect(old.map((o) => o.material)).toEqual(['Custer Spar', 'EPK Kaolin']);
     const custer = old[0];
     expect(custer).toMatchObject({ status: 'discontinued', since: '2023' });
-    expect(custer.substitutes[0]).toEqual({ name: 'G-200 EU Feldspar', regions: ['US'], like: true });
+    expect(custer.substitutes[0]).toEqual({ name: 'G-200 EU Feldspar', regions: ['US'], like: true, lead: false });
     expect(custer.substitutes.map((s) => s.regions[0])).toContain('UK');
     expect(old[1]).toMatchObject({ status: 'scarce', since: '2025' });
   });
@@ -54,7 +54,8 @@ describe('materials the catalog no longer counts as current', () => {
     expect(gerstley.substitutes).toContainEqual({
       name: 'Calcium Borate Frit (Potterycrafts P2954)',
       regions: ['UK'],
-      like: false
+      like: false,
+      lead: false
     });
   });
 

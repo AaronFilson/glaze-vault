@@ -81,6 +81,7 @@ export function RecipeEditor({
   limits,
   notes = null,
   needsLook,
+  onSwap,
   withoutChemistry = false
 }: {
   recipes: RecipeHead[];
@@ -123,6 +124,8 @@ export function RecipeEditor({
   notes?: RecipeNotes | null;
   /** The recipes in the list that need a look, and why, for its filter and their entries. */
   needsLook?: ReadonlyMap<string, string[]>;
+  /** Opens Swap materials, from the note on materials no longer made (ADR 41). */
+  onSwap?: () => void;
   /** This person reads the recipe's collection without its chemistry: no lines, notes or
    * unity formula to show. */
   withoutChemistry?: boolean;
@@ -404,7 +407,7 @@ export function RecipeEditor({
                   <div className="line-buttons">{addAddition}</div>
                 </section>
               )}
-              {notes && <OldMaterials old={notes.old} />}
+              {notes && <OldMaterials old={notes.old} onSwap={onSwap} />}
             </section>
             <section className="panel">
               <label htmlFor="notes" className="panel-label">

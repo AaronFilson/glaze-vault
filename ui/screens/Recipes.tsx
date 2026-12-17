@@ -70,6 +70,7 @@ import {
   UnsavedDialog
 } from './RecipesShell';
 import { Settings } from './Settings';
+import { Swap } from './Swap';
 import { CollectionPicker } from './Team';
 
 export { DRAFT_DELAY_MS };
@@ -909,6 +910,28 @@ export function Recipes({
           }
           onClose={() => setView('recipes')}
         />
+      ) : view === 'swap' ? (
+        <Swap
+          recipe={shownRecipe}
+          library={library}
+          onUse={
+            !recipe.viewing && canEdit(access, recipe.current ? recipe.current.collectionId : newCollection)
+              ? (lines) => {
+                  recipe.edit({ ...recipe.draft, lines });
+                  setView('recipes');
+                }
+              : undefined
+          }
+          onSaveNew={
+            mayCreate
+              ? async (content) => {
+                  const saved = await api.saveRecipe(null, content, newCollection);
+                  setRecipes((list) => [saved, ...list]);
+                }
+              : undefined
+          }
+          onClose={() => setView('recipes')}
+        />
       ) : view === 'firings' ? (
         <FiringLog
           firings={firings}
@@ -1066,6 +1089,7 @@ export function Recipes({
           withoutChemistry={!chemistry}
           notes={notes}
           needsLook={needsLook}
+          onSwap={analysis?.result ? () => setView('swap') : undefined}
           limits={
             <>
               <CostLine lines={shownRecipe.lines} list={prices} />
@@ -1079,6 +1103,12 @@ export function Recipes({
                 <button type="button" className="fit-button" onClick={() => setView('fit')}>
                   <Icon name="target" />
                   Fit to a formula…
+                </button>
+              )}
+              {analysis?.result && (
+                <button type="button" className="fit-button" onClick={() => setView('swap')}>
+                  <Icon name="swap" />
+                  Swap materials…
                 </button>
               )}
             </>
@@ -1148,7 +1178,7 @@ export function Recipes({
         />
       )}
 
-      {view === 'blend' || view === 'fit' || view === 'mixes' ? null : view === 'batches' && sheet ? (
+      {view === 'blend' || view === 'fit' || view === 'swap' || view === 'mixes' ? null : view === 'batches' && sheet ? (
         <PrintView
           job={printJob}
           content={sheet.content}

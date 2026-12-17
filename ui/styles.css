@@ -2173,6 +2173,47 @@ table.facts th {
   color: var(--muted);
 }
 
+.old-materials .swap-button {
+  margin-top: 0.7rem;
+}
+
+/* Swap materials (ADR 41): what is to take each line's place. */
+table.swap-lines td:last-child {
+  width: 55%;
+}
+
+table.swap-lines th:last-child,
+table.swap-lines td:last-child {
+  padding-left: 1rem;
+}
+
+table.swap-lines select,
+table.swap-lines input {
+  width: 100%;
+}
+
+table.swap-lines input {
+  margin-top: 0.3rem;
+}
+
+.swap-old {
+  display: block;
+  color: var(--warn);
+  font-size: 0.8rem;
+}
+
+.swap-alike {
+  display: block;
+}
+
+fieldset.plain.shortfall {
+  margin: 0.75rem 0;
+}
+
+fieldset.shortfall legend {
+  margin-bottom: 0.35rem;
+}
+
 .warnings {
   color: var(--warn);
   font-size: 0.9rem;
@@ -3422,6 +3463,12 @@ ul.roles {
     position: sticky;
     left: 0;
     background: var(--surface);
+  }
+  /* Swap materials fits a phone without scrolling sideways, on the page's own background. */
+  table.swap-lines th:first-child,
+  table.swap-lines td:first-child {
+    position: static;
+    background: none;
   }
   .chart-frame {
     overflow-x: auto;

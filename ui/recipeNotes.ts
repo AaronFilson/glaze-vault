@@ -43,6 +43,8 @@ export interface Substitute {
   regions: string[];
   /** Whether it can take the old one's place gram for gram (the core's likeForLike). */
   like: boolean;
+  /** Whether it still has lead: a lead frit in place of raw lead, the only lead ever offered (ADR 41). */
+  lead: boolean;
 }
 
 export interface OldMaterial {
@@ -125,7 +127,8 @@ function alike(a: MaterialInput, b: MaterialInput): boolean {
 /**
  * The recipe's materials that the catalog lists as discontinued, scarce or historical, each with the
  * current materials its record names to use instead. A person's own material of that name is theirs:
- * what the catalog says of the standard one is not said of it.
+ * what the catalog says of the standard one is not said of it. A substitute with lead is named only in
+ * place of a material with lead: raw lead's frits (ADR 41).
  */
 export function oldMaterials(lines: RecipeLine[], library: MaterialLibrary): OldMaterial[] {
   const found: OldMaterial[] = [];
@@ -136,12 +139,15 @@ export function oldMaterials(lines: RecipeLine[], library: MaterialLibrary): Old
     const record = standardRecord(name) as MaterialRecord | null;
     if (!record || !isOld(record.status)) continue;
     const substitutes: Substitute[] = [];
+    const leaded = weightShare(record, 'PbO') > 0;
     for (const reference of record.substitutes ?? []) {
       const substitute = standardRecord(reference) as MaterialRecord | null;
       if (!substitute || isOld(substitute.status)) continue;
+      const lead = weightShare(substitute, 'PbO') > 0;
+      if (lead && !leaded) continue;
       const subName = String(substitute.name);
       if (substitutes.some((s) => s.name === subName)) continue;
-      substitutes.push({ name: subName, regions: [...(substitute.region ?? [])], like: alike(record, substitute) });
+      substitutes.push({ name: subName, regions: [...(substitute.region ?? [])], like: alike(record, substitute), lead });
     }
     found.push({
       material: name,

@@ -309,5 +309,28 @@ export const bodiesFiringsAndToolsScenarios: Scenario[] = [
         'expect "[button \\"Plain silica\\""'
       );
     }
+  },
+  {
+    name: 'Swap a material no longer made, say what brings its soda back, and save the result as a new recipe',
+    async run(app) {
+      await app.run(
+        'click "Leach 4321"',
+        'click "Swap materials…"',
+        'expect "Swap materials in Leach 4321"',
+        'expect "[select \\"In place of Custer\\" = \\"G-200 EU Feldspar · sold in the US · gram for gram\\"]"',
+        'select "In place of Custer" /^Potash Feldspar \\(Valentine Clays\\)/',
+        'click "Suggest amounts"',
+        'expect "Custer Spar gave soda (Na₂O): 0.062 in the unity formula." 10000',
+        'click "Work it out"',
+        'expect "Potash Feldspar (Valentine Clays) in place of Custer" 10000',
+        'click "Save as a new recipe"',
+        'expect "[button \\"Saved\\" (disabled)]" 10000',
+        'click "Done"',
+        'click "Leach 4321, swapped"',
+        'expect "[textbox \\"Material 1\\" = \\"Potash Feldspar (Valentine Clays)\\"]"',
+        'expect "[textbox \\"Material 2\\" = \\"Silica\\"]"',
+        'expect not "Custer has not been made since 2023."'
+      );
+    }
   }
 ];

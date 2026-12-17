@@ -1,9 +1,9 @@
 // Materials the catalog lists as no longer made, hard to get or historical, below a recipe's lines,
-// each with what is used in its place and where that is sold (ADR 41).
+// each with what is used in its place and where that is sold, and the way to swap them (ADR 41).
 import { Icon } from '../Icon';
 import { marketsWords, statusWords, type OldMaterial } from '../recipeNotes';
 
-export function OldMaterials({ old }: { old: OldMaterial[] }) {
+export function OldMaterials({ old, onSwap }: { old: OldMaterial[]; onSwap?: () => void }) {
   if (!old.length) return null;
   return (
     <div className="old-materials" role="note" aria-label="Materials to look at">
@@ -29,6 +29,12 @@ export function OldMaterials({ old }: { old: OldMaterial[] }) {
           )}
         </div>
       ))}
+      {onSwap && old.some((material) => material.substitutes.length > 0) && (
+        <button type="button" className="swap-button" onClick={onSwap}>
+          <Icon name="swap" size={14} />
+          Swap materials…
+        </button>
+      )}
     </div>
   );
 }
@@ -40,6 +46,7 @@ function Substitute({ substitute }: { substitute: OldMaterial['substitutes'][num
       <span className="substitute-about">
         {substitute.regions.length > 0 && ` · sold in ${marketsWords(substitute.regions)}`}
         {substitute.like ? ' · gram for gram' : ' · not like for like: work its amount out again'}
+        {substitute.lead && ' · still has lead'}
       </span>
     </>
   );

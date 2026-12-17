@@ -1,13 +1,10 @@
-// Runs Glazecalc's selectMaterials off the page's thread: choosing among the whole library takes a
-// few seconds (fit.ts, chooseLines).
-import { selectMaterials } from '@glazecalc/core/chemistry';
-import { HOST, inWords } from './chemistryHost';
-import type { ChooseJob } from './fit';
+// Runs Glazecalc's selectMaterials, and a swap's suggested amounts, off the page's thread: choosing among
+// the whole library takes a few seconds (choose.ts).
+import { work, type WorkerJob } from './work';
 
-self.onmessage = (event: MessageEvent<Omit<ChooseJob, 'prepared'>>) => {
-  const { lines, target, options } = event.data;
+self.onmessage = (event: MessageEvent<WorkerJob>) => {
   try {
-    self.postMessage({ selection: inWords(selectMaterials)(HOST, lines, target, options) });
+    self.postMessage({ result: work(event.data) });
   } catch (e) {
     self.postMessage({ problem: (e as Error).message });
   }

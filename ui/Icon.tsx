@@ -144,6 +144,14 @@ const ICONS = {
       <circle cx="12" cy="12" r="2" />
     </>
   ),
+  swap: (
+    <>
+      <path d="m3 16 4 4 4-4" />
+      <path d="M7 20V4" />
+      <path d="m21 8-4-4-4 4" />
+      <path d="M17 4v16" />
+    </>
+  ),
   sliders: (
     <>
       <line x1="21" y1="6" x2="14" y2="6" />

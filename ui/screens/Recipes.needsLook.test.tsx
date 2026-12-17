@@ -96,6 +96,34 @@ describe('what needs a look (ADR 41)', () => {
   });
 });
 
+describe('swapping from the note (ADR 41, stage 2)', () => {
+  it('opens Swap materials from the materials to look at, and puts the swapped recipe in the editor', async () => {
+    fakeCore({ recipes: [shino, tenmoku] });
+    show();
+    fireEvent.click(await screen.findByRole('button', { name: 'Tenmoku' }));
+    const note = screen.getByRole('note', { name: 'Materials to look at' });
+    fireEvent.click(within(note).getByRole('button', { name: 'Swap materials…' }));
+    expect(screen.getByRole('heading', { name: 'Swap materials in Tenmoku' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Swap gram for gram' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Use the swapped recipe' }));
+    expect((screen.getByLabelText('Material 1') as HTMLInputElement).value).toBe('G-200 EU Feldspar');
+    expect((screen.getByLabelText('Amount 1') as HTMLInputElement).value).toBe('40');
+    // Gone from the note once swapped, though not yet saved.
+    expect(screen.queryByRole('note', { name: 'Materials to look at' })).toBeNull();
+  });
+
+  it('opens it beside Fit, for any material', async () => {
+    fakeCore({ recipes: [shino] });
+    show();
+    fireEvent.click(await screen.findByRole('button', { name: 'Shino' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Swap materials…' }));
+    expect(screen.getByRole('heading', { name: 'Swap materials in Shino' })).toBeTruthy();
+    expect((screen.getByRole('button', { name: 'Suggest amounts' }) as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+    expect(screen.queryByRole('heading', { name: 'Swap materials in Shino' })).toBeNull();
+  });
+});
+
 describe('on paper', () => {
   it('prints lead and the cone note under the formula, and on a batch what whoever weighs it out is told', () => {
     const content = { ...majolica.content, cone: '6' };
