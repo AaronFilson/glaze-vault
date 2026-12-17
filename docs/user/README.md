@@ -18,7 +18,7 @@ version, and you can turn that off.
 7. [The mix log](mix-log.md): each batch as it was mixed, the lot of each material, and a slip's
    deflocculant and readings as it ages
 8. [Blends, limits, fitting and costs](chemistry-tools.md): line and triaxial blends, limit
-   formulas, fitting to a target formula, and what a recipe costs
+   formulas, fitting to a target formula, swapping materials, and what a recipe costs
 9. [Printing](printing.md): a recipe, a batch sheet for weighing out, mix records and bar labels
 10. [Backups and export](backups.md): keeping a safe copy, moving to a new computer
 11. [Importing](importing.md): recipes and materials from other programs and spreadsheets

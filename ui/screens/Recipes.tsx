@@ -29,7 +29,7 @@ import { newMix, sameMix, type Mix, type MixContent } from '../mix';
 import { offered } from '../phone';
 import { priceListFor, type PricesContent } from '../prices';
 import { printOut } from '../printing';
-import { needsALook, notesOf, recipeNotes, sheetHazards } from '../recipeNotes';
+import { lookReasons, notesOf, recipeNotes, sheetHazards } from '../recipeNotes';
 import { byCollection, canEdit, defaultCollection, editableCollections, may, onlyWeighs } from '../team';
 import { Icon } from '../Icon';
 import { DRAFT_DELAY_MS, followed, useDraftSync } from '../useDraftSync';
@@ -70,6 +70,7 @@ import {
   UnsavedDialog
 } from './RecipesShell';
 import { Settings } from './Settings';
+import { Swap } from './Swap';
 import { CollectionPicker } from './Team';
 
 export { DRAFT_DELAY_MS };
@@ -306,18 +307,18 @@ export function Recipes({
     () => analyse(shownRecipe.lines, library, { body: isBody(shownRecipe.type), additions }),
     [shownRecipe.lines, shownRecipe.type, library, additions]
   );
-  // What needs a look (ADR 41): in the recipe shown, and which of the recipes in the list, among
+  // What needs a look (ADR 41): in the recipe shown, and which of the recipes in the list and why, among
   // those whose chemistry the person reads.
   const notes = useMemo(() => recipeNotes(shownRecipe, library, analysis), [shownRecipe, library, analysis]);
-  const needsLook = useMemo(
-    () =>
-      new Set(
-        recipes
-          .filter((r) => may(access, r.collectionId, 'chemistry') && needsALook(notesOf(r.content, library, additions)))
-          .map((r) => r.recordId)
-      ),
-    [recipes, access, library, additions]
-  );
+  const needsLook = useMemo(() => {
+    const reasons = new Map<string, string[]>();
+    for (const r of recipes) {
+      if (!may(access, r.collectionId, 'chemistry')) continue;
+      const why = lookReasons(notesOf(r.content, library, additions));
+      if (why.length) reasons.set(r.recordId, why);
+    }
+    return reasons;
+  }, [recipes, access, library, additions]);
 
   const lockBySelf = async (reason: 'idle' | 'away') => {
     try {
@@ -909,6 +910,28 @@ export function Recipes({
           }
           onClose={() => setView('recipes')}
         />
+      ) : view === 'swap' ? (
+        <Swap
+          recipe={shownRecipe}
+          library={library}
+          onUse={
+            !recipe.viewing && canEdit(access, recipe.current ? recipe.current.collectionId : newCollection)
+              ? (lines) => {
+                  recipe.edit({ ...recipe.draft, lines });
+                  setView('recipes');
+                }
+              : undefined
+          }
+          onSaveNew={
+            mayCreate
+              ? async (content) => {
+                  const saved = await api.saveRecipe(null, content, newCollection);
+                  setRecipes((list) => [saved, ...list]);
+                }
+              : undefined
+          }
+          onClose={() => setView('recipes')}
+        />
       ) : view === 'firings' ? (
         <FiringLog
           firings={firings}
@@ -1066,6 +1089,7 @@ export function Recipes({
           withoutChemistry={!chemistry}
           notes={notes}
           needsLook={needsLook}
+          onSwap={analysis?.result ? () => setView('swap') : undefined}
           limits={
             <>
               <CostLine lines={shownRecipe.lines} list={prices} />
@@ -1079,6 +1103,12 @@ export function Recipes({
                 <button type="button" className="fit-button" onClick={() => setView('fit')}>
                   <Icon name="target" />
                   Fit to a formula…
+                </button>
+              )}
+              {analysis?.result && (
+                <button type="button" className="fit-button" onClick={() => setView('swap')}>
+                  <Icon name="swap" />
+                  Swap materials…
                 </button>
               )}
             </>
@@ -1148,7 +1178,7 @@ export function Recipes({
         />
       )}
 
-      {view === 'blend' || view === 'fit' || view === 'mixes' ? null : view === 'batches' && sheet ? (
+      {view === 'blend' || view === 'fit' || view === 'swap' || view === 'mixes' ? null : view === 'batches' && sheet ? (
         <PrintView
           job={printJob}
           content={sheet.content}

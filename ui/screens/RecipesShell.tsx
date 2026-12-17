@@ -17,12 +17,17 @@ export type ShellView =
   | 'firings'
   | 'mixes'
   | 'blend'
-  | 'fit';
+  | 'fit'
+  | 'swap';
 
-/** Which tab of the bar a view belongs to: compare, blends and fitting are a recipe's, importing
- * is Settings'. */
+/** Which tab of the bar a view belongs to: compare, blends, fitting and swapping are a recipe's,
+ * importing is Settings'. */
 function tabOf(view: ShellView): ShellView {
-  return view === 'compare' || view === 'blend' || view === 'fit' ? 'recipes' : view === 'import' ? 'settings' : view;
+  return view === 'compare' || view === 'blend' || view === 'fit' || view === 'swap'
+    ? 'recipes'
+    : view === 'import'
+      ? 'settings'
+      : view;
 }
 
 const VIEW_ICONS: Record<'recipes' | 'materials' | 'batches' | 'mixes' | 'firings' | 'settings', IconName> = {

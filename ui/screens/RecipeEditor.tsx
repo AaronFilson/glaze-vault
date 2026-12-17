@@ -81,6 +81,7 @@ export function RecipeEditor({
   limits,
   notes = null,
   needsLook,
+  onSwap,
   withoutChemistry = false
 }: {
   recipes: RecipeHead[];
@@ -121,8 +122,10 @@ export function RecipeEditor({
   /** What needs a look in the recipe shown: old materials under its lines, and lead, barium and the
    * cone check under its formula (ADR 41). */
   notes?: RecipeNotes | null;
-  /** The recipes in the list that need a look, for its filter. */
-  needsLook?: ReadonlySet<string>;
+  /** The recipes in the list that need a look, and why, for its filter and their entries. */
+  needsLook?: ReadonlyMap<string, string[]>;
+  /** Opens Swap materials, from the note on materials no longer made (ADR 41). */
+  onSwap?: () => void;
   /** This person reads the recipe's collection without its chemistry: no lines, notes or
    * unity formula to show. */
   withoutChemistry?: boolean;
@@ -217,6 +220,8 @@ export function RecipeEditor({
           <label
             className="check needs-look"
             data-tip="A material no longer made or hard to get, lead or barium, or chemistry that looks like another firing than the cone"
+            data-tip-side="right"
+            data-tip-wrap=""
           >
             <input type="checkbox" checked={onlyLook} onChange={(e) => setOnlyLook(e.target.checked)} />
             Needs a look ({needsLook.size})
@@ -239,11 +244,11 @@ export function RecipeEditor({
                 <Icon name="folder" size={13} />
                 {group.label}
               </h2>
-              <RecipeList recipes={group.items} current={current} onOpen={onOpen} />
+              <RecipeList recipes={group.items} current={current} needsLook={needsLook} onOpen={onOpen} />
             </section>
           ))
         ) : (
-          <RecipeList recipes={shownRecipes} current={current} onOpen={onOpen} />
+          <RecipeList recipes={shownRecipes} current={current} needsLook={needsLook} onOpen={onOpen} />
         )}
         <DeletedList deleted={deleted} nameOf={(c) => c.name} viewing={viewing} onOpen={onOpenDeleted} />
       </nav>
@@ -402,7 +407,7 @@ export function RecipeEditor({
                   <div className="line-buttons">{addAddition}</div>
                 </section>
               )}
-              {notes && <OldMaterials old={notes.old} />}
+              {notes && <OldMaterials old={notes.old} onSwap={onSwap} />}
             </section>
             <section className="panel">
               <label htmlFor="notes" className="panel-label">
@@ -561,10 +566,12 @@ export function kindIcon(type: RecipeContent['type']): IconName {
 function RecipeList({
   recipes,
   current,
+  needsLook,
   onOpen
 }: {
   recipes: RecipeHead[];
   current: RecipeHead | null;
+  needsLook?: ReadonlyMap<string, string[]>;
   onOpen: (recipe: RecipeHead) => void;
 }) {
   return (
@@ -572,11 +579,15 @@ function RecipeList({
       {recipes.map((head) => {
         const name = head.content.name || 'Untitled';
         const meta = recipeMeta(head.content);
+        // Why it needs a look, read out with its name (ADR 41).
+        const why = needsLook?.get(head.recordId)?.join(' · ');
+        const whyId = `needs-look-${head.recordId}`;
         return (
           <li key={head.recordId}>
             <button
               type="button"
               aria-label={name}
+              aria-describedby={why ? whyId : undefined}
               aria-current={head.recordId === current?.recordId}
               onClick={() => onOpen(head)}
             >
@@ -586,6 +597,12 @@ function RecipeList({
               <span className="entry">
                 <span className="entry-name">{name}</span>
                 {meta && <span className="entry-meta">{meta}</span>}
+                {why && (
+                  <span id={whyId} className="entry-meta entry-look" title={`Needs a look: ${why}`}>
+                    <Icon name="alert" size={11} />
+                    {why}
+                  </span>
+                )}
               </span>
             </button>
           </li>

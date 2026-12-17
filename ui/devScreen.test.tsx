@@ -65,6 +65,27 @@ it('describes the screen as text, with controls and their values', () => {
   );
 });
 
+it('says what a button describes of itself after it, such as why a recipe needs a look', () => {
+  render(
+    <nav>
+      <ul>
+        <li>
+          <button type="button" aria-label="Leach 4321" aria-describedby="why" aria-current="true">
+            Leach 4321 <span>Glaze · cone 10</span> <span id="why">Custer Spar</span>
+          </button>
+        </li>
+      </ul>
+      <p id="outside">Said elsewhere</p>
+      <button type="button" aria-describedby="outside">
+        Save
+      </button>
+    </nav>
+  );
+  expect(describeScreen()).toBe(
+    ['[nav]', '  - [button "Leach 4321" (current)] — Custer Spar', '  Said elsewhere', '  [button "Save"]'].join('\n')
+  );
+});
+
 it('leaves out passwords and recovery words', () => {
   render(
     <main>

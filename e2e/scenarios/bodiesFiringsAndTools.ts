@@ -267,7 +267,7 @@ export const bodiesFiringsAndToolsScenarios: Scenario[] = [
     }
   },
   {
-    name: 'See what needs a look: a material no longer made, a glaze stated at another cone, and lead',
+    name: 'See what needs a look, and why in the list: a material no longer made, a glaze stated at another cone, and lead',
     async run(app) {
       await app.run(
         'click "Leach 4321"',
@@ -298,6 +298,8 @@ export const bodiesFiringsAndToolsScenarios: Scenario[] = [
         ...recipeLines([['Silica', '100']]),
         'click "Save"',
         'expect "revision 1"',
+        'expect "[button \\"Low clear\\"] — Looks cooler than its cone"',
+        'expect "[button \\"Old majolica\\"] — Lead"',
         'check /^Needs a look/',
         'expect "[button \\"Low clear\\""',
         'expect "[button \\"Old majolica\\""',
@@ -305,6 +307,30 @@ export const bodiesFiringsAndToolsScenarios: Scenario[] = [
         'expect not "[button \\"Plain silica\\""',
         'uncheck /^Needs a look/',
         'expect "[button \\"Plain silica\\""'
+      );
+    }
+  },
+  {
+    name: 'Swap a material no longer made, say what brings its soda back, and save the result as a new recipe',
+    async run(app) {
+      await app.run(
+        'click "Leach 4321"',
+        // The note under the lines has one, and so does the formula panel, beside Fit.
+        'click "Swap materials…" #1',
+        'expect "Swap materials in Leach 4321"',
+        'expect "[select \\"In place of Custer\\" = \\"G-200 EU Feldspar · sold in the US · gram for gram\\"]"',
+        'select "In place of Custer" /^Potash Feldspar \\(Valentine Clays\\)/',
+        'click "Suggest amounts"',
+        'expect "Custer Spar gave soda (Na₂O): 0.062 in the unity formula." 10000',
+        'click "Work it out"',
+        'expect "Potash Feldspar (Valentine Clays) in place of Custer" 10000',
+        'click "Save as a new recipe"',
+        'expect "[button \\"Saved\\" (disabled)]" 10000',
+        'click "Done"',
+        'click "Leach 4321, swapped"',
+        'expect "[textbox \\"Material 1\\" = \\"Potash Feldspar (Valentine Clays)\\"]"',
+        'expect "[textbox \\"Material 2\\" = \\"Silica\\"]"',
+        'expect not "Custer has not been made since 2023."'
       );
     }
   }

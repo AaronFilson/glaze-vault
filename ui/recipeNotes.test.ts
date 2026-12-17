@@ -5,6 +5,7 @@ import {
   coneWords,
   hazardWords,
   leadNote,
+  lookReasons,
   marketsWords,
   needsALook,
   notesOf,
@@ -43,7 +44,7 @@ describe('materials the catalog no longer counts as current', () => {
     expect(old.map((o) => o.material)).toEqual(['Custer Spar', 'EPK Kaolin']);
     const custer = old[0];
     expect(custer).toMatchObject({ status: 'discontinued', since: '2023' });
-    expect(custer.substitutes[0]).toEqual({ name: 'G-200 EU Feldspar', regions: ['US'], like: true });
+    expect(custer.substitutes[0]).toEqual({ name: 'G-200 EU Feldspar', regions: ['US'], like: true, lead: false });
     expect(custer.substitutes.map((s) => s.regions[0])).toContain('UK');
     expect(old[1]).toMatchObject({ status: 'scarce', since: '2025' });
   });
@@ -53,7 +54,8 @@ describe('materials the catalog no longer counts as current', () => {
     expect(gerstley.substitutes).toContainEqual({
       name: 'Calcium Borate Frit (Potterycrafts P2954)',
       regions: ['UK'],
-      like: false
+      like: false,
+      lead: false
     });
   });
 
@@ -194,5 +196,20 @@ describe('needs a look', () => {
   it('does not count a range leaning to one end, or a glaze it cannot judge', () => {
     expect(needsALook({ ...none, cone: { verdict: 'closer', sentences: [] } })).toBe(false);
     expect(needsALook({ ...none, cone: { verdict: 'skipped', sentences: [] } })).toBe(false);
+  });
+
+  it('gives the reasons for the list, lead and barium first and old materials by name last', () => {
+    expect(lookReasons(none)).toEqual([]);
+    const old = (material: string) => ({ material, status: 'discontinued' as const, substitutes: [] });
+    expect(
+      lookReasons({
+        old: [old('Custer Spar'), old('EPK Kaolin')],
+        lead: { unity: 0.2, percent: 10 },
+        barium: { unity: 0.2, likely: false },
+        cone: { verdict: 'cooler', sentences: [] }
+      })
+    ).toEqual(['Lead', 'Barium', 'Looks cooler than its cone', 'Custer Spar', 'EPK Kaolin']);
+    expect(lookReasons({ ...none, cone: { verdict: 'hotter', sentences: [] } })).toEqual(['Looks hotter than its cone']);
+    expect(lookReasons({ ...none, cone: { verdict: 'closer', sentences: [] } })).toEqual([]);
   });
 });

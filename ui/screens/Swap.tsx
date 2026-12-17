@@ -1,0 +1,678 @@
+// Swapping materials in a recipe (docs/adr/0041-recipe-tools-from-the-core.md, stage 2): each material
+// no longer made or hard to get for one used in its place now, or any material for any other, at the
+// same amounts or with amounts suggested to bring the old recipe's unity formula back, asking first what
+// should bring back an oxide that comes out short. As Fit's, the result goes into the editor or is saved
+// as a recipe of its own.
+import { useEffect, useMemo, useRef, useState } from 'react';
+import type { Plan, Suggestion } from '@glazecalc/core/recipe';
+import { errorText } from '../api';
+import * as choose from '../choose';
+import { analyse, oxideLabel, OXIDES, sameName, type MaterialLibrary, type RecipeContent, type RecipeLine } from '../chemistry';
+import { useFormulaView } from '../formulaView';
+import { leadNote, listOf, marketsWords, statusWords } from '../recipeNotes';
+import { cautionWords, oxideWords, recipeWords, suppliesWords } from '../recipeWords';
+import {
+  alikeNames,
+  BODY_CAUTION,
+  cautionsFor,
+  firstSwaps,
+  nearWords,
+  problemWords,
+  setUpSwap,
+  swappedLines,
+  swapRows,
+  triesOf,
+  type SwapRow,
+  type SwapSetup
+} from '../swap';
+import type { SwapRecord } from '../swapRun';
+
+/** The select's value for a material typed in, rather than one the catalog names: no material's name. */
+const ANOTHER = '(another material)';
+
+/** What Suggest amounts asked, and what has been answered: for each short oxide, the material chosen to
+ * bring it back, or '' to leave it short. */
+interface Question {
+  setup: SwapSetup;
+  tries: SwapRecord[];
+  plan: Plan;
+  chosen: Record<string, string>;
+}
+
+/** A swap worked out: its lines, and with suggested amounts what the core said of them. */
+interface Swapped {
+  setup: SwapSetup;
+  lines: RecipeLine[];
+  suggestion?: Suggestion<SwapRecord>;
+  /** The answers it was worked out with, to work it out again with a material left out or allowed more. */
+  answers?: { tries: SwapRecord[]; bringIn: string[]; avoid: string[]; uncapped: string[] };
+}
+
+export function Swap({
+  recipe,
+  library,
+  onUse,
+  onSaveNew,
+  onClose
+}: {
+  recipe: RecipeContent;
+  library: MaterialLibrary;
+  /** Puts the swapped lines in the editor as unsaved changes; absent when the recipe may not change. */
+  onUse?: (lines: RecipeLine[]) => void;
+  /** Saves the swapped recipe as a new one; absent when the person may not make recipes. */
+  onSaveNew?: (content: RecipeContent) => Promise<void>;
+  onClose: () => void;
+}) {
+  const rows = useMemo(() => swapRows(recipe, library), [recipe, library]);
+  const [chosen, setChosen] = useState<Map<number, string>>(() => firstSwaps(rows));
+  /** Lines whose material is to be swapped for one typed in. */
+  const [typing, setTyping] = useState<Set<number>>(() => new Set());
+  const [tries, setTries] = useState<string[]>([]);
+  const [trying, setTrying] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState('');
+  const [question, setQuestion] = useState<Question | null>(null);
+  const [swapped, setSwapped] = useState<Swapped | null>(null);
+  const [saved, setSaved] = useState(false);
+  const { additions } = useFormulaView();
+  /** Counts the runs, so one that comes back after its inputs changed, or the screen closed, is dropped. */
+  const runs = useRef(0);
+  useEffect(() => () => void (runs.current += 1), []);
+
+  const swapsChosen = rows.filter((row) => {
+    const to = chosen.get(row.index)?.trim();
+    return to && !sameName(to, row.line.material);
+  }).length;
+  const names = useMemo(
+    () => [...library.names.filter((n) => n.yours), ...library.names.filter((n) => !n.yours)].map((n) => n.name),
+    [library]
+  );
+
+  /** Anything changed drops what was asked and worked out. */
+  const stale = () => {
+    runs.current += 1;
+    setBusy(false);
+    setQuestion(null);
+    setSwapped(null);
+    setProblem('');
+    setSaved(false);
+  };
+  const pick = (index: number, to: string) => {
+    setChosen(new Map(chosen).set(index, to));
+    stale();
+  };
+
+  /** Runs a step in the worker; null when it failed (said) or was overtaken. */
+  const step = async (work: Parameters<typeof choose.swap>[0]) => {
+    const mine = ++runs.current;
+    setBusy(true);
+    setProblem('');
+    try {
+      const outcome = await choose.swap(work);
+      if (mine !== runs.current) return null;
+      setBusy(false);
+      if ('problem' in outcome) {
+        setProblem(problemWords(outcome.problem));
+        return null;
+      }
+      return outcome;
+    } catch (e) {
+      if (mine === runs.current) {
+        setBusy(false);
+        setProblem(errorText(e));
+      }
+      return null;
+    }
+  };
+
+  const setUp = () => {
+    const setup = setUpSwap(recipe, chosen, library);
+    if ('problem' in setup) {
+      setProblem(setup.problem);
+      return null;
+    }
+    return setup;
+  };
+
+  const gramForGram = async () => {
+    stale();
+    const setup = setUp();
+    if (!setup) return;
+    const outcome = await step({ step: 'gram', job: setup.job });
+    if (outcome && 'materials' in outcome) setSwapped({ setup, lines: swappedLines(setup, outcome.materials) });
+  };
+
+  const workOut = async (setup: SwapSetup, answers: NonNullable<Swapped['answers']>) => {
+    setSwapped(null);
+    setSaved(false);
+    const bringIn = answers.bringIn.flatMap((name) => setup.job.standard.filter((r) => r.name === name));
+    const outcome = await step({
+      step: 'suggest',
+      job: setup.job,
+      answers: { bringIn, tries: answers.tries, avoid: answers.avoid, uncapped: answers.uncapped }
+    });
+    if (outcome && 'suggestion' in outcome) {
+      setSwapped({ setup, lines: swappedLines(setup, outcome.suggestion.materials), suggestion: outcome.suggestion, answers });
+    }
+  };
+
+  const suggest = async () => {
+    stale();
+    const setup = setUp();
+    if (!setup) return;
+    const tried = triesOf(library, tries);
+    if ('problem' in tried) {
+      setProblem(tried.problem);
+      return;
+    }
+    const outcome = await step({ step: 'plan', job: setup.job });
+    if (!outcome || !('plan' in outcome)) return;
+    const { plan } = outcome;
+    if (plan.shortfalls.length) {
+      setQuestion({
+        setup,
+        tries: tried,
+        plan,
+        chosen: Object.fromEntries(plan.shortfalls.map((short) => [short.oxide, String(short.choices[0]?.name ?? '')]))
+      });
+    } else {
+      await workOut(setup, { tries: tried, bringIn: [], avoid: [], uncapped: [] });
+    }
+  };
+
+  /** Worked out again with what was answered, and a material left out or allowed more. */
+  const again = (change: (answers: NonNullable<Swapped['answers']>) => NonNullable<Swapped['answers']>) => {
+    if (swapped?.answers) void workOut(swapped.setup, change(swapped.answers));
+  };
+
+  const addTry = (name: string) => {
+    if (!name.trim() || tries.some((t) => sameName(t, name))) return;
+    setTries([...tries, name.trim()]);
+    stale();
+  };
+
+  return (
+    <main className="settings compare swap no-print">
+      <div className="row">
+        <h1>Swap materials in {recipe.name || 'Untitled'}</h1>
+        <button type="button" className="end" onClick={onClose}>
+          Done
+        </button>
+      </div>
+      <p className="hint">
+        For a material no longer made or hard to get, what is used in its place now; or any material for any other, such
+        as a new lot for the old. <strong>Suggest amounts</strong> then works out amounts that bring the recipe’s fired
+        oxides back, changing it as little as it can. Nothing changes until you use or save the result.
+      </p>
+
+      <h2 className="section-heading">Swaps</h2>
+      <table className="lines swap-lines">
+        <thead>
+          <tr>
+            <th scope="col">Material</th>
+            <th scope="col" className="num">
+              Amount
+            </th>
+            <th scope="col">In its place</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((row) => (
+            <SwapLine
+              key={row.index}
+              row={row}
+              to={chosen.get(row.index) ?? ''}
+              typing={typing.has(row.index)}
+              library={library}
+              onChoose={(to, typed) => {
+                setTyping((now) => {
+                  const next = new Set(now);
+                  if (typed) next.add(row.index);
+                  else next.delete(row.index);
+                  return next;
+                });
+                pick(row.index, to);
+              }}
+            />
+          ))}
+        </tbody>
+      </table>
+      <datalist id="swap-materials">
+        {names.map((name) => (
+          <option key={name} value={name} />
+        ))}
+      </datalist>
+
+      <form
+        className="row"
+        onSubmit={(e) => {
+          e.preventDefault();
+          addTry(trying);
+          setTrying('');
+        }}
+      >
+        <label htmlFor="swap-try">Also try</label>
+        <input id="swap-try" list="swap-materials" value={trying} onChange={(e) => setTrying(e.target.value)} />
+        <button type="submit" disabled={!trying.trim()}>
+          Add
+        </button>
+      </form>
+      {tries.length > 0 && (
+        <p className="hint">
+          To try, if it helps:{' '}
+          {tries.map((name, i) => (
+            <span key={name}>
+              {i > 0 && ', '}
+              {name}{' '}
+              <button
+                type="button"
+                className="link"
+                aria-label={`Do not try ${name}`}
+                onClick={() => {
+                  setTries(tries.filter((t) => t !== name));
+                  stale();
+                }}
+              >
+                (remove)
+              </button>
+            </span>
+          ))}
+        </p>
+      )}
+
+      <div className="row">
+        <button type="button" className="primary" disabled={!swapsChosen || busy} onClick={() => void suggest()}>
+          {busy ? 'Working it out…' : 'Suggest amounts'}
+        </button>
+        <button type="button" disabled={!swapsChosen || busy} onClick={() => void gramForGram()}>
+          Swap gram for gram
+        </button>
+      </div>
+      {!swapsChosen && <p className="hint">Choose a material to put in another’s place.</p>}
+      {problem && (
+        <p role="alert" className="error">
+          {problem}
+        </p>
+      )}
+
+      {question && (
+        <section aria-labelledby="swap-short">
+          <h2 id="swap-short" className="section-heading">
+            Bring back what the old materials gave
+          </h2>
+          {question.plan.shortfalls.map((short) => (
+            <fieldset key={short.oxide} className="plain shortfall">
+              <legend>
+                {listOf(short.from.map(String))} gave {oxideWords(short.oxide)}: {short.was.toFixed(3)} in the unity formula.
+                With {listOf(short.instead.map(String))} it comes to {short.now.toFixed(3)}. Bring it back with:
+              </legend>
+              {short.choices.map((choice) => (
+                <label key={String(choice.name)} className="check">
+                  <input
+                    type="radio"
+                    name={`swap-short-${short.oxide}`}
+                    checked={question.chosen[short.oxide] === String(choice.name)}
+                    onChange={() =>
+                      setQuestion({ ...question, chosen: { ...question.chosen, [short.oxide]: String(choice.name) } })
+                    }
+                  />
+                  <span>
+                    {String(choice.name)}{' '}
+                    <span className="hint">
+                      ({choice.percent}% {oxideLabel(short.oxide)})
+                      {soldIn(question.setup, String(choice.name))}
+                    </span>
+                  </span>
+                </label>
+              ))}
+              <label className="check">
+                <input
+                  type="radio"
+                  name={`swap-short-${short.oxide}`}
+                  checked={question.chosen[short.oxide] === ''}
+                  onChange={() => setQuestion({ ...question, chosen: { ...question.chosen, [short.oxide]: '' } })}
+                />
+                Leave it out ({short.now.toFixed(3)})
+              </label>
+              {!short.choices.length && <p className="hint">No current material has much of it: add one to try, above.</p>}
+            </fieldset>
+          ))}
+          <div className="row">
+            <button
+              type="button"
+              className="primary"
+              disabled={busy}
+              onClick={() =>
+                void workOut(question.setup, {
+                  tries: question.tries,
+                  bringIn: [...new Set(Object.values(question.chosen).filter(Boolean))],
+                  avoid: [],
+                  uncapped: []
+                })
+              }
+            >
+              {busy ? 'Working it out…' : 'Work it out'}
+            </button>
+          </div>
+        </section>
+      )}
+
+      {swapped && (
+        <Result
+          recipe={recipe}
+          library={library}
+          additions={additions}
+          swapped={swapped}
+          saved={saved}
+          busy={busy}
+          onLeaveOut={(name) =>
+            again((a) => ({
+              ...a,
+              avoid: [...a.avoid, name],
+              bringIn: a.bringIn.filter((n) => n !== name),
+              tries: a.tries.filter((t) => t.name !== name && t.line !== name)
+            }))
+          }
+          onAllowMore={(names) => again((a) => ({ ...a, uncapped: [...a.uncapped, ...names] }))}
+          onUse={onUse && (() => onUse(swapped.lines))}
+          onSaveNew={
+            onSaveNew &&
+            (() =>
+              void onSaveNew({ ...recipe, name: `${recipe.name || 'Untitled'}, swapped`, lines: swapped.lines })
+                .then(() => setSaved(true))
+                .catch((e) => setProblem(errorText(e))))
+          }
+        />
+      )}
+    </main>
+  );
+}
+
+/** Where a material offered for a short oxide is sold, when the catalog says: " · sold in Japan". */
+function soldIn(setup: SwapSetup, name: string): string {
+  const regions = setup.job.standard.find((r) => r.name === name)?.region ?? [];
+  return regions.length ? ` · sold in ${marketsWords(regions)}` : '';
+}
+
+/** A line of the recipe and what is to take its material's place. */
+function SwapLine({
+  row,
+  to,
+  typing,
+  library,
+  onChoose
+}: {
+  row: SwapRow;
+  to: string;
+  typing: boolean;
+  library: MaterialLibrary;
+  onChoose: (to: string, typed: boolean) => void;
+}) {
+  const material = row.line.material.trim();
+  const named = row.old?.substitutes.find((s) => s.name === to);
+  const value = typing ? ANOTHER : named ? named.name : '';
+  const alike = typing && to.trim() && !sameName(to, material) ? alikeNames(library, material, to) : null;
+  return (
+    <tr>
+      <td>
+        {material}
+        {row.line.addition && <span className="hint"> (addition)</span>}
+        {row.old && <span className="swap-old">{statusWords(row.old)}</span>}
+      </td>
+      <td className="num">{row.line.amount.trim() || '—'}</td>
+      <td>
+        <select
+          aria-label={`In place of ${material}`}
+          value={value}
+          onChange={(e) => {
+            const chosen = e.target.value;
+            if (chosen === ANOTHER) onChoose('', true);
+            else onChoose(chosen, false);
+          }}
+        >
+          <option value="">Keep it</option>
+          {row.old?.substitutes.map((s) => (
+            <option key={s.name} value={s.name}>
+              {s.name}
+              {s.regions.length > 0 && ` · sold in ${marketsWords(s.regions)}`}
+              {s.like ? ' · gram for gram' : ' · not like for like'}
+              {s.lead && ' · still has lead'}
+            </option>
+          ))}
+          <option value={ANOTHER}>Another material…</option>
+        </select>
+        {typing && (
+          <input
+            aria-label={`Material in place of ${material}`}
+            list="swap-materials"
+            value={to}
+            onChange={(e) => onChoose(e.target.value, true)}
+          />
+        )}
+        {alike !== null && <span className="hint swap-alike">{alike ? ' Gram for gram.' : ' Not like for like.'}</span>}
+      </td>
+    </tr>
+  );
+}
+
+/** A swap worked out: how near it comes, the amounts and chemistry before and after, what changed, and
+ * what to watch for; and the buttons to use or keep it. */
+function Result({
+  recipe,
+  library,
+  additions,
+  swapped,
+  saved,
+  busy,
+  onLeaveOut,
+  onAllowMore,
+  onUse,
+  onSaveNew
+}: {
+  recipe: RecipeContent;
+  library: MaterialLibrary;
+  additions: ReturnType<typeof useFormulaView>['additions'];
+  swapped: Swapped;
+  saved: boolean;
+  busy: boolean;
+  onLeaveOut: (name: string) => void;
+  onAllowMore: (names: string[]) => void;
+  onUse?: () => void;
+  onSaveNew?: () => void;
+}) {
+  const { setup, lines, suggestion } = swapped;
+  const body = setup.body;
+  const before = useMemo(() => analyse(recipe.lines, library, { body, additions }), [recipe.lines, library, body, additions]);
+  const after = useMemo(() => analyse(lines, library, { body, additions }), [lines, library, body, additions]);
+  // A body's fired oxides in percent, a glaze's unity formula.
+  const figures = (analysis: typeof before): Record<string, number> | null =>
+    !analysis?.result ? null : body ? analysis.result.analysis : analysis.result.umf;
+  const was = figures(before);
+  const now = figures(after);
+  const places = body ? 2 : 3;
+  const oxides = OXIDES.filter((oxide) => (was?.[oxide] ?? 0) >= 0.0005 || (now?.[oxide] ?? 0) >= 0.0005);
+  const report = suggestion?.report;
+  // What each line's material does, by the words of its line.
+  const nameOf = new Map(suggestion?.materials.map((m) => [m.line, m.name]) ?? []);
+  const use = (line: string) => report?.uses.find((u) => u.name === (nameOf.get(line) ?? line));
+  const newLines = lines.filter((l) => !recipe.lines.some((r) => sameName(r.material, l.material)));
+  const brought = new Set(
+    newLines.filter((l) => !setup.swaps.some((s) => sameName(s.to, l.material))).map((l) => l.material)
+  );
+  const leaded = setup.swaps.filter((s) => leadNote([{ material: s.to, amount: '1' }], library));
+  const cautions = suggestion ? cautionsFor(suggestion.cautions, body) : [];
+  const watch = [
+    ...(body ? [BODY_CAUTION] : []),
+    ...leaded.map((s) => `${s.to} still contains lead.`),
+    ...cautions.map(cautionWords)
+  ];
+  const changes = suggestion?.changes.map(recipeWords) ?? [];
+
+  return (
+    <section aria-label="Swapped">
+      <p role="status" className="hint">
+        {suggestion ? nearWords(suggestion) : 'Swapped gram for gram: the formula below shows what moved.'}
+      </p>
+      <div className="table-scroll">
+        <table className="compare-table">
+          <caption>Amounts</caption>
+          <thead>
+            <tr>
+              <th scope="col">Material</th>
+              <th scope="col" className="num">
+                Now
+              </th>
+              <th scope="col" className="num">
+                Swapped
+              </th>
+              {report && <th scope="col">What it does</th>}
+            </tr>
+          </thead>
+          <tbody>
+            {[
+              ...recipe.lines
+                .filter((l) => l.material.trim())
+                .map((l) => ({
+                  material: l.material.trim(),
+                  was: l.amount.trim(),
+                  then: lines.find((n) => sameName(n.material, l.material))?.amount
+                })),
+              ...newLines.map((l) => ({ material: l.material, was: '', then: l.amount }))
+            ].map((row, i) => {
+              const what = row.then ? use(row.material) : undefined;
+              return (
+                <tr key={i}>
+                  <th scope="row">{row.material}</th>
+                  <td className="num">{row.was || '—'}</td>
+                  <td className="num">{row.then || '—'}</td>
+                  {report && (
+                    <td>
+                      {what && suppliesWords(what.supplies)}
+                      {brought.has(row.material) && (
+                        <>
+                          {' '}
+                          <button
+                            type="button"
+                            className="link"
+                            disabled={busy}
+                            aria-label={`Leave ${row.material} out`}
+                            onClick={() => onLeaveOut(nameOf.get(row.material) ?? row.material)}
+                          >
+                            Leave out
+                          </button>
+                        </>
+                      )}
+                    </td>
+                  )}
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+        {was && now && (
+          <table className="compare-table">
+            <caption>{body ? 'Fired oxides, %' : 'Unity formula'}</caption>
+            <thead>
+              <tr>
+                <th scope="col">Oxide</th>
+                <th scope="col" className="num">
+                  Now
+                </th>
+                <th scope="col" className="num">
+                  Swapped
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {oxides.map((oxide) => (
+                <tr key={oxide}>
+                  <th scope="row">{oxideLabel(oxide)}</th>
+                  <td className="num">{(was[oxide] ?? 0).toFixed(places)}</td>
+                  <td className="num">{(now[oxide] ?? 0).toFixed(places)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </div>
+
+      <h3 className="section-heading">What changed</h3>
+      <ul className="plain-list" aria-label="What changed">
+        {setup.swaps.map((s) => (
+          <li key={`${s.from} ${s.to}`}>
+            {s.to} in place of {s.from}
+          </li>
+        ))}
+        {changes.map((change) => (
+          <li key={change}>{change}</li>
+        ))}
+        {suggestion && suggestion.unused.length > 0 && <li>Not needed: {listOf(suggestion.unused.map(String))}</li>}
+      </ul>
+      {suggestion && suggestion.stillShort.length > 0 && (
+        <p className="hint">Still short of {listOf(suggestion.stillShort.map(oxideWords))}.</p>
+      )}
+      {report && report.unreachable.length > 0 && (
+        <p className="hint">
+          Nothing on offer has {listOf(report.unreachable.map(oxideWords))}. Add a material with it to try, above, to bring it
+          back.
+        </p>
+      )}
+      {report?.capped.map((cap) => {
+        const names = cap.members.map(String);
+        return (
+          <p key={names.join(' ')} className="hint">
+            {cap.broken
+              ? `${listOf(names)} could not be held to the ${Math.round(cap.most)}% suggested: the recipe has ${Math.round(cap.wouldBe)}%.`
+              : `A closer match needs ${Math.round(cap.wouldBe)}% ${listOf(names)}, more than the ${Math.round(cap.most)}% suggested${
+                  cap.why ? `: ${recipeWords(cap.why)}` : ''
+                }.`}{' '}
+            {!cap.broken && (
+              <button type="button" className="link" disabled={busy} onClick={() => onAllowMore(names)}>
+                Allow more
+              </button>
+            )}
+          </p>
+        );
+      })}
+      {report && report.couldHelp.length > 0 && (
+        <p className="hint">
+          Not used, but would bring it a little closer: {listOf(report.couldHelp.map((c) => String(c.name)))}.
+        </p>
+      )}
+      {report && report.alike.length > 0 && (
+        <ul className="plain-list hint" aria-label="Could stand in">
+          {report.alike.map((pair) => (
+            <li key={`${String(pair.used)} ${String(pair.other)}`}>
+              {String(pair.other)} could stand in for {String(pair.used)}, if it is easier to get.
+            </li>
+          ))}
+        </ul>
+      )}
+      {report?.cutShort && <p className="hint">It ran out of time to try every choice: this is the best it found.</p>}
+
+      {watch.length > 0 && (
+        <>
+          <h3 className="section-heading">What to watch for</h3>
+          <ul className="plain-list swap-watch" aria-label="What to watch for">
+            {watch.map((words) => (
+              <li key={words}>{words}</li>
+            ))}
+          </ul>
+        </>
+      )}
+
+      <div className="row">
+        {onUse && (
+          <button type="button" className="primary" disabled={busy} onClick={onUse}>
+            Use the swapped recipe
+          </button>
+        )}
+        {onSaveNew && (
+          <button type="button" disabled={saved || busy} onClick={onSaveNew}>
+            {saved ? 'Saved' : 'Save as a new recipe'}
+          </button>
+        )}
+      </div>
+    </section>
+  );
+}

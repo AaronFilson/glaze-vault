@@ -1,8 +1,9 @@
 # 41. Recipe tools from the core: what needs a look, swaps across the vault, and matching
 
 Proposed, 2026-12-14, with [the recipe tools plan](../plans/recipe-tools.md); its decisions as
-Aaron answered the plan's questions on 2026-12-16. Adds to [ADR 15](0015-chemistry-tools.md) and
-[ADR 12](0012-teams-on-one-computer.md). Stage 1, what needs a look, built 2026-12-16.
+Aaron answered the plan's questions on 2026-12-16, and those stage 1 raised the same day. Adds to
+[ADR 15](0015-chemistry-tools.md) and [ADR 12](0012-teams-on-one-computer.md). Stage 1, what needs
+a look, and stage 2, swapping in one recipe, built 2026-12-16.
 
 ## Context
 
@@ -41,7 +42,10 @@ wrong cone. Glazecalc answers them for one recipe on a page.
   expect under **Why**; a range that leans to one end says so too. `coneFit` judges glazes only,
   and a quieter line says why it skips lead, lithium, zinc, ash and process glazes. The recipe
   list has a **Needs a look** filter: an old material, lead, barium, or chemistry that looks
-  cooler or hotter than the cone. The notes print under the recipe's formula. The core's message
+  cooler or hotter than the cone. A material hard to get counts as much as one no longer made.
+  Each recipe that needs a look says why under its name in the list, lead and barium first, so
+  they stand out among recipes flagged for a scarce kaolin; the reasons are read out with the
+  name. The notes print under the recipe's formula. The core's message
   codes are put in English in the vault (`ui/recipeNotes.ts`), as Glazecalc words them; the
   catalog's English covers the chemistry's warnings, not the recipe tools'.
 - **Batch sheets carry lead and barium** (adds to ADR 12). A sheet made from a revision with a
@@ -56,20 +60,43 @@ wrong cone. Glazecalc answers them for one recipe on a page.
 - **No region setting.** Every substitute and lead-free frit offered is labelled with where the
   catalog says it is sold, and the person chooses; the core is called with no region, so it
   offers every region's. The person's own materials are offered before the catalog's.
+- **Lead is suggested only in place of raw lead.** Suggestions and shortfall choices never bring
+  in a material with lead, as Fit and Choose never do, except that a raw lead material (Litharge,
+  Red Lead, White Lead) is offered the lead frit its record names, which is far safer to weigh
+  out. That swap says it still has lead, and Replace lead is offered beside it.
+- **Bodies are swapped as glazes are.** Clay bodies, slips, engobes and casting slips get the same
+  swaps and suggested amounts, with a caution that the chemistry says nothing of how the body
+  throws, shrinks or casts.
 - **Any material can be swapped for any other.** Besides the catalog's substitutes, a person can
   swap one material for another of their choosing, their own materials included, which also
   serves a new lot. The vault's lookup reports the chosen material as replaced by the chosen one,
   so the core's swaps and suggested amounts work unchanged.
+- **Swapping in one recipe** (stage 2) is a view of its own, as Fit is, opened beside Fit or from
+  the note on old materials. Each line starts as the core would choose with no region: an old
+  material's first current substitute, the rest kept. **Swap gram for gram** is the core's
+  `modernMaterials`; **Suggest amounts** is `planSuggestion` then `suggestAmounts`, both in the
+  worker Choose uses (`ui/swapRun.ts`, `ui/work.ts`), on the recipe's base lines: additions, and
+  materials with nothing once fired, are swapped by name at their own amount. The materials offered
+  for a short oxide are those Fit may choose from (none with lead), labelled with where each is
+  sold, best first, the first chosen to start with. The result shows the core's report (what each
+  material does, what could help, caps it held), its cautions in Glazecalc's English
+  (`ui/recipeWords.ts`) and what changed; for a body only the cautions that hold for a body
+  (expansion, small amounts), with a caution of its own. Replace lead comes with stage 5; until
+  then a lead frit chosen in place of raw lead is said to still contain lead.
 - **Across the vault, in one step.** From a material: the recipes that use it, among those the
   person may read with chemistry, each with its suggested amounts worked out in the worker
   Choose uses. Any oxide that comes out short is asked about, recipe by recipe; a recipe whose
   question is not answered is left out. Then one click saves every result as a new revision of
   its recipe. Any result can be looked at first, none has to be; the summary after names every
-  recipe changed and the batch sheets left behind.
+  recipe changed, to test fire, and the batch sheets left behind.
+- **Not fired since its materials changed.** A recipe with a logged firing whose newest revision
+  has other materials than the last one fired says so on the recipe until a firing of the new
+  revision is logged, and counts in **Needs a look**. A recipe never logged says nothing. It
+  holds for any edit, not only a swap, since a swap writes nothing of its own.
 - **A swap writes nothing in the recipe.** The new revision is the record: the history shows what
   changed and the audit log who saved it.
 - **What is on hand is a record of a new kind** (stage 4), kept per collection like price lists
-  and shared the same way; a role may be given the right to change it as with any kind
+  and shared the same way, holding which materials are on hand and not how much; a role may be given the right to change it as with any kind
   ([ADR 4](0004-roles-and-collections.md)). A schema change.
 - **Batch sheets say when their recipe has moved on** (adds to ADR 12, where the recipe already
   said so): a sheet made from an older revision says which, and which the recipe is at now, to
@@ -95,6 +122,10 @@ wrong cone. Glazecalc answers them for one recipe on a page.
 - A swap across the vault saves many revisions at once; on a host they sync like any edits, and
   a recipe changed elsewhere meanwhile forks as ADR 17 has it.
 - The lead, barium and cone notes are not safety tests, and say so.
+- A swap from raw lead to a lead frit leaves a lead glaze; it says so, beside the way to replace
+  the lead.
+- A body's suggested amounts bring back its oxides, not how it works; the caution says a test is
+  the only check.
 - The catalog lists EPK Kaolin as scarce since 2025, and most US glazes use it, so in a US works
   most recipes need a look until their kaolin is swapped or the person keeps EPK as a material
   of their own.
