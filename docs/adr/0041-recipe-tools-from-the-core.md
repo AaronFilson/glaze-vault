@@ -2,8 +2,10 @@
 
 Proposed, 2026-12-14, with [the recipe tools plan](../plans/recipe-tools.md); its decisions as
 Aaron answered the plan's questions on 2026-12-16, and those stage 1 raised the same day. Adds to
-[ADR 15](0015-chemistry-tools.md) and [ADR 12](0012-teams-on-one-computer.md). Stage 1, what needs
-a look, stage 2, swapping in one recipe, and stage 3, swapping across the vault, built 2026-12-16.
+[ADR 15](0015-chemistry-tools.md), [ADR 12](0012-teams-on-one-computer.md) and
+[ADR 4](0004-roles-and-collections.md). Stage 1, what needs a look, stage 2, swapping in one recipe,
+and stage 3, swapping across the vault, built 2026-12-16; stage 4, matching with what is on hand,
+2026-12-17.
 
 ## Context
 
@@ -109,9 +111,30 @@ wrong cone. Glazecalc answers them for one recipe on a page.
   on a body counts for the glaze only, as the log keeps no revision of the body.
 - **A swap writes nothing in the recipe.** The new revision is the record: the history shows what
   changed and the audit log who saved it.
-- **What is on hand is a record of a new kind** (stage 4), kept per collection like price lists
-  and shared the same way, holding which materials are on hand and not how much; a role may be given the right to change it as with any kind
-  ([ADR 4](0004-roles-and-collections.md)). A schema change.
+- **What is on hand is a record of a new kind** (stage 4), `onhand`, kept per collection like
+  price lists and shared the same way, holding which materials are on hand by name and not how
+  much: `{ "materials": [...] }`, each once, in alphabetical order. A role admins make may be given
+  the right to change it with its own tick, **On hand** ([ADR 4](0004-roles-and-collections.md));
+  of the built-in roles, formulators and admins change it, and batch operators do not see it.
+  It is under the collection's key, not the batch key. Schema 15 changes no table: as with mixes
+  (schema 7), it makes a version that does not know the kind refuse the vault instead of failing
+  on one.
+- **The sync protocol stays at version 1.** A build from before this one meeting an `onhand`
+  record in a sync, or a role that names it, cannot read it and the sync fails. No such build is
+  in use (Aaron, 2026-12-17: nobody uses the app yet), so no version is spent on it. Once the app
+  is released, a new kind needs [ADR 30](0030-protocol-version-ranges.md)'s rule: a version an
+  older app is not sent the new kind in, and roles that name it kept from older apps.
+- **Matching with what is on hand** (stage 4) is a view of its own, opened beside Fit and Swap, on
+  the core's `matchFromShelf` in the worker. Each material on the list may be used, must be used
+  or is left out for this match; one with lead starts left out when the recipe has none, so lead
+  comes in only as the person chooses. A material Glaze Vault does not know, or one that adds
+  nothing once fired, can be listed and says so, and is not used. The recipe's additions are kept
+  as they are, as a swap keeps them, and given to the core for the cautions that read them (zinc
+  with chrome); those not on hand are named under **What to watch for**. A material on hand that
+  is the recipe's own material under another name keeps the recipe's words. The list can be added
+  to on the match's view; whoever may change the list saves it there, and for anyone else what
+  they add is for that match only. The result is shown and kept as a swap's, and saved as *Name,
+  matched*. **Leave out** works for any material the match uses.
 - **Batch sheets say when their recipe has moved on** (adds to ADR 12, where the recipe already
   said so): a sheet made from an older revision says which, and which the recipe is at now, to
   those who may change sheets, in the sheets list and on the sheet. A swap never changes a sheet.
@@ -140,6 +163,11 @@ wrong cone. Glazecalc answers them for one recipe on a page.
   the lead.
 - A body's suggested amounts bring back its oxides, not how it works; the caution says a test is
   the only check.
+- An On hand list says which materials, not how much: a match can call for more of one than the
+  shelf holds.
+- A build from before stage 4 cannot sync with a vault that has an On hand list or a role that
+  names one. None is in use; after the first release, each new kind of record costs a protocol
+  version and a release of speaking both (ADR 30).
 - The catalog lists EPK Kaolin as scarce since 2025, and most US glazes use it, so in a US works
   most recipes need a look until their kaolin is swapped or the person keeps EPK as a material
   of their own.

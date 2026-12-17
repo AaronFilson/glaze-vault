@@ -23,7 +23,8 @@ Work decided on but not done yet, with the reason it waits.
   record), replacing lead, and a recipe from a formula. Stages 1 to 3 are built: what needs a look,
   with each recipe in the list saying why; swapping in one recipe, bodies included and raw lead
   offered its frit, labelled; and swapping across the vault in one save, with **Not fired since its
-  materials changed**. Stage 4, matching from what is on hand (a new record kind), is next.
+  materials changed**; and matching a recipe with what is on hand, from an On hand list kept per
+  collection (a new kind of record, schema 15). Stage 5, replacing lead, is next.
 - More import formats ([ADR 10](adr/0010-importing.md)): Digitalfire's material XML (MDT) once a
   real file is at hand to check against, and Glazy's YAML dumps.
 

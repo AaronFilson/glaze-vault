@@ -55,7 +55,8 @@ Built in ADR 12 and after, more simply than the capability list above:
 - **Built-in roles:** Batch operator, Chemist, Tester (reads, and logs firings), Formulator and
   Admin.
 - **Roles admins make** read everything in their collections, as a chemist does, and change the
-  kinds of record ticked: recipes, materials, batch sheets, firings, limit formulas, prices. They
+  kinds of record ticked: recipes, materials, batch sheets, firings, mixes, limit formulas, prices
+  and On hand lists ([ADR 41](0041-recipe-tools-from-the-core.md)). They
   are kept in the database (schema 5) and named in grants as `role:` and their id.
 - **Capabilities** of a role admins make, besides what it changes (schema 6): **export**,
   **print**, **chemistry** and **manage**. The built-in roles keep what they could do before:

@@ -153,6 +153,46 @@ sitting. Choose **Swap Custer Spar in every recipe…** under a recipe's note on
 Each recipe keeps its earlier revisions: **Compare** shows what the swap changed, and the
 [firing log](firing-log.md) says which have not been fired since.
 
+## Matching with what is on hand
+
+**Match with what I have…**, below **Swap materials…**, makes a recipe again from only the materials
+you have on hand, as few of them as come near its fired oxides: a recipe from a book or another
+works, made with what is on your own shelf.
+
+### The On hand list
+
+**Settings** › **On hand** lists which materials you have, not how much. Type each under **Add a
+material** and **Add**, or choose **Add the materials your recipes use** and take off (×) those you
+do not have, then **Save On hand**. A material Glaze Vault does not know, or one that adds nothing
+once fired, such as CMC gum, can be on the list, but says so, and no match uses it.
+
+In a [shared vault](sharing.md), each collection can have a list of its own: choose it under **On
+hand in**. A recipe is matched with its own collection's list, or, where that has none, with the
+newest list you can open. Formulators and admins may change a list, and a role of your own may be
+given **On hand**; batch operators do not see the lists.
+
+### Matching
+
+1. Under **On hand**, each material says how the match uses it, under **In the match**: **May
+   use**, **Must use** to keep it in, or **Leave out** for this match. A material with lead starts
+   left out when the recipe has none.
+2. **Add a material** adds to the list there and then, and **Add the materials in this recipe**
+   adds those the recipe has that the list lacks. If you may change the list, **Save the list**
+   keeps it; if not, what you add is for this match only. The match uses the list as it is on the
+   screen, saved or not.
+3. **Match** works it out with Glazecalc's chemistry. The result shows, as a swap's does, the
+   amounts now and matched, what each material does, the unity formula before and after, what
+   changed and **What to watch for**. **Leave out** beside any material it uses works it out again
+   without it. Raw clay is held to a fifth of the batch, or the recipe's own share if more, so the
+   glaze does not shrink and crawl; **Allow more** lets it go further.
+4. **Use the matched recipe** puts it in the editor as unsaved changes, to look over and **Save**
+   as a new revision; **Save as a new recipe** keeps it as *Name, matched*.
+
+Additions, such as a colorant or a stain, are kept as they are, and **What to watch for** names
+those not on hand. The match is of the fired oxides only, so test a small batch first. A clay
+body is matched the same way, and says, as a swap does, that the chemistry tells nothing of how it
+throws or shrinks.
+
 ## Costs
 
 Open **Settings** › **Prices**. Choose the currency as you write it (`$`, `€`, `SEK`) and whether

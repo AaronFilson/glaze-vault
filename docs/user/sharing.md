@@ -72,8 +72,9 @@ Someone who can only read a recipe sees it with its fields greyed out, and no **
 ### Your own roles
 
 Under **Roles**, below the people, an admin can make roles of their own: a name, what it
-changes, out of recipes, materials, batch sheets, firings, mixes, limit formulas and prices, and
-what else it **May** do. *Costing* might change only prices; *Glaze tester* firings and limit
+changes, out of recipes, materials, batch sheets, firings, mixes, limit formulas, prices and
+[what is on hand](chemistry-tools.md#matching-with-what-is-on-hand), and what else it **May** do.
+*Costing* might change only prices; *Stores* only what is on hand; *Glaze tester* firings and limit
 formulas. Give it to people in the table like any other role.
 
 - **Reads recipes' chemistry**, ticked at first, reads everything in its collections, as a chemist
