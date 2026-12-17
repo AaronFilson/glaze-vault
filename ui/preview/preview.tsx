@@ -460,6 +460,15 @@ mockIPC(
         saved += 1;
         return { recordId: `saved-${saved}`, revisionId: `saved-revision-${saved}`, number: 1, savedAt: Date.now(), content: a.content };
       }
+      case 'save_records':
+        // Each the next revision of its record, as swapping a material in every recipe saves them.
+        return (a.revisions as [string | null, unknown][]).map(([parent, content]) => {
+          saved += 1;
+          const head = [...recipes, ...materials].find((r) => r.revisionId === parent);
+          return head
+            ? { ...head, revisionId: `saved-revision-${saved}`, number: head.number + 1, savedAt: Date.now(), content }
+            : { recordId: `saved-${saved}`, revisionId: `saved-revision-${saved}`, number: 1, savedAt: Date.now(), content };
+        });
       case 'get_settings':
         return settings;
       case 'get_preferences':

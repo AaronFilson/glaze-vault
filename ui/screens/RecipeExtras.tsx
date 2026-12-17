@@ -5,6 +5,7 @@ import { firingOf, newFiring, type Firing } from '../firing';
 import { mixOf, newMix, type Mix } from '../mix';
 import { Icon } from '../Icon';
 import { canEdit, may } from '../team';
+import type { LastFiring } from '../unfired';
 import type { Editor } from '../useEditor';
 import { BatchSheetForm, sheetNeeds } from './BatchSheets';
 import type { FiringEditing } from './FiringLog';
@@ -186,6 +187,7 @@ export function RecipeLogsAndToolsRow({
   access,
   firings,
   mixes,
+  unfired,
   onShowFirings,
   onShowMixes,
   onBlend
@@ -195,6 +197,8 @@ export function RecipeLogsAndToolsRow({
   access: Access | null;
   firings: Firing[];
   mixes: Mix[];
+  /** The last firing logged, when the recipe's materials have changed since (ADR 41). */
+  unfired?: LastFiring | null;
   onShowFirings: (recordId: string, editing: FiringEditing | null) => void;
   onShowMixes: (recordId: string, editing: MixEditing | null) => void;
   onBlend: (recordId: string) => void;
@@ -256,6 +260,15 @@ export function RecipeLogsAndToolsRow({
           </button>
         )}
       </div>
+      {unfired && (
+        <p className="unfired-note" role="note">
+          <Icon name="flame" size={14} />
+          <span>
+            <strong>Not fired since its materials changed.</strong> The firing log’s last is of revision {unfired.number},
+            fired {unfired.firedOn}; this is revision {current.number}. Fire a test before making it in quantity.
+          </span>
+        </p>
+      )}
     </section>
   );
 }

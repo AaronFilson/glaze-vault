@@ -2173,8 +2173,29 @@ table.facts th {
   color: var(--muted);
 }
 
+.old-material p.swap-across-link {
+  display: block;
+  margin: 0.2rem 0 0;
+  padding-left: 1.35rem;
+}
+
 .old-materials .swap-button {
   margin-top: 0.7rem;
+}
+
+/* A recipe whose materials changed since its last firing in the log (ADR 41). */
+.unfired-note {
+  display: flex;
+  gap: 0.45rem;
+  align-items: flex-start;
+  margin: 0.75rem 0 0;
+  font-size: 0.9rem;
+}
+
+.unfired-note .icon {
+  flex: none;
+  margin-top: 0.2em;
+  color: var(--warn);
 }
 
 /* Swap materials (ADR 41): what is to take each line's place. */
@@ -2204,6 +2225,62 @@ table.swap-lines input {
 
 .swap-alike {
   display: block;
+}
+
+/* Swapping a material in every recipe (ADR 41, stage 3). */
+.details.swap-across-what {
+  grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr));
+}
+
+.swap-across-what input + .swap-alike,
+.swap-across-what select + input {
+  margin-top: 0.3rem;
+}
+
+fieldset.plain.swap-across-how {
+  margin: 0.75rem 0 0.25rem;
+}
+
+.swap-across-how legend {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--muted);
+  margin-bottom: 0.2rem;
+}
+
+table.swap-across-lines td:last-child {
+  width: 4rem;
+  text-align: right;
+}
+
+table.swap-across-lines label.check {
+  margin: 0;
+}
+
+/* Not stretched as a line's material field is on a phone. */
+table.swap-across-lines td:first-child input[type='checkbox'] {
+  min-width: 0;
+  width: auto;
+  flex: none;
+}
+
+.swap-across-question h3 {
+  margin: 1rem 0 0.25rem;
+  font-size: 0.95rem;
+}
+
+.swap-across-all {
+  max-width: 24rem;
+  margin: 0.5rem 0;
+}
+
+.swap-across-all label {
+  margin-top: 0;
+}
+
+.swap-across-look,
+.swap-across-summary {
+  margin-top: 1.25rem;
 }
 
 fieldset.plain.shortfall {
@@ -3466,9 +3543,18 @@ ul.roles {
   }
   /* Swap materials fits a phone without scrolling sideways, on the page's own background. */
   table.swap-lines th:first-child,
-  table.swap-lines td:first-child {
+  table.swap-lines td:first-child,
+  table.swap-across-lines th:first-child,
+  table.swap-across-lines td:first-child {
     position: static;
     background: none;
+  }
+  table.swap-across-lines {
+    display: table;
+    width: 100%;
+  }
+  table.swap-across-lines td:first-child {
+    width: 45%;
   }
   .chart-frame {
     overflow-x: auto;

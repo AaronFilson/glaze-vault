@@ -55,6 +55,10 @@ export interface SwapSetup {
   swaps: { from: string; to: string }[];
 }
 
+/** A mineral as a formula, not something to buy: "Soda Feldspar (theoretical)". The core leaves the
+ * catalog's own out by their source (isIdealMineral); the formula materials carry none, but say so. */
+const THEORETICAL = /\(theoretical\)/i;
+
 /** A material as the swaps read it, by the words it was given; null when it adds nothing once fired. */
 function recordOf(library: MaterialLibrary, words: string, amount = ''): SwapRecord | null | { problem: string } {
   const input = materialInput(library, words);
@@ -99,10 +103,12 @@ export function setUpSwap(
     }
     lines.push(record);
   }
-  const standard = fitPool(library).flatMap((name) => {
-    const record = recordOf(library, name);
-    return record && !isProblem(record) ? [record] : [];
-  });
+  const standard = fitPool(library)
+    .filter((name) => !THEORETICAL.test(name))
+    .flatMap((name) => {
+      const record = recordOf(library, name);
+      return record && !isProblem(record) ? [record] : [];
+    });
   return { job: { lines, targets, standard }, kept, body: isBody(content.type), swaps };
 }
 
@@ -153,6 +159,14 @@ export function nearWords(suggestion: Suggestion<SwapRecord>): string {
     return 'This is as near to the old recipe’s fired oxides as these materials come: the unity formula below shows which oxides are off.';
   }
   return 'These materials could come nearer to the old recipe’s fired oxides: see what would help, below.';
+}
+
+/** How near a suggestion comes, in a few words for a list of recipes. */
+export function nearShort(suggestion: Suggestion<SwapRecord>): string {
+  const { miss, best } = suggestion.report;
+  if (miss < CLOSE) return 'Comes close to the old recipe';
+  if (miss - best < COULD_BE_NEARER) return 'As near as these materials come';
+  return 'Could come nearer';
 }
 
 /** What holds for a body as for a glaze: its expansion, and an amount too small to weigh well. The glaze

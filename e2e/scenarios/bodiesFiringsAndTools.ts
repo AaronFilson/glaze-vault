@@ -333,5 +333,27 @@ export const bodiesFiringsAndToolsScenarios: Scenario[] = [
         'expect not "Custer has not been made since 2023."'
       );
     }
+  },
+  {
+    name: 'Swap Custer Spar in every recipe in one save, and see a fired body say it has not been fired since',
+    async run(app) {
+      await app.run(
+        'click "Studio Porcelain"',
+        'click "Swap Custer Spar in every recipe…"',
+        'expect "# Swap a material in every recipe"',
+        'expect /## Recipes that use Custer Spar \\([2-9]\\)/',
+        'check "Gram for gram"',
+        'click "Work them out"',
+        'expect /\\[button "Save [2-9] recipes"\\]/ 30000',
+        'click /^Save [2-9] recipes$/',
+        'expect "with G-200 EU Feldspar in place of Custer Spar, each as a new revision." 10000',
+        'expect "Test fire before making them in quantity"',
+        'click "Done"',
+        'expect "[textbox \\"Material 2\\" = \\"G-200 EU Feldspar\\"]"',
+        // Fired twice at revision 1; now at revision 2, with other materials.
+        'expect "Not fired since its materials changed. The firing log’s last is of revision 1" 10000',
+        'expect "[button \\"Studio Porcelain\\" (current)] — Not fired since its materials changed"'
+      );
+    }
   }
 ];

@@ -82,6 +82,7 @@ export function RecipeEditor({
   notes = null,
   needsLook,
   onSwap,
+  onSwapAcross,
   withoutChemistry = false
 }: {
   recipes: RecipeHead[];
@@ -126,6 +127,8 @@ export function RecipeEditor({
   needsLook?: ReadonlyMap<string, string[]>;
   /** Opens Swap materials, from the note on materials no longer made (ADR 41). */
   onSwap?: () => void;
+  /** Opens swapping a material in every recipe that uses it, from the same note. */
+  onSwapAcross?: (material: string) => void;
   /** This person reads the recipe's collection without its chemistry: no lines, notes or
    * unity formula to show. */
   withoutChemistry?: boolean;
@@ -219,7 +222,7 @@ export function RecipeEditor({
         {needsLook && recipes.length > 1 && (needsLook.size > 0 || onlyLook) && (
           <label
             className="check needs-look"
-            data-tip="A material no longer made or hard to get, lead or barium, or chemistry that looks like another firing than the cone"
+            data-tip="A material no longer made or hard to get, lead or barium, materials changed since its last firing, or chemistry that looks like another firing than the cone"
             data-tip-side="right"
             data-tip-wrap=""
           >
@@ -407,7 +410,7 @@ export function RecipeEditor({
                   <div className="line-buttons">{addAddition}</div>
                 </section>
               )}
-              {notes && <OldMaterials old={notes.old} onSwap={onSwap} />}
+              {notes && <OldMaterials old={notes.old} onSwap={onSwap} onSwapAcross={onSwapAcross} />}
             </section>
             <section className="panel">
               <label htmlFor="notes" className="panel-label">

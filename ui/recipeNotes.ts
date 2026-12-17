@@ -32,6 +32,7 @@ import {
 import { HOST } from './chemistryHost';
 import type { AdditionsChoice } from './formulaView';
 import type { Atmosphere } from './recipeFields';
+import { UNFIRED } from './unfired';
 
 /** A material the catalog no longer counts as current. */
 export type OldStatus = Exclude<LibraryStatus, 'current'>;
@@ -231,12 +232,14 @@ export function notesOf(content: RecipeContent, library: MaterialLibrary, additi
 }
 
 /** Why a recipe is one to look at, in a few words each for its entry in the list: lead and barium
- * first, so a cut-short line still shows them, then chemistry that looks like another firing, then
- * each old material by name. A range leaning to one end, or a glaze not judged, is no reason. */
-export function lookReasons(notes: RecipeNotes): string[] {
+ * first, so a cut-short line still shows them, then materials changed since it was last fired (from
+ * the firing log, unfired.ts), chemistry that looks like another firing, and each old material by
+ * name. A range leaning to one end, or a glaze not judged, is no reason. */
+export function lookReasons(notes: RecipeNotes, { unfired = false }: { unfired?: boolean } = {}): string[] {
   return [
     ...(notes.lead ? ['Lead'] : []),
     ...(notes.barium ? ['Barium'] : []),
+    ...(unfired ? [UNFIRED] : []),
     ...(notes.cone?.verdict === 'cooler' ? ['Looks cooler than its cone'] : []),
     ...(notes.cone?.verdict === 'hotter' ? ['Looks hotter than its cone'] : []),
     ...notes.old.map((old) => old.material)

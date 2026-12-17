@@ -20,7 +20,14 @@ import { loadAppearance, saveAppearance } from '../appearance';
 import { useFormulaView } from '../formulaView';
 import type { BatchSheet } from '../batch';
 import { isBody } from '../body';
-import { analyse, materialLibrary, sameName, type MaterialContent, type RecipeContent } from '../chemistry';
+import {
+  analyse,
+  materialLibrary,
+  sameName,
+  type MaterialContent,
+  type RecipeContent,
+  type RecipeLine
+} from '../chemistry';
 import { localDate } from '../export';
 import { sameFiring, type Firing, type FiringContent } from '../firing';
 import type { ImportPlan } from '../importFormats';
@@ -30,6 +37,7 @@ import { offered } from '../phone';
 import { priceListFor, type PricesContent } from '../prices';
 import { printOut } from '../printing';
 import { lookReasons, notesOf, recipeNotes, sheetHazards } from '../recipeNotes';
+import { lastFirings, sameLines, type LastFiring } from '../unfired';
 import { byCollection, canEdit, defaultCollection, editableCollections, may, onlyWeighs } from '../team';
 import { Icon } from '../Icon';
 import { DRAFT_DELAY_MS, followed, useDraftSync } from '../useDraftSync';
@@ -71,6 +79,7 @@ import {
 } from './RecipesShell';
 import { Settings } from './Settings';
 import { Swap } from './Swap';
+import { SwapAcross } from './SwapAcross';
 import { CollectionPicker } from './Team';
 
 export { DRAFT_DELAY_MS };
@@ -120,6 +129,12 @@ export function Recipes({
   const [pending, setPending] = useState<{ scope: Scope; action: () => void } | null>(null);
   const [confirming, setConfirming] = useState<{ action: 'delete' | 'erase'; kind: Kind } | null>(null);
   const [view, setView] = useState<ShellView>('recipes');
+  /** Swapping a material in every recipe (ADR 41): the material to start with, and where Done goes back to. */
+  const [swapAcross, setSwapAcross] = useState<{ from: string; back: ShellView }>({ from: '', back: 'recipes' });
+  const openSwapAcross = (from: string) => {
+    setSwapAcross({ from, back: view });
+    setView('swapAcross');
+  };
   const [panes, setPanes] = useState<Panes>(() => {
     const { list, chemistry } = loadAppearance();
     return { list, chemistry };
@@ -310,15 +325,53 @@ export function Recipes({
   // What needs a look (ADR 41): in the recipe shown, and which of the recipes in the list and why, among
   // those whose chemistry the person reads.
   const notes = useMemo(() => recipeNotes(shownRecipe, library, analysis), [shownRecipe, library, analysis]);
+  // Not fired since its materials changed (ADR 41): each recipe's last revision in the firing log, and
+  // that revision's lines, read from the recipe's history once and kept, as a revision never changes.
+  const fired = useMemo(() => lastFirings(firings), [firings]);
+  const [firedLines, setFiredLines] = useState<ReadonlyMap<string, RecipeLine[] | null>>(() => new Map());
+  useEffect(() => {
+    const wanted = recipes.flatMap((r) => {
+      const last = fired.get(r.recordId);
+      const key = last && `${r.recordId}@${last.number}`;
+      return key && last.number < r.number && may(access, r.collectionId, 'chemistry') && !firedLines.has(key)
+        ? [{ recordId: r.recordId, number: last.number, key }]
+        : [];
+    });
+    if (!wanted.length) return;
+    let gone = false;
+    void (async () => {
+      const found = new Map<string, RecipeLine[] | null>();
+      for (const { recordId, number, key } of wanted) {
+        try {
+          const history = await api.history<RecipeContent>('recipe', recordId);
+          found.set(key, history.find((h) => h.number === number)?.content.lines ?? null);
+        } catch {
+          found.set(key, null);
+        }
+        if (gone) return;
+      }
+      setFiredLines((known) => new Map([...known, ...found]));
+    })();
+    return () => {
+      gone = true;
+    };
+  }, [recipes, fired, access, firedLines]);
+  const unfired = (r: { recordId: string; number: number; content: RecipeContent }): LastFiring | null => {
+    const last = fired.get(r.recordId);
+    if (!last || last.number >= r.number) return null;
+    const lines = firedLines.get(`${r.recordId}@${last.number}`);
+    return lines && !sameLines(lines, r.content.lines) ? last : null;
+  };
   const needsLook = useMemo(() => {
     const reasons = new Map<string, string[]>();
     for (const r of recipes) {
       if (!may(access, r.collectionId, 'chemistry')) continue;
-      const why = lookReasons(notesOf(r.content, library, additions));
+      const why = lookReasons(notesOf(r.content, library, additions), { unfired: !!unfired(r) });
       if (why.length) reasons.set(r.recordId, why);
     }
     return reasons;
-  }, [recipes, access, library, additions]);
+    // unfired() reads fired and firedLines.
+  }, [recipes, access, library, additions, fired, firedLines]);
 
   const lockBySelf = async (reason: 'idle' | 'away') => {
     try {
@@ -910,6 +963,22 @@ export function Recipes({
           }
           onClose={() => setView('recipes')}
         />
+      ) : view === 'swapAcross' ? (
+        <SwapAcross
+          key={swapAcross.from}
+          recipes={recipes}
+          library={library}
+          access={access}
+          sheets={sheets}
+          from={swapAcross.from}
+          unsaved={recipe.changed ? (recipe.current?.recordId ?? null) : null}
+          onSaved={(saved) => {
+            setRecipes((list) => [...saved, ...list.filter((r) => !saved.some((s) => s.recordId === r.recordId))]);
+            saved.forEach((s) => recipe.rebase(s, (draft) => draft));
+          }}
+          onOpen={openRecipe}
+          onClose={() => setView(swapAcross.back)}
+        />
       ) : view === 'swap' ? (
         <Swap
           recipe={shownRecipe}
@@ -1005,6 +1074,7 @@ export function Recipes({
           onErase={() => setConfirming({ action: 'erase', kind: 'material' })}
           onKeepVersion={(keep) => keepVersion(records.material, keep)}
           renameInRecipes={renameInRecipes}
+          onSwapAcross={!access?.team || access.collections.some((c) => c.chemistry) ? openSwapAcross : undefined}
           onRenameInRecipes={setRenameInRecipes}
           readOnly={!canEdit(access, material.current ? material.current.collectionId : newIn('material'), 'material')}
           moveTo={
@@ -1090,6 +1160,7 @@ export function Recipes({
           notes={notes}
           needsLook={needsLook}
           onSwap={analysis?.result ? () => setView('swap') : undefined}
+          onSwapAcross={chemistry ? openSwapAcross : undefined}
           limits={
             <>
               <CostLine lines={shownRecipe.lines} list={prices} />
@@ -1121,6 +1192,9 @@ export function Recipes({
                 access={access}
                 firings={firings}
                 mixes={mixes}
+                unfired={
+                  recipe.current && may(access, recipe.current.collectionId, 'chemistry') ? unfired(recipe.current) : null
+                }
                 onShowFirings={(recordId, editing) => {
                   setFiringsOf(recordId);
                   if (editing || !firingChanged) editFiring(editing);
@@ -1178,7 +1252,7 @@ export function Recipes({
         />
       )}
 
-      {view === 'blend' || view === 'fit' || view === 'swap' || view === 'mixes' ? null : view === 'batches' && sheet ? (
+      {view === 'blend' || view === 'fit' || view === 'swap' || view === 'swapAcross' || view === 'mixes' ? null : view === 'batches' && sheet ? (
         <PrintView
           job={printJob}
           content={sheet.content}

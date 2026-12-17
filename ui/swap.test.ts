@@ -102,8 +102,9 @@ describe('swapping', () => {
     const [short] = planned.plan.shortfalls;
     expect(short).toMatchObject({ oxide: 'Na2O', from: ['Custer Spar'], instead: ['Potash Feldspar (Valentine Clays)'] });
     expect(short.choices.length).toBeGreaterThan(0);
-    // Nothing with lead is offered for it.
+    // Nothing with lead is offered for it, nor a mineral as a formula, which nobody sells.
     expect(setup.job.standard.some((r) => /lead/i.test(r.name))).toBe(false);
+    expect(setup.job.standard.some((r) => /theoretical/i.test(r.name))).toBe(false);
 
     const bringIn = setup.job.standard.filter((r) => r.name === short.choices[0].name);
     const outcome = runSwap({ step: 'suggest', job: setup.job, answers: { bringIn, tries: [], avoid: [], uncapped: [] } });

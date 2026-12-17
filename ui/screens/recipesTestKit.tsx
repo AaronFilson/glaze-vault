@@ -4,6 +4,8 @@ import { mockIPC } from '@tauri-apps/api/mocks';
 import { render } from '@testing-library/react';
 import { vi } from 'vitest';
 import type { Access, Draft, LastBackup, MaterialHead, Platform, RecipeHead, Settings } from '../api';
+import type { BatchSheet } from '../batch';
+import type { Firing } from '../firing';
 import { Recipes } from './Recipes';
 
 export const STATUS = { exists: true, unlocked: true, version: '0.2.0', updatesConfigured: false, platform: 'desktop' as const, people: [] };
@@ -57,7 +59,9 @@ export function fakeCore({
   setAside = [],
   importFile = null,
   access = ONE_PERSON,
-  replica = false
+  replica = false,
+  firings = [],
+  sheets = []
 }: {
   settings?: Settings;
   lastBackup?: LastBackup | null;
@@ -71,6 +75,8 @@ export function fakeCore({
   access?: Access;
   /** The vault syncs with a host (ADR 23). */
   replica?: boolean;
+  firings?: Firing[];
+  sheets?: BatchSheet[];
 } = {}) {
   const calls: { cmd: string; args: Record<string, unknown> }[] = [];
   const revisions = new Map<string, { recordId: string; number: number }>(
@@ -96,7 +102,15 @@ export function fakeCore({
     calls.push({ cmd, args: a });
     switch (cmd) {
       case 'list_records':
-        return a.kind === 'recipe' ? recipes : a.kind === 'material' ? materials : [];
+        return a.kind === 'recipe'
+          ? recipes
+          : a.kind === 'material'
+            ? materials
+            : a.kind === 'firing'
+              ? firings
+              : a.kind === 'batch'
+                ? sheets
+                : [];
       case 'save_record':
         return save(a.parent as string | null, a.content as { name?: string });
       case 'save_records': {
