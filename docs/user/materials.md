@@ -95,6 +95,11 @@ are: they will then not find the material by its old name.
 
 A recipe's earlier revisions are worked out with your materials as they are now.
 
+For a new lot, add it as a material of its own, such as *Grolleg, lot 5*, then open the old lot and
+choose **Swap it in every recipe…** under **Used in**: each recipe can have its amounts worked out
+again to bring its fired oxides back
+([In every recipe at once](chemistry-tools.md#in-every-recipe-at-once)).
+
 ## Deleting a material
 
 Delete, restore and erase a material as you would [a recipe](recipes.md#deleting-a-recipe).

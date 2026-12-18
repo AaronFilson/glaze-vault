@@ -76,7 +76,8 @@ export function Materials({
   readOnly = false,
   canCreate = true,
   newIn,
-  moveTo
+  moveTo,
+  onSwapAcross
 }: {
   materials: MaterialHead[];
   deleted: MaterialHead[];
@@ -103,6 +104,8 @@ export function Materials({
   newIn?: React.ReactNode;
   /** Below a saved material, in a team's vault: moving it to another collection. */
   moveTo?: React.ReactNode;
+  /** Swaps a material in every recipe that uses it, as for a new lot (ADR 41, stage 3); '' to choose. */
+  onSwapAcross?: (material: string) => void;
 }) {
   const { current, draft, setDraft, changed, viewing } = editor;
   const shown = viewing?.content ?? draft;
@@ -144,6 +147,12 @@ export function Materials({
           <button type="button" onClick={() => setComparing(true)}>
             <Icon name="compare" />
             Compare…
+          </button>
+        )}
+        {onSwapAcross && recipes.length > 0 && (
+          <button type="button" onClick={() => onSwapAcross('')}>
+            <Icon name="swap" />
+            In every recipe…
           </button>
         )}
         {materials.length === 0 ? (
@@ -505,6 +514,12 @@ export function Materials({
                   <li key={recipe.recordId}>{recipe.content.name || 'Untitled'}</li>
                 ))}
               </ul>
+              {onSwapAcross && current && !changed && !viewing && (
+                <button type="button" onClick={() => onSwapAcross(current.content.name)}>
+                  <Icon name="swap" />
+                  Swap it in every recipe…
+                </button>
+              )}
             </>
           )}
           {oldUsers.length > 0 && (

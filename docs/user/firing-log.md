@@ -26,6 +26,12 @@ brings it back. **Lock** keeps it too, without asking.
 **Firings (3)** below a recipe shows its firings. In the firing log, **Search** finds firings by
 recipe, cone, atmosphere, kiln, colour, flaws, notes and captions.
 
+When a recipe's materials or amounts change after a firing, as after a
+[swap](chemistry-tools.md#swapping-materials), it says **Not fired since its materials changed**
+below it, with the revision last fired, until a firing of the new revision is logged; it counts in
+**Needs a look** too. A change only to its notes or details does not count, and a recipe never logged
+says nothing. A glaze fired on a body counts for the glaze, not the body.
+
 ## A test bar
 
 For a clay body or a slip, **Test bar and drying disk** works out shrinkage and absorption from a

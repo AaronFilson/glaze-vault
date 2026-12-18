@@ -2,6 +2,7 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import type { RecipeHead } from '../api';
+import type { Firing } from '../firing';
 import { analyse, STANDARD_LIBRARY } from '../chemistry';
 import { notesOf, sheetHazards } from '../recipeNotes';
 import { PrintView } from './PrintView';
@@ -121,6 +122,61 @@ describe('swapping from the note (ADR 41, stage 2)', () => {
     expect((screen.getByRole('button', { name: 'Suggest amounts' }) as HTMLButtonElement).disabled).toBe(true);
     fireEvent.click(screen.getByRole('button', { name: 'Done' }));
     expect(screen.queryByRole('heading', { name: 'Swap materials in Shino' })).toBeNull();
+  });
+});
+
+describe('across the vault (ADR 41, stage 3)', () => {
+  const swapped: RecipeHead = {
+    ...tenmoku,
+    revisionId: 'revision-2-b',
+    number: 2,
+    content: { ...tenmoku.content, lines: [{ material: 'G-200 EU Feldspar', amount: '40' }, ...tenmoku.content.lines.slice(1)] }
+  };
+  const fired: Firing = {
+    recordId: 'firing-1',
+    revisionId: 'firing-revision-1',
+    number: 1,
+    savedAt: Date.UTC(2026, 9, 5),
+    content: { recipe: 'record-2', recipeNumber: 1, recipeName: 'Tenmoku', firedOn: '2026-10-05', notes: '', photos: [] }
+  };
+
+  it('says a recipe has not been fired since its materials changed, in the list and on the recipe', async () => {
+    fakeCore({ recipes: [shino, swapped], history: [tenmoku, swapped], firings: [fired] });
+    show();
+    const list = screen.getByRole('navigation', { name: 'Recipes' });
+    expect(
+      await within(list).findByRole('button', { name: 'Tenmoku', description: 'Not fired since its materials changed' })
+    ).toBeTruthy();
+    fireEvent.click(within(list).getByRole('button', { name: 'Tenmoku' }));
+    expect(screen.getByRole('note', { name: '' }).textContent).toBe(
+      'Not fired since its materials changed. The firing log’s last is of revision 1, fired 2026-10-05; this is revision 2. Fire a test before making it in quantity.'
+    );
+  });
+
+  it('says nothing when only its notes changed since it was fired, or it was never fired', async () => {
+    const noted = { ...tenmoku, revisionId: 'revision-2-c', number: 2, content: { ...tenmoku.content, notes: 'Thicker' } };
+    fakeCore({ recipes: [shino, noted, lowFire], history: [tenmoku, noted], firings: [fired] });
+    show();
+    const list = screen.getByRole('navigation', { name: 'Recipes' });
+    // Custer Spar is still a reason; not firing is not.
+    expect(await within(list).findByRole('button', { name: 'Tenmoku', description: 'Custer Spar' })).toBeTruthy();
+    expect(within(list).getByRole('button', { name: 'Low Clear', description: 'Looks cooler than its cone' })).toBeTruthy();
+  });
+
+  it('swaps a material in every recipe from the note, and the list and the recipe open follow', async () => {
+    const core = fakeCore({ recipes: [shino, tenmoku, majolica] });
+    show();
+    fireEvent.click(await screen.findByRole('button', { name: 'Tenmoku' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Swap Custer Spar in every recipe…' }));
+    expect(screen.getByRole('heading', { name: 'Recipes that use Custer Spar (1)' })).toBeTruthy();
+    fireEvent.click(screen.getByLabelText('Gram for gram'));
+    fireEvent.click(screen.getByRole('button', { name: 'Work them out' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Save 1 recipe' }));
+    await screen.findByRole('region', { name: 'Saved' });
+    expect(core.called('save_records')).toHaveLength(1);
+    fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+    expect((screen.getByLabelText('Material 1') as HTMLInputElement).value).toBe('G-200 EU Feldspar');
+    expect(screen.getByText(/revision 2/)).toBeTruthy();
   });
 });
 

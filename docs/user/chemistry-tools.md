@@ -123,7 +123,75 @@ another's place, and can work out amounts that bring the recipe's fired oxides b
 Additions, such as a colorant, are swapped at their own amount and left out of the sums. A clay body,
 slip or engobe is swapped the same way, but the chemistry says nothing of how it throws, dries,
 shrinks or casts, and it says so: test it before making it in quantity. Nothing with lead is
-suggested to bring an oxide back.
+suggested to bring an oxide back, nor a mineral as a formula, such as *Soda Feldspar (theoretical)*,
+which nobody sells.
+
+### In every recipe at once
+
+When a material is gone, or a new lot comes in, every recipe that uses it can be swapped in one
+sitting. Choose **Swap Custer Spar in every recipe…** under a recipe's note on old materials,
+**Swap it in every recipe…** under **Used in** on one of [your materials](materials.md), or
+**In every recipe…** in the list of materials to choose any.
+
+1. **Material to swap out** and **In its place** work as on one recipe. Below them, **Recipes that
+   use** it lists every recipe that names it, under any of its names (*Custer* and *Custer Spar*),
+   among those whose chemistry you read. Untick any to leave out. A recipe you may not change, one
+   with two versions waiting to be settled, or the one open with changes not saved is left out, and
+   says why.
+2. Choose **Suggest amounts for each**, or **Gram for gram**, and **Work them out**. Each recipe is
+   worked out in turn, saying how far it has got; **Stop** stops after the one it is on.
+3. A recipe that leaves an oxide short asks, as on one recipe, under **Bring back what … gave**.
+   Nothing is chosen to start with. **Every recipe short of soda (Na₂O)** answers them all at once:
+   each material says how many of the recipes it is offered for, and answers only those. Then **Work
+   out the answered**. A recipe whose question is not answered is left out when you save.
+4. **Look** beside a recipe shows its result, as on one recipe; none has to be looked at.
+5. **Save** saves every recipe worked out, each as a new revision, all at once or, if anything goes
+   wrong, none. It then lists the recipes to test fire, those left out and why, and the
+   [batch sheets](sharing.md) now made from an earlier revision of their recipe, to make again once
+   the recipe has been fired.
+
+Each recipe keeps its earlier revisions: **Compare** shows what the swap changed, and the
+[firing log](firing-log.md) says which have not been fired since.
+
+## Matching with what is on hand
+
+**Match with what I have…**, below **Swap materials…**, makes a recipe again from only the materials
+you have on hand, as few of them as come near its fired oxides: a recipe from a book or another
+works, made with what is on your own shelf.
+
+### The On hand list
+
+**Settings** › **On hand** lists which materials you have, not how much. Type each under **Add a
+material** and **Add to the list**, or choose **Add the materials your recipes use** and take off (×) those you
+do not have, then **Save On hand**. A material Glaze Vault does not know, or one that adds nothing
+once fired, such as CMC gum, can be on the list, but says so, and no match uses it.
+
+In a [shared vault](sharing.md), each collection can have a list of its own: choose it under **On
+hand in**. A recipe is matched with its own collection's list, or, where that has none, with the
+newest list you can open. Formulators and admins may change a list, and a role of your own may be
+given **On hand**; batch operators do not see the lists.
+
+### Matching
+
+1. Under **On hand**, each material says how the match uses it, under **In the match**: **May
+   use**, **Must use** to keep it in, or **Leave out** for this match. A material with lead starts
+   left out when the recipe has none.
+2. **Add a material** adds to the list there and then, and **Add the materials in this recipe**
+   adds those the recipe has that the list lacks. If you may change the list, **Save the list**
+   keeps it; if not, what you add is for this match only. The match uses the list as it is on the
+   screen, saved or not.
+3. **Match** works it out with Glazecalc's chemistry. The result shows, as a swap's does, the
+   amounts now and matched, what each material does, the unity formula before and after, what
+   changed and **What to watch for**. **Leave out** beside any material it uses works it out again
+   without it. Raw clay is held to a fifth of the batch, or the recipe's own share if more, so the
+   glaze does not shrink and crawl; **Allow more** lets it go further.
+4. **Use the matched recipe** puts it in the editor as unsaved changes, to look over and **Save**
+   as a new revision; **Save as a new recipe** keeps it as *Name, matched*.
+
+Additions, such as a colorant or a stain, are kept as they are, and **What to watch for** names
+those not on hand. The match is of the fired oxides only, so test a small batch first. A clay
+body is matched the same way, and says, as a swap does, that the chemistry tells nothing of how it
+throws or shrinks.
 
 ## Costs
 

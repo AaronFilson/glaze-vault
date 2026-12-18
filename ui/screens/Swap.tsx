@@ -9,7 +9,7 @@ import { errorText } from '../api';
 import * as choose from '../choose';
 import { analyse, oxideLabel, OXIDES, sameName, type MaterialLibrary, type RecipeContent, type RecipeLine } from '../chemistry';
 import { useFormulaView } from '../formulaView';
-import { leadNote, listOf, marketsWords, statusWords } from '../recipeNotes';
+import { leadNote, listOf, marketsWords, statusWords, type Substitute } from '../recipeNotes';
 import { cautionWords, oxideWords, recipeWords, suppliesWords } from '../recipeWords';
 import {
   alikeNames,
@@ -40,7 +40,7 @@ interface Question {
 }
 
 /** A swap worked out: its lines, and with suggested amounts what the core said of them. */
-interface Swapped {
+export interface Swapped {
   setup: SwapSetup;
   lines: RecipeLine[];
   suggestion?: Suggestion<SwapRecord>;
@@ -301,41 +301,15 @@ export function Swap({
             Bring back what the old materials gave
           </h2>
           {question.plan.shortfalls.map((short) => (
-            <fieldset key={short.oxide} className="plain shortfall">
-              <legend>
-                {listOf(short.from.map(String))} gave {oxideWords(short.oxide)}: {short.was.toFixed(3)} in the unity formula.
-                With {listOf(short.instead.map(String))} it comes to {short.now.toFixed(3)}. Bring it back with:
-              </legend>
-              {short.choices.map((choice) => (
-                <label key={String(choice.name)} className="check">
-                  <input
-                    type="radio"
-                    name={`swap-short-${short.oxide}`}
-                    checked={question.chosen[short.oxide] === String(choice.name)}
-                    onChange={() =>
-                      setQuestion({ ...question, chosen: { ...question.chosen, [short.oxide]: String(choice.name) } })
-                    }
-                  />
-                  <span>
-                    {String(choice.name)}{' '}
-                    <span className="hint">
-                      ({choice.percent}% {oxideLabel(short.oxide)})
-                      {soldIn(question.setup, String(choice.name))}
-                    </span>
-                  </span>
-                </label>
-              ))}
-              <label className="check">
-                <input
-                  type="radio"
-                  name={`swap-short-${short.oxide}`}
-                  checked={question.chosen[short.oxide] === ''}
-                  onChange={() => setQuestion({ ...question, chosen: { ...question.chosen, [short.oxide]: '' } })}
-                />
-                Leave it out ({short.now.toFixed(3)})
-              </label>
-              {!short.choices.length && <p className="hint">No current material has much of it: add one to try, above.</p>}
-            </fieldset>
+            <ShortfallQuestion
+              key={short.oxide}
+              short={short}
+              setup={question.setup}
+              group={`swap-short-${short.oxide}`}
+              chosen={question.chosen[short.oxide]}
+              tryAbove
+              onChoose={(name) => setQuestion({ ...question, chosen: { ...question.chosen, [short.oxide]: name } })}
+            />
           ))}
           <div className="row">
             <button
@@ -358,7 +332,7 @@ export function Swap({
       )}
 
       {swapped && (
-        <Result
+        <SwapResult
           recipe={recipe}
           library={library}
           additions={additions}
@@ -388,6 +362,59 @@ export function Swap({
   );
 }
 
+/** What should bring back an oxide a swap leaves short: up to three materials, or leaving it short (''). */
+export function ShortfallQuestion({
+  short,
+  setup,
+  group,
+  chosen,
+  tryAbove = false,
+  onChoose
+}: {
+  short: Plan['shortfalls'][number];
+  setup: SwapSetup;
+  /** The radio buttons' name, one for each question on the page. */
+  group: string;
+  /** The material chosen, '' to leave it short, or undefined while unanswered. */
+  chosen: string | undefined;
+  /** Whether a material to try can be added above, for when none is offered. */
+  tryAbove?: boolean;
+  onChoose: (name: string) => void;
+}) {
+  return (
+    <fieldset className="plain shortfall">
+      <legend>
+        {listOf(short.from.map(String))} gave {oxideWords(short.oxide)}: {short.was.toFixed(3)} in the unity formula.
+        With {listOf(short.instead.map(String))} it comes to {short.now.toFixed(3)}. Bring it back with:
+      </legend>
+      {short.choices.map((choice) => (
+        <label key={String(choice.name)} className="check">
+          <input
+            type="radio"
+            name={group}
+            checked={chosen === String(choice.name)}
+            onChange={() => onChoose(String(choice.name))}
+          />
+          <span>
+            {String(choice.name)}{' '}
+            <span className="hint">
+              ({choice.percent}% {oxideLabel(short.oxide)})
+              {soldIn(setup, String(choice.name))}
+            </span>
+          </span>
+        </label>
+      ))}
+      <label className="check">
+        <input type="radio" name={group} checked={chosen === ''} onChange={() => onChoose('')} />
+        Leave it out ({short.now.toFixed(3)})
+      </label>
+      {!short.choices.length && (
+        <p className="hint">No current material has much of it{tryAbove ? ': add one to try, above' : ''}.</p>
+      )}
+    </fieldset>
+  );
+}
+
 /** Where a material offered for a short oxide is sold, when the catalog says: " · sold in Japan". */
 function soldIn(setup: SwapSetup, name: string): string {
   const regions = setup.job.standard.find((r) => r.name === name)?.region ?? [];
@@ -409,9 +436,6 @@ function SwapLine({
   onChoose: (to: string, typed: boolean) => void;
 }) {
   const material = row.line.material.trim();
-  const named = row.old?.substitutes.find((s) => s.name === to);
-  const value = typing ? ANOTHER : named ? named.name : '';
-  const alike = typing && to.trim() && !sameName(to, material) ? alikeNames(library, material, to) : null;
   return (
     <tr>
       <td>
@@ -421,49 +445,95 @@ function SwapLine({
       </td>
       <td className="num">{row.line.amount.trim() || '—'}</td>
       <td>
-        <select
-          aria-label={`In place of ${material}`}
-          value={value}
-          onChange={(e) => {
-            const chosen = e.target.value;
-            if (chosen === ANOTHER) onChoose('', true);
-            else onChoose(chosen, false);
-          }}
-        >
-          <option value="">Keep it</option>
-          {row.old?.substitutes.map((s) => (
-            <option key={s.name} value={s.name}>
-              {s.name}
-              {s.regions.length > 0 && ` · sold in ${marketsWords(s.regions)}`}
-              {s.like ? ' · gram for gram' : ' · not like for like'}
-              {s.lead && ' · still has lead'}
-            </option>
-          ))}
-          <option value={ANOTHER}>Another material…</option>
-        </select>
-        {typing && (
-          <input
-            aria-label={`Material in place of ${material}`}
-            list="swap-materials"
-            value={to}
-            onChange={(e) => onChoose(e.target.value, true)}
-          />
-        )}
-        {alike !== null && <span className="hint swap-alike">{alike ? ' Gram for gram.' : ' Not like for like.'}</span>}
+        <InItsPlace
+          material={material}
+          substitutes={row.old?.substitutes ?? []}
+          to={to}
+          typing={typing}
+          library={library}
+          keep="Keep it"
+          onChoose={onChoose}
+        />
       </td>
     </tr>
   );
 }
 
-/** A swap worked out: how near it comes, the amounts and chemistry before and after, what changed, and
- * what to watch for; and the buttons to use or keep it. */
-function Result({
+/**
+ * What is to take a material's place: what the catalog names for it, each with where it is sold, whether
+ * gram for gram, and whether it still has lead; or another material typed in (from the list with the id
+ * swap-materials), said to be like for like or not; or `keep`, nothing.
+ */
+export function InItsPlace({
+  material,
+  substitutes,
+  to,
+  typing,
+  library,
+  keep,
+  onChoose
+}: {
+  material: string;
+  substitutes: Substitute[];
+  to: string;
+  typing: boolean;
+  library: MaterialLibrary;
+  keep: string;
+  onChoose: (to: string, typed: boolean) => void;
+}) {
+  const named = substitutes.find((s) => s.name === to);
+  const value = typing ? ANOTHER : named ? named.name : '';
+  const alike = typing && to.trim() && material && !sameName(to, material) ? alikeNames(library, material, to) : null;
+  return (
+    <>
+      <select
+        aria-label={`In place of ${material}`}
+        value={value}
+        onChange={(e) => {
+          const chosen = e.target.value;
+          if (chosen === ANOTHER) onChoose('', true);
+          else onChoose(chosen, false);
+        }}
+      >
+        <option value="">{keep}</option>
+        {substitutes.map((s) => (
+          <option key={s.name} value={s.name}>
+            {s.name}
+            {s.regions.length > 0 && ` · sold in ${marketsWords(s.regions)}`}
+            {s.like ? ' · gram for gram' : ' · not like for like'}
+            {s.lead && ' · still has lead'}
+          </option>
+        ))}
+        <option value={ANOTHER}>Another material…</option>
+      </select>
+      {typing && (
+        <input
+          aria-label={`Material in place of ${material}`}
+          list="swap-materials"
+          value={to}
+          onChange={(e) => onChoose(e.target.value, true)}
+        />
+      )}
+      {alike !== null && <span className="hint swap-alike">{alike ? ' Gram for gram.' : ' Not like for like.'}</span>}
+    </>
+  );
+}
+
+/** What the core worked out: a suggestion's amounts, or a match's (stage 4), which has no question. */
+type Worked = Pick<Suggestion<SwapRecord>, 'materials' | 'changes' | 'report' | 'cautions'> &
+  Partial<Pick<Suggestion<SwapRecord>, 'unused' | 'stillShort'>>;
+
+/** A swap worked out, or a recipe matched with what is on hand: how near it comes, the amounts and
+ * chemistry before and after, what changed, and what to watch for; and the buttons to use or keep it. */
+export function SwapResult({
   recipe,
   library,
   additions,
   swapped,
   saved,
   busy,
+  kind = 'swap',
+  watchFirst = [],
   onLeaveOut,
   onAllowMore,
   onUse,
@@ -472,14 +542,20 @@ function Result({
   recipe: RecipeContent;
   library: MaterialLibrary;
   additions: ReturnType<typeof useFormulaView>['additions'];
-  swapped: Swapped;
+  swapped: { setup: Pick<SwapSetup, 'body' | 'swaps'>; lines: RecipeLine[]; suggestion?: Worked };
   saved: boolean;
   busy: boolean;
-  onLeaveOut: (name: string) => void;
+  /** A match may leave out any material it uses; a swap, those it brought in. */
+  kind?: 'swap' | 'match';
+  /** Said first under What to watch for. */
+  watchFirst?: string[];
+  /** Works it out again without a material: its record's name, and the words of its line. */
+  onLeaveOut: (name: string, line: string) => void;
   onAllowMore: (names: string[]) => void;
   onUse?: () => void;
   onSaveNew?: () => void;
 }) {
+  const match = kind === 'match';
   const { setup, lines, suggestion } = swapped;
   const body = setup.body;
   const before = useMemo(() => analyse(recipe.lines, library, { body, additions }), [recipe.lines, library, body, additions]);
@@ -497,19 +573,23 @@ function Result({
   const use = (line: string) => report?.uses.find((u) => u.name === (nameOf.get(line) ?? line));
   const newLines = lines.filter((l) => !recipe.lines.some((r) => sameName(r.material, l.material)));
   const brought = new Set(
-    newLines.filter((l) => !setup.swaps.some((s) => sameName(s.to, l.material))).map((l) => l.material)
+    match
+      ? lines.filter((l) => nameOf.has(l.material)).map((l) => l.material)
+      : newLines.filter((l) => !setup.swaps.some((s) => sameName(s.to, l.material))).map((l) => l.material)
   );
   const leaded = setup.swaps.filter((s) => leadNote([{ material: s.to, amount: '1' }], library));
   const cautions = suggestion ? cautionsFor(suggestion.cautions, body) : [];
   const watch = [
+    ...watchFirst,
     ...(body ? [BODY_CAUTION] : []),
     ...leaded.map((s) => `${s.to} still contains lead.`),
-    ...cautions.map(cautionWords)
+    ...cautions.map(cautionWords),
+    ...(match ? ['This matches the fired oxides only: test a small batch first.'] : [])
   ];
   const changes = suggestion?.changes.map(recipeWords) ?? [];
 
   return (
-    <section aria-label="Swapped">
+    <section aria-label={match ? 'Matched' : 'Swapped'}>
       <p role="status" className="hint">
         {suggestion ? nearWords(suggestion) : 'Swapped gram for gram: the formula below shows what moved.'}
       </p>
@@ -523,7 +603,7 @@ function Result({
                 Now
               </th>
               <th scope="col" className="num">
-                Swapped
+                {match ? 'Matched' : 'Swapped'}
               </th>
               {report && <th scope="col">What it does</th>}
             </tr>
@@ -556,7 +636,7 @@ function Result({
                             className="link"
                             disabled={busy}
                             aria-label={`Leave ${row.material} out`}
-                            onClick={() => onLeaveOut(nameOf.get(row.material) ?? row.material)}
+                            onClick={() => onLeaveOut(nameOf.get(row.material) ?? row.material, row.material)}
                           >
                             Leave out
                           </button>
@@ -579,7 +659,7 @@ function Result({
                   Now
                 </th>
                 <th scope="col" className="num">
-                  Swapped
+                  {match ? 'Matched' : 'Swapped'}
                 </th>
               </tr>
             </thead>
@@ -606,15 +686,15 @@ function Result({
         {changes.map((change) => (
           <li key={change}>{change}</li>
         ))}
-        {suggestion && suggestion.unused.length > 0 && <li>Not needed: {listOf(suggestion.unused.map(String))}</li>}
+        {!!suggestion?.unused?.length && <li>Not needed: {listOf(suggestion.unused.map(String))}</li>}
       </ul>
-      {suggestion && suggestion.stillShort.length > 0 && (
+      {!!suggestion?.stillShort?.length && (
         <p className="hint">Still short of {listOf(suggestion.stillShort.map(oxideWords))}.</p>
       )}
       {report && report.unreachable.length > 0 && (
         <p className="hint">
-          Nothing on offer has {listOf(report.unreachable.map(oxideWords))}. Add a material with it to try, above, to bring it
-          back.
+          Nothing {match ? 'on hand' : 'on offer'} has {listOf(report.unreachable.map(oxideWords))}. Add a material with it
+          {match ? '' : ' to try'}, above, to bring it back.
         </p>
       )}
       {report?.capped.map((cap) => {
@@ -664,7 +744,7 @@ function Result({
       <div className="row">
         {onUse && (
           <button type="button" className="primary" disabled={busy} onClick={onUse}>
-            Use the swapped recipe
+            {match ? 'Use the matched recipe' : 'Use the swapped recipe'}
           </button>
         )}
         {onSaveNew && (

@@ -1011,6 +1011,18 @@ mod tests {
     }
 
     #[test]
+    fn of_the_built_in_roles_formulators_and_admins_change_on_hand_lists() {
+        for role in [Role::Formulator, Role::Admin] {
+            assert_eq!(role.changes(Kind::OnHand), Some(true));
+        }
+        for role in [Role::Operator, Role::Chemist, Role::Tester] {
+            assert_eq!(role.changes(Kind::OnHand), Some(false));
+        }
+        assert_eq!(Kind::parse("onhand"), Some(Kind::OnHand));
+        assert_eq!(serde_json::to_value(Kind::OnHand).unwrap(), "onhand");
+    }
+
+    #[test]
     fn a_batch_operator_logs_mixes_and_changes_nothing_else() {
         assert_eq!(Role::Operator.changes(Kind::Mix), Some(true));
         assert_eq!(Role::Operator.changes(Kind::Batch), Some(false));

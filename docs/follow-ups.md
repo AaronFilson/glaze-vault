@@ -20,10 +20,11 @@ Work decided on but not done yet, with the reason it waits.
   Aaron's answers of 2026-12-16): all six stages, in order. What needs a look (materials no longer
   made, lead and barium, the stated cone, batch sheets behind or with lead), swapping materials in
   one recipe and across the vault in one step, matching from what is on hand (a new kind of
-  record), replacing lead, and a recipe from a formula. Stages 1 and 2 are built: what needs a look,
-  with each recipe in the list saying why, and swapping in one recipe, bodies included and raw lead
-  offered its frit, labelled. Stage 3, swapping across the vault, is next, with **Not fired since
-  its materials changed**.
+  record), replacing lead, and a recipe from a formula. Stages 1 to 3 are built: what needs a look,
+  with each recipe in the list saying why; swapping in one recipe, bodies included and raw lead
+  offered its frit, labelled; and swapping across the vault in one save, with **Not fired since its
+  materials changed**; and matching a recipe with what is on hand, from an On hand list kept per
+  collection (a new kind of record, schema 15). Stage 5, replacing lead, is next.
 - More import formats ([ADR 10](adr/0010-importing.md)): Digitalfire's material XML (MDT) once a
   real file is at hand to check against, and Glazy's YAML dumps.
 

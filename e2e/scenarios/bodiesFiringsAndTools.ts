@@ -333,5 +333,58 @@ export const bodiesFiringsAndToolsScenarios: Scenario[] = [
         'expect not "Custer has not been made since 2023."'
       );
     }
+  },
+  {
+    name: 'Swap Custer Spar in every recipe in one save, and see a fired body say it has not been fired since',
+    async run(app) {
+      await app.run(
+        'click "Studio Porcelain"',
+        'click "Swap Custer Spar in every recipe…"',
+        'expect "# Swap a material in every recipe"',
+        'expect /## Recipes that use Custer Spar \\([2-9]\\)/',
+        'check "Gram for gram"',
+        'click "Work them out"',
+        'expect /\\[button "Save [2-9] recipes"\\]/ 30000',
+        'click /^Save [2-9] recipes$/',
+        'expect "with G-200 EU Feldspar in place of Custer Spar, each as a new revision." 10000',
+        'expect "Test fire before making them in quantity"',
+        'click "Done"',
+        'expect "[textbox \\"Material 2\\" = \\"G-200 EU Feldspar\\"]"',
+        // Fired twice at revision 1; now at revision 2, with other materials.
+        'expect "Not fired since its materials changed. The firing log’s last is of revision 1" 10000',
+        'expect "[button \\"Studio Porcelain\\" (current)] — Not fired since its materials changed"'
+      );
+    }
+  },
+  {
+    name: 'Keep a list of what is on hand, and match a recipe with only those materials',
+    async run(app) {
+      const add = (material: string) => [`type "Add a material" ${quote(material)}`, 'click "Add to the list"'];
+      await app.run(
+        'click "Settings"',
+        ...add('Silica'),
+        ...add('Whiting'),
+        ...add('EPK Kaolin'),
+        ...add('Minspar 200'),
+        ...add('Talc'),
+        'click "Save On hand"',
+        'expect "On hand saved." 10000',
+        'click "Back to recipes"',
+        // Since the last scenario, Leach 4321 has G-200 EU Feldspar, which is not on hand.
+        'click "Leach 4321"',
+        'click "Match with what I have…"',
+        'expect "# Match Leach 4321 with what is on hand"',
+        'expect "[select \\"How the match uses Minspar 200\\" = \\"May use\\"]"',
+        'click "Match"',
+        'expect "This matches the fired oxides only: test a small batch first." 30000',
+        'expect /G-200 EU Feldspar [\\d.]+ → 0/',
+        'click "Save as a new recipe"',
+        'expect "[button \\"Saved\\" (disabled)]" 10000',
+        'click "Done"',
+        'click "Leach 4321, matched"',
+        'expect "= \\"Minspar 200\\"]"',
+        'expect not "= \\"G-200 EU Feldspar\\"]"'
+      );
+    }
   }
 ];

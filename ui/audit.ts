@@ -17,7 +17,8 @@ const KINDS: Record<Kind, string> = {
   firing: 'firing',
   mix: 'mix',
   limits: 'limit set',
-  prices: 'price list'
+  prices: 'price list',
+  onhand: 'On hand list'
 };
 
 /** What each action says, before what it was done to. */

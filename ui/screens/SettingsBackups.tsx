@@ -17,6 +17,7 @@ const SECTION_ICONS: Record<string, IconName> = {
   Sharing: 'users',
   'Limit formulas': 'target',
   Prices: 'tag',
+  'On hand': 'layers',
   Appearance: 'palette',
   Locking: 'lock',
   Backups: 'archive',

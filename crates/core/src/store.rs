@@ -276,6 +276,9 @@ const MIGRATIONS: &[&str] = &[
         signature BLOB NOT NULL,
         place INTEGER
     );",
+    // 15: On hand lists (ADR 41), a kind of record older versions do not know, so they refuse the
+    // vault instead of failing on one. The tables do not change.
+    "",
 ];
 
 /// A step a migration needs that SQL cannot do, run in its transaction after its SQL.

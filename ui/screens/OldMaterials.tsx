@@ -3,7 +3,16 @@
 import { Icon } from '../Icon';
 import { marketsWords, statusWords, type OldMaterial } from '../recipeNotes';
 
-export function OldMaterials({ old, onSwap }: { old: OldMaterial[]; onSwap?: () => void }) {
+export function OldMaterials({
+  old,
+  onSwap,
+  onSwapAcross
+}: {
+  old: OldMaterial[];
+  onSwap?: () => void;
+  /** Swaps one of them in every recipe that uses it (ADR 41, stage 3). */
+  onSwapAcross?: (material: string) => void;
+}) {
   if (!old.length) return null;
   return (
     <div className="old-materials" role="note" aria-label="Materials to look at">
@@ -26,6 +35,13 @@ export function OldMaterials({ old, onSwap }: { old: OldMaterial[]; onSwap?: () 
                 </li>
               ))}
             </ul>
+          )}
+          {onSwapAcross && material.substitutes.length > 0 && (
+            <p className="swap-across-link">
+              <button type="button" className="link" onClick={() => onSwapAcross(material.material)}>
+                Swap {material.material} in every recipe…
+              </button>
+            </p>
           )}
         </div>
       ))}

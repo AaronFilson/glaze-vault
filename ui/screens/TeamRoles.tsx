@@ -17,7 +17,8 @@ export const CHANGEABLE: { kind: Kind; label: string }[] = [
   { kind: 'firing', label: 'Firings' },
   { kind: 'mix', label: 'Mixes' },
   { kind: 'limits', label: 'Limit formulas' },
-  { kind: 'prices', label: 'Prices' }
+  { kind: 'prices', label: 'Prices' },
+  { kind: 'onhand', label: 'On hand' }
 ];
 
 /** What else a role admins make may do, in the order shown. Managing and every kind but firings

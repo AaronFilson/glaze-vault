@@ -159,10 +159,12 @@ pub enum Kind {
     Limits,
     /// What materials cost, to cost recipes (ADR 15).
     Prices,
+    /// Which materials a collection has on hand, to make a recipe again from only those (ADR 41).
+    OnHand,
 }
 
 impl Kind {
-    pub const ALL: [Kind; 7] = [
+    pub const ALL: [Kind; 8] = [
         Kind::Recipe,
         Kind::Material,
         Kind::Batch,
@@ -170,6 +172,7 @@ impl Kind {
         Kind::Mix,
         Kind::Limits,
         Kind::Prices,
+        Kind::OnHand,
     ];
 
     pub(crate) fn as_str(self) -> &'static str {
@@ -181,6 +184,7 @@ impl Kind {
             Kind::Mix => "mix",
             Kind::Limits => "limits",
             Kind::Prices => "prices",
+            Kind::OnHand => "onhand",
         }
     }
 

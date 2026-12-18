@@ -2,8 +2,10 @@
 
 Proposed, 2026-12-14, with [the recipe tools plan](../plans/recipe-tools.md); its decisions as
 Aaron answered the plan's questions on 2026-12-16, and those stage 1 raised the same day. Adds to
-[ADR 15](0015-chemistry-tools.md) and [ADR 12](0012-teams-on-one-computer.md). Stage 1, what needs
-a look, and stage 2, swapping in one recipe, built 2026-12-16.
+[ADR 15](0015-chemistry-tools.md), [ADR 12](0012-teams-on-one-computer.md) and
+[ADR 4](0004-roles-and-collections.md). Stage 1, what needs a look, stage 2, swapping in one recipe,
+and stage 3, swapping across the vault, built 2026-12-16; stage 4, matching with what is on hand,
+2026-12-17.
 
 ## Context
 
@@ -82,22 +84,57 @@ wrong cone. Glazecalc answers them for one recipe on a page.
   material does, what could help, caps it held), its cautions in Glazecalc's English
   (`ui/recipeWords.ts`) and what changed; for a body only the cautions that hold for a body
   (expansion, small amounts), with a caution of its own. Replace lead comes with stage 5; until
-  then a lead frit chosen in place of raw lead is said to still contain lead.
+  then a lead frit chosen in place of raw lead is said to still contain lead. A mineral as a
+  formula ("Soda Feldspar (theoretical)") is not offered for a short oxide: nobody sells it, and the
+  core leaves out only the catalog's own records of them, by their source.
 - **Across the vault, in one step.** From a material: the recipes that use it, among those the
   person may read with chemistry, each with its suggested amounts worked out in the worker
   Choose uses. Any oxide that comes out short is asked about, recipe by recipe; a recipe whose
   question is not answered is left out. Then one click saves every result as a new revision of
   its recipe. Any result can be looked at first, none has to be; the summary after names every
   recipe changed, to test fire, and the batch sheets left behind.
+- **Swapping across the vault** (stage 3) is a view of its own, opened from the note on an old
+  material (**Swap Custer Spar in every recipe…**), from a material of the person's own (**Swap it in
+  every recipe…**, for a new lot), or from the materials list. A recipe uses the material when a
+  line names it by any name that finds the same standard record ("Custer", "Custer Spar"); a
+  person's own material only by its own name. Left out, and saying why: a recipe the person may not
+  change, one with forks waiting (ADR 17), and the one open with changes not saved, which saving
+  would fork. Questions start unanswered; **Every recipe short of …** answers all those it is
+  offered for at once, saying how many. The save is the core's `save_records`, all or none. Recipes
+  are worked out one at a time in the worker, and **Stop** stops between them.
 - **Not fired since its materials changed.** A recipe with a logged firing whose newest revision
   has other materials than the last one fired says so on the recipe until a firing of the new
   revision is logged, and counts in **Needs a look**. A recipe never logged says nothing. It
-  holds for any edit, not only a swap, since a swap writes nothing of its own.
+  holds for any edit, not only a swap, since a swap writes nothing of its own. Materials means the
+  lines: a material, its amount or whether it is an addition, in any order; notes and details do
+  not count. The revision last fired is read from the recipe's history once and kept. A glaze fired
+  on a body counts for the glaze only, as the log keeps no revision of the body.
 - **A swap writes nothing in the recipe.** The new revision is the record: the history shows what
   changed and the audit log who saved it.
-- **What is on hand is a record of a new kind** (stage 4), kept per collection like price lists
-  and shared the same way, holding which materials are on hand and not how much; a role may be given the right to change it as with any kind
-  ([ADR 4](0004-roles-and-collections.md)). A schema change.
+- **What is on hand is a record of a new kind** (stage 4), `onhand`, kept per collection like
+  price lists and shared the same way, holding which materials are on hand by name and not how
+  much: `{ "materials": [...] }`, each once, in alphabetical order. A role admins make may be given
+  the right to change it with its own tick, **On hand** ([ADR 4](0004-roles-and-collections.md));
+  of the built-in roles, formulators and admins change it, and batch operators do not see it.
+  It is under the collection's key, not the batch key. Schema 15 changes no table: as with mixes
+  (schema 7), it makes a version that does not know the kind refuse the vault instead of failing
+  on one.
+- **The sync protocol stays at version 1.** A build from before this one meeting an `onhand`
+  record in a sync, or a role that names it, cannot read it and the sync fails. No such build is
+  in use (Aaron, 2026-12-17: nobody uses the app yet), so no version is spent on it. Once the app
+  is released, a new kind needs [ADR 30](0030-protocol-version-ranges.md)'s rule: a version an
+  older app is not sent the new kind in, and roles that name it kept from older apps.
+- **Matching with what is on hand** (stage 4) is a view of its own, opened beside Fit and Swap, on
+  the core's `matchFromShelf` in the worker. Each material on the list may be used, must be used
+  or is left out for this match; one with lead starts left out when the recipe has none, so lead
+  comes in only as the person chooses. A material Glaze Vault does not know, or one that adds
+  nothing once fired, can be listed and says so, and is not used. The recipe's additions are kept
+  as they are, as a swap keeps them, and given to the core for the cautions that read them (zinc
+  with chrome); those not on hand are named under **What to watch for**. A material on hand that
+  is the recipe's own material under another name keeps the recipe's words. The list can be added
+  to on the match's view; whoever may change the list saves it there, and for anyone else what
+  they add is for that match only. The result is shown and kept as a swap's, and saved as *Name,
+  matched*. **Leave out** works for any material the match uses.
 - **Batch sheets say when their recipe has moved on** (adds to ADR 12, where the recipe already
   said so): a sheet made from an older revision says which, and which the recipe is at now, to
   those who may change sheets, in the sheets list and on the sheet. A swap never changes a sheet.
@@ -126,6 +163,11 @@ wrong cone. Glazecalc answers them for one recipe on a page.
   the lead.
 - A body's suggested amounts bring back its oxides, not how it works; the caution says a test is
   the only check.
+- An On hand list says which materials, not how much: a match can call for more of one than the
+  shelf holds.
+- A build from before stage 4 cannot sync with a vault that has an On hand list or a role that
+  names one. None is in use; after the first release, each new kind of record costs a protocol
+  version and a release of speaking both (ADR 30).
 - The catalog lists EPK Kaolin as scarce since 2025, and most US glazes use it, so in a US works
   most recipes need a look until their kaolin is swapped or the person keeps EPK as a material
   of their own.

@@ -84,8 +84,9 @@ name, or by cone, from the coolest; recipes with no cone come last.
 [What needs a look](#what-needs-a-look): a material no longer made or hard to get, lead or barium,
 or chemistry that looks like another firing than the recipe's cone. It counts them, and is there
 only while some recipe has something. Each of them says why in the list, under its name: *Lead*,
-*Barium*, *Looks cooler than its cone* or *Looks hotter than its cone*, then any old materials by
-name, so a lead glaze stands out among the many with a kaolin that is hard to get.
+*Barium*, *Not fired since its materials changed* (see [the firing log](firing-log.md#logging-a-firing)),
+*Looks cooler than its cone* or *Looks hotter than its cone*, then any old materials by name, so a
+lead glaze stands out among the many with a kaolin that is hard to get.
 
 ### Materials
 
@@ -144,7 +145,9 @@ need a second look. Nothing here changes a recipe.
   the catalog has listed EPK Kaolin as scarce since 2025, so most US recipes with it need a look.
   A material of [your own](materials.md) with the same name is yours, and nothing is said of it.
   **Swap materials…**, below the note, puts what is used now in its place
-  ([Swapping materials](chemistry-tools.md#swapping-materials)).
+  ([Swapping materials](chemistry-tools.md#swapping-materials)), and **Swap Custer Spar in every
+  recipe…** does it in every recipe that uses it
+  ([In every recipe at once](chemistry-tools.md#in-every-recipe-at-once)).
 - **Contains lead** and **Contains barium**, under the unity formula, with how much: lead whenever a
   material with lead has an amount, barium in a glaze from 0.10 BaO. Only a laboratory leach test of
   the fired piece can tell whether a glaze leaches; a calculation cannot.

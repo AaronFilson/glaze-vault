@@ -2,8 +2,8 @@
 
 Proposed 2026-12-14; Aaron answered [section 6](#6-aarons-answers) on 2026-12-16: all six stages.
 The decisions are [ADR 41](../adr/0041-recipe-tools-from-the-core.md). Stage 1 built 2026-12-16,
-and Aaron answered the questions it raised for it and stages 2 to 4 the same day; stage 2 built
-the same day.
+and Aaron answered the questions it raised for it and stages 2 to 4 the same day; stages 2 and 3
+built the same day, and stage 4 on 2026-12-17.
 
 ## 1. Why
 
@@ -153,6 +153,14 @@ Asked once stage 1 was built, also on 2026-12-16:
     logged firing changes its materials, until the new revision is fired (the default).
 13. **What On hand holds.** *Which materials, not how much* (the default).
 
+Asked while building stage 4, on 2026-12-17:
+
+14. **Older apps and the new kind.** A build from before stage 4 cannot read an On hand list, or a
+    role that names one, in a sync, and the phones in the stores are such builds. Asked whether the
+    right to change On hand should ride on Prices to spare them, Aaron answered that nobody uses
+    the app yet, so there is no one to break: On hand has its own tick in the role editor, as the
+    plan had it, and the sync protocol stays at version 1. After release, a new kind follows ADR 30.
+
 ## 7. ADRs to write or change
 
 - **New 41.** [Recipe tools from the core](../adr/0041-recipe-tools-from-the-core.md): what is
@@ -162,7 +170,7 @@ Asked once stage 1 was built, also on 2026-12-16:
 - **Change 15** (chemistry tools): point to 41 for swaps, matching, lead and solving.
 - **Change 12** (teams): a batch sheet says when its recipe has a newer revision, and whether it
   has lead or barium.
-- **Change 4** (roles) with stage 4: the on-hand record as a kind a role may change.
+- **Change 4** (roles) with stage 4: the on-hand record as a kind a role may change. Done.
 
 ### Critical files
 

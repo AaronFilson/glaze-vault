@@ -55,8 +55,12 @@ export interface SwapSetup {
   swaps: { from: string; to: string }[];
 }
 
+/** A mineral as a formula, not something to buy: "Soda Feldspar (theoretical)". The core leaves the
+ * catalog's own out by their source (isIdealMineral); the formula materials carry none, but say so. */
+const THEORETICAL = /\(theoretical\)/i;
+
 /** A material as the swaps read it, by the words it was given; null when it adds nothing once fired. */
-function recordOf(library: MaterialLibrary, words: string, amount = ''): SwapRecord | null | { problem: string } {
+export function recordOf(library: MaterialLibrary, words: string, amount = ''): SwapRecord | null | { problem: string } {
   const input = materialInput(library, words);
   if (!input || isProblem(input)) return input;
   return { ...input, name: String(input.name ?? words.trim()), line: words.trim(), amount };
@@ -99,10 +103,12 @@ export function setUpSwap(
     }
     lines.push(record);
   }
-  const standard = fitPool(library).flatMap((name) => {
-    const record = recordOf(library, name);
-    return record && !isProblem(record) ? [record] : [];
-  });
+  const standard = fitPool(library)
+    .filter((name) => !THEORETICAL.test(name))
+    .flatMap((name) => {
+      const record = recordOf(library, name);
+      return record && !isProblem(record) ? [record] : [];
+    });
   return { job: { lines, targets, standard }, kept, body: isBody(content.type), swaps };
 }
 
@@ -118,7 +124,7 @@ export function triesOf(library: MaterialLibrary, names: string[]): SwapRecord[]
 }
 
 /** The swapped recipe's lines: the base as the core gives it back, then the lines kept out of it. */
-export function swappedLines(setup: SwapSetup, materials: SwapRecord[]): RecipeLine[] {
+export function swappedLines(setup: { kept: RecipeLine[] }, materials: SwapRecord[]): RecipeLine[] {
   return [...materials.map((m) => ({ material: m.line, amount: m.amount ?? '' })), ...setup.kept];
 }
 
@@ -145,14 +151,22 @@ const CLOSE = 1;
 /** More than this above the best the materials could do, and it could come nearer (COULD_BE_NEARER). */
 const COULD_BE_NEARER = 0.5;
 
-/** How near a suggestion comes to the old recipe, as Glazecalc says it. */
-export function nearWords(suggestion: Suggestion<SwapRecord>): string {
+/** How near a suggestion or a match comes to the old recipe, as Glazecalc says it. */
+export function nearWords(suggestion: Pick<Suggestion<SwapRecord>, 'report'>): string {
   const { miss, best } = suggestion.report;
   if (miss < CLOSE) return 'Its fired oxides come close to the old recipe’s.';
   if (miss - best < COULD_BE_NEARER) {
     return 'This is as near to the old recipe’s fired oxides as these materials come: the unity formula below shows which oxides are off.';
   }
   return 'These materials could come nearer to the old recipe’s fired oxides: see what would help, below.';
+}
+
+/** How near a suggestion comes, in a few words for a list of recipes. */
+export function nearShort(suggestion: Pick<Suggestion<SwapRecord>, 'report'>): string {
+  const { miss, best } = suggestion.report;
+  if (miss < CLOSE) return 'Comes close to the old recipe';
+  if (miss - best < COULD_BE_NEARER) return 'As near as these materials come';
+  return 'Could come nearer';
 }
 
 /** What holds for a body as for a glaze: its expansion, and an amount too small to weigh well. The glaze
