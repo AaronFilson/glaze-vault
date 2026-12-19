@@ -277,7 +277,8 @@ export function statusWords({ status, since }: Pick<OldMaterial, 'status' | 'sin
   return 'is a historical material, no longer sold';
 }
 
-const MARKETS: Record<string, string> = {
+/** The markets the catalog says materials are sold in, by its keys. */
+export const MARKETS: Record<string, string> = {
   US: 'the US',
   UK: 'the UK',
   EU: 'the EU',

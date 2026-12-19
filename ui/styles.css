@@ -2104,6 +2104,10 @@ table.facts th {
   color: var(--warn);
 }
 
+.formula-notes .lead-button {
+  margin: 0 0 0.5rem;
+}
+
 .cone-note p {
   margin: 0.5rem 0 0.2rem;
   font-size: 0.9rem;
@@ -2331,6 +2335,50 @@ table.match-lines td:nth-child(3) {
 
 fieldset.plain.shortfall {
   margin: 0.75rem 0;
+}
+
+/* Replacing lead (ADR 41, stage 5). */
+.details.lead-what {
+  grid-template-columns: repeat(auto-fill, minmax(12rem, 16rem));
+}
+
+fieldset.plain.lead-choice {
+  margin: 0.75rem 0;
+}
+
+fieldset.lead-choice legend {
+  font-weight: 600;
+  margin-bottom: 0.35rem;
+}
+
+fieldset.lead-choice label.check {
+  margin: 0.3rem 0;
+}
+
+ul.lead-tries li {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+ul.lead-tries label.check {
+  margin: 0;
+  align-items: center;
+}
+
+ul.lead-tries label.check input {
+  margin-top: 0;
+}
+
+ul.lead-tries .link {
+  display: inline-flex;
+  padding: 0.15rem;
+  color: var(--muted);
+}
+
+.swap-lead {
+  display: block;
+  margin-top: 0.3rem;
 }
 
 fieldset.shortfall legend {

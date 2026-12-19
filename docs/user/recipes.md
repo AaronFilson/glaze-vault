@@ -150,7 +150,9 @@ need a second look. Nothing here changes a recipe.
   ([In every recipe at once](chemistry-tools.md#in-every-recipe-at-once)).
 - **Contains lead** and **Contains barium**, under the unity formula, with how much: lead whenever a
   material with lead has an amount, barium in a glaze from 0.10 BaO. Only a laboratory leach test of
-  the fired piece can tell whether a glaze leaches; a calculation cannot.
+  the fired piece can tell whether a glaze leaches; a calculation cannot. **Replace lead…**, below
+  the note, makes the glaze again without its lead
+  ([Replacing lead](chemistry-tools.md#replacing-lead)).
 - **The cone.** For a glaze with a cone, one line under the unity formula says when its chemistry
   looks like another firing: *This glaze's chemistry looks more like a low-fire glaze than one for
   cone 6.* **Why** gives the boron, silica and alumina it rests on, and what to expect at that

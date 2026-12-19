@@ -319,25 +319,44 @@ export { isProblem };
 /** Oxides fitting never brings in: lead, which no glaze needs. */
 const NEVER_CHOSEN = ['PbO'];
 
-/**
- * What fitting may choose from: the raw materials and frits the library has, the person's own
- * first, and none with lead. Colorants and other additions are left out, as nobody wants a fit to
- * reach for iron oxide to make up its iron.
- */
-export function fitPool(library: MaterialLibrary): string[] {
-  const nonBase = new Set([
+let nonBaseNames: ReadonlySet<string> | null = null;
+/** The standard names that are colorants, opacifiers or other additions, not part of a glaze's base. */
+function nonBase(): ReadonlySet<string> {
+  nonBaseNames ??= new Set([
     ...STANDARD_ADDITIVES.map((m) => normalize(m.name)),
     ...STANDARD_MATERIALS.filter((m) => categoryOf(m) !== 'material' && categoryOf(m) !== 'frit').map((m) =>
       normalize(m.name)
     ),
     ...FORMULA_MATERIALS.filter((m) => formulaCategoryOf(m.name) !== 'material').map((m) => normalize(m.name))
   ]);
+  return nonBaseNames;
+}
+
+/**
+ * Whether a line's material is a colorant, opacifier or other addition rather than part of the base,
+ * though the line is not marked as an addition: the person's own by its category, a standard one by
+ * the catalog's, by any name it is known by ("RIO" for Red Iron Oxide).
+ */
+export function colorantOrAddition(library: MaterialLibrary, name: string): boolean {
+  const own = library.own.find((m) => sameName(m.name, name));
+  if (own) return own.category !== 'material' && own.category !== 'frit';
+  const found = library.resolve(name);
+  if (typeof found === 'string' || isProblem(found)) return false;
+  return nonBase().has(normalize(isNoOxides(found) ? found.noOxides : String(found.name ?? '')));
+}
+
+/**
+ * What fitting may choose from: the raw materials and frits the library has, the person's own
+ * first, and none with lead. Colorants and other additions are left out, as nobody wants a fit to
+ * reach for iron oxide to make up its iron.
+ */
+export function fitPool(library: MaterialLibrary): string[] {
   return library.names
     .filter(({ name, yours }) => {
       if (yours) {
         const category = library.own.find((m) => sameName(m.name, name))?.category;
         if (category !== 'material' && category !== 'frit') return false;
-      } else if (nonBase.has(normalize(name))) {
+      } else if (nonBase().has(normalize(name))) {
         return false;
       }
       const input = materialInput(library, name);
