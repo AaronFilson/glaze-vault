@@ -83,6 +83,7 @@ export function RecipeEditor({
   needsLook,
   onSwap,
   onSwapAcross,
+  onReplaceLead,
   withoutChemistry = false
 }: {
   recipes: RecipeHead[];
@@ -129,6 +130,8 @@ export function RecipeEditor({
   onSwap?: () => void;
   /** Opens swapping a material in every recipe that uses it, from the same note. */
   onSwapAcross?: (material: string) => void;
+  /** Opens Replace lead, from the note that the recipe contains lead; absent when it has none to replace. */
+  onReplaceLead?: () => void;
   /** This person reads the recipe's collection without its chemistry: no lines, notes or
    * unity formula to show. */
   withoutChemistry?: boolean;
@@ -439,6 +442,7 @@ export function RecipeEditor({
               makeup={isBody(shown.type) ? bodyMakeup(shown.lines, library.own) : null}
               bodyClass={shown.bodyClass}
               notes={notes}
+              onReplaceLead={onReplaceLead}
             />
           </div>
           {limits && <div className="panel">{limits}</div>}

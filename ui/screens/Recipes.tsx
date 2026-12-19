@@ -81,7 +81,9 @@ import {
 import { Settings } from './Settings';
 import { Swap } from './Swap';
 import { materialsUsed } from '../swapAcross';
+import { canReplaceLead } from '../lead';
 import { Match } from './Match';
+import { ReplaceLead } from './ReplaceLead';
 import { OnHandLists } from './OnHand';
 import { SwapAcross } from './SwapAcross';
 import { CollectionPicker } from './Team';
@@ -103,7 +105,15 @@ interface Records<Content> {
 export type LockReason = 'manual' | 'idle' | 'idle-with-draft' | 'away' | 'away-with-draft' | 'switched' | 'left';
 
 /** The tools' views, which have nothing to print. */
-const NOTHING_TO_PRINT: ReadonlySet<ShellView> = new Set(['blend', 'fit', 'swap', 'swapAcross', 'match', 'mixes']);
+const NOTHING_TO_PRINT: ReadonlySet<ShellView> = new Set([
+  'blend',
+  'fit',
+  'swap',
+  'swapAcross',
+  'match',
+  'lead',
+  'mixes'
+]);
 
 /** The open vault: the recipe list and editor, materials, settings, printing, and the notices
  * above them. */
@@ -339,6 +349,11 @@ export function Recipes({
   // What needs a look (ADR 41): in the recipe shown, and which of the recipes in the list and why, among
   // those whose chemistry the person reads.
   const notes = useMemo(() => recipeNotes(shownRecipe, library, analysis), [shownRecipe, library, analysis]);
+  // Lead in the base of a glaze, to replace (ADR 41, stage 5); lead only in an addition is said, not replaced.
+  const leadToReplace = useMemo(
+    () => !!notes.lead && !!analysis?.result && canReplaceLead(shownRecipe, library),
+    [notes.lead, analysis, shownRecipe, library]
+  );
   // Not fired since its materials changed (ADR 41): each recipe's last revision in the firing log, and
   // that revision's lines, read from the recipe's history once and kept, as a revision never changes.
   const fired = useMemo(() => lastFirings(firings), [firings]);
@@ -1030,10 +1045,33 @@ export function Recipes({
           }
           onClose={() => setView('recipes')}
         />
+      ) : view === 'lead' ? (
+        <ReplaceLead
+          recipe={shownRecipe}
+          library={library}
+          onUse={
+            !recipe.viewing && canEdit(access, recipe.current ? recipe.current.collectionId : newCollection)
+              ? (lines, cone) => {
+                  recipe.edit({ ...recipe.draft, lines, ...(cone ? { cone } : {}) });
+                  setView('recipes');
+                }
+              : undefined
+          }
+          onSaveNew={
+            mayCreate
+              ? async (content) => {
+                  const saved = await api.saveRecipe(null, content, newCollection);
+                  setRecipes((list) => [saved, ...list]);
+                }
+              : undefined
+          }
+          onClose={() => setView('recipes')}
+        />
       ) : view === 'swap' ? (
         <Swap
           recipe={shownRecipe}
           library={library}
+          onReplaceLead={leadToReplace ? () => setView('lead') : undefined}
           onUse={
             !recipe.viewing && canEdit(access, recipe.current ? recipe.current.collectionId : newCollection)
               ? (lines) => {
@@ -1212,6 +1250,7 @@ export function Recipes({
           needsLook={needsLook}
           onSwap={analysis?.result ? () => setView('swap') : undefined}
           onSwapAcross={chemistry ? openSwapAcross : undefined}
+          onReplaceLead={leadToReplace ? () => setView('lead') : undefined}
           limits={
             <>
               <CostLine lines={shownRecipe.lines} list={prices} />
@@ -1237,6 +1276,12 @@ export function Recipes({
                 <button type="button" className="fit-button" onClick={() => setView('match')}>
                   <Icon name="layers" />
                   Match with what I have…
+                </button>
+              )}
+              {leadToReplace && (
+                <button type="button" className="fit-button" onClick={() => setView('lead')}>
+                  <Icon name="shield" />
+                  Replace lead…
                 </button>
               )}
             </>

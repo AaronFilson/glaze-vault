@@ -3,7 +3,7 @@
 Proposed 2026-12-14; Aaron answered [section 6](#6-aarons-answers) on 2026-12-16: all six stages.
 The decisions are [ADR 41](../adr/0041-recipe-tools-from-the-core.md). Stage 1 built 2026-12-16,
 and Aaron answered the questions it raised for it and stages 2 to 4 the same day; stages 2 and 3
-built the same day, and stage 4 on 2026-12-17.
+built the same day, stage 4 on 2026-12-17 and stage 5 on 2026-12-18.
 
 ## 1. Why
 
@@ -160,6 +160,14 @@ Asked while building stage 4, on 2026-12-17:
     right to change On hand should ride on Prices to spare them, Aaron answered that nobody uses
     the app yet, so there is no one to break: On hand has its own tick in the role editor, as the
     plan had it, and the sync protocol stays at version 1. After release, a new kind follows ADR 30.
+
+Asked while building stage 5, on 2026-12-18:
+
+15. **Where a lead rebuild buys.** Rebuilding a lead glaze brings in up to four materials the core
+    chooses, and with no region (answer 2) a test glaze came back with a US frit, a UK-only calcium
+    borate frit and an EU-only frit. *Asked in the view:* **Materials sold in**, Anywhere to start or
+    one of the catalog's markets, for that rebuild only and not kept (the default; the others were
+    remembering it on each computer, or labels only).
 
 ## 7. ADRs to write or change
 

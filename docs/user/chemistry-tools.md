@@ -102,7 +102,8 @@ another's place, and can work out amounts that bring the recipe's fired oxides b
 1. Under **Swaps**, each line says **In its place**. A material the catalog lists as no longer made
    or hard to get starts with the first it names to use instead, such as *G-200 EU Feldspar* for
    Custer Spar; the list has the rest, each with where it is sold, whether it is **gram for gram**,
-   and, for raw lead, that its frit **still has lead**. **Another material…** takes any material,
+   and, for raw lead, that its frit **still has lead**, with **Replace the lead instead…** beside it
+   ([Replacing lead](#replacing-lead)). **Another material…** takes any material,
    yours or the catalog's, such as a new lot of your own for the old one, and says whether it is like
    for like. **Keep it** leaves a line as it is. **Also try** offers a material to bring in if it
    helps.
@@ -192,6 +193,41 @@ Additions, such as a colorant or a stain, are kept as they are, and **What to wa
 those not on hand. The match is of the fired oxides only, so test a small batch first. A clay
 body is matched the same way, and says, as a swap does, that the chemistry tells nothing of how it
 throws or shrinks.
+
+## Replacing lead
+
+**Replace lead…**, below the *Contains lead* note and beside **Match with what I have…**, makes an
+old lead glaze again without its lead, as Glazecalc does. Nothing lead-free gives lead oxide, so a
+swap cannot bring it back: the lead's work goes to boron and other fluxes instead, on a lead-free
+frit you choose. It is offered for a glaze with lead in its base; lead only in an addition is said,
+but kept.
+
+1. **Fired to cone**, from 06 to 6, starts at the recipe's own cone, or 04. It sets how much boron
+   the glaze needs.
+2. **Materials sold in** is where you buy: **Anywhere**, or a country whose suppliers the catalog
+   knows. The frits offered, and the materials a rebuild brings in, are those sold there. It is for
+   this rebuild only, and is not kept.
+3. **How**: **Rebuild the glaze** keeps its silica and alumina, with boron and other fluxes for the
+   lead, aiming at the lead-free formula for the firing. **Keep the colour on a lead-free base** puts
+   the frit and the recipe's clay (or a kaolin), 85 to 15, in place of the base, with the recipe's
+   colorants, as potters usually converted.
+4. **Lead-free frit to build on** offers the best three, each with its boron and where it is sold.
+5. A rebuild picks up to four materials beside the frit. **Also try** offers others you have; tick
+   **Must use** to keep one in.
+6. **Replace lead** works it out. The result shows, as a swap's does, the amounts now and replaced,
+   the unity formula before and after, what changed and **What to watch for**: colours that need
+   lead (Naples yellow, chrome reds), copper turning bluer, an iron honey glaze less warm, a rise in
+   expansion that may craze, and, when **Anywhere** brought in materials from different countries,
+   where each is sold. **Leave out** beside a material a rebuild brought in works it out again
+   without it, and **Allow more** lifts a cap, such as raw whiting's 5% at low fire.
+7. **Use the recipe without lead** puts it in the editor as unsaved changes; **Save as a new recipe**
+   keeps it as *Name, lead replaced*. Either gives the recipe the cone it was worked out for, when
+   its own says another or none.
+
+Additions and colorants are kept as they are, whether or not their line is marked as an addition.
+The new glaze will not match lead's gloss, clarity or colour exactly, so test a small batch on your
+own clay. Having no lead does not by itself make a glaze safe with food: that depends on the whole
+formula and the firing.
 
 ## Costs
 

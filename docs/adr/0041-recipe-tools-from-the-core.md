@@ -5,7 +5,7 @@ Aaron answered the plan's questions on 2026-12-16, and those stage 1 raised the 
 [ADR 15](0015-chemistry-tools.md), [ADR 12](0012-teams-on-one-computer.md) and
 [ADR 4](0004-roles-and-collections.md). Stage 1, what needs a look, stage 2, swapping in one recipe,
 and stage 3, swapping across the vault, built 2026-12-16; stage 4, matching with what is on hand,
-2026-12-17.
+2026-12-17; stage 5, replacing lead, 2026-12-18.
 
 ## Context
 
@@ -61,7 +61,9 @@ wrong cone. Glazecalc answers them for one recipe on a page.
   change sheets sees it marked in the list until it is saved again.
 - **No region setting.** Every substitute and lead-free frit offered is labelled with where the
   catalog says it is sold, and the person chooses; the core is called with no region, so it
-  offers every region's. The person's own materials are offered before the catalog's.
+  offers every region's. The person's own materials are offered before the catalog's. Replacing
+  lead asks instead, each time (below), as its rebuild brings in materials the person does not
+  pick one by one.
 - **Lead is suggested only in place of raw lead.** Suggestions and shortfall choices never bring
   in a material with lead, as Fit and Choose never do, except that a raw lead material (Litharge,
   Red Lead, White Lead) is offered the lead frit its record names, which is far safer to weigh
@@ -83,8 +85,8 @@ wrong cone. Glazecalc answers them for one recipe on a page.
   sold, best first, the first chosen to start with. The result shows the core's report (what each
   material does, what could help, caps it held), its cautions in Glazecalc's English
   (`ui/recipeWords.ts`) and what changed; for a body only the cautions that hold for a body
-  (expansion, small amounts), with a caution of its own. Replace lead comes with stage 5; until
-  then a lead frit chosen in place of raw lead is said to still contain lead. A mineral as a
+  (expansion, small amounts), with a caution of its own. A line with lead offers **Replace the lead
+  instead…** (stage 5) beside its swap. A mineral as a
   formula ("Soda Feldspar (theoretical)") is not offered for a short oxide: nobody sells it, and the
   core leaves out only the catalog's own records of them, by their source.
 - **Across the vault, in one step.** From a material: the recipes that use it, among those the
@@ -135,6 +137,26 @@ wrong cone. Glazecalc answers them for one recipe on a page.
   to on the match's view; whoever may change the list saves it there, and for anyone else what
   they add is for that match only. The result is shown and kept as a swap's, and saved as *Name,
   matched*. **Leave out** works for any material the match uses.
+- **Replacing lead** (stage 5) is a view of its own, opened from the *Contains lead* note, beside Fit,
+  Swap and Match, and from a line with lead in Swap, on the core's `leadFreeBases` and `replaceLead`
+  in the worker, as Glazecalc's ADR 11 has it. It asks the cone the glaze is fired to (06 to 6, the
+  recipe's own to start with, else 04), how (rebuild the glaze to the lead-free formula for the
+  firing, or keep its colour on the frit and the recipe's raw clay, 85 to 15), and which of the three
+  best lead-free frits to build on, each with its boron and where it is sold; a rebuild may be given
+  materials to try, any of them a must. It is offered for a glaze with lead in its base: lead only in
+  an addition is said but kept, as in Glazecalc, and a body is not offered it. The recipe's other
+  materials stay as they are, old ones too (the lookup reports none replaced), and its additions,
+  and colorants in its base not marked as additions, are kept as they are and given to the core for
+  the cautions and the formula they read. Using or saving the result gives the recipe the cone it
+  was worked out for when its own says another or none; it is saved as *Name, lead replaced*,
+  as the wording never calls a glaze lead-free.
+- **Where the rebuild buys is asked each time** (Aaron, 2026-12-18). A rebuild brings in up to four
+  materials of the core's choosing beside the frit, so with no region a lead glaze came back with
+  a US frit, a calcium borate frit sold only in the UK and a frit sold only in the EU. **Materials
+  sold in** (Anywhere, or each market of the catalog's with a lead-free frit to build on) is given
+  to the core as its region for that rebuild and its frits, and kept nowhere: no setting, and not
+  in the vault. Anywhere is the start; when it brings in materials no one market sells, the result
+  says where each is sold and how to keep to one.
 - **Batch sheets say when their recipe has moved on** (adds to ADR 12, where the recipe already
   said so): a sheet made from an older revision says which, and which the recipe is at now, to
   those who may change sheets, in the sheets list and on the sheet. A swap never changes a sheet.
@@ -163,6 +185,11 @@ wrong cone. Glazecalc answers them for one recipe on a page.
   the lead.
 - A body's suggested amounts bring back its oxides, not how it works; the caution says a test is
   the only check.
+- A glaze with lead in its base can be made without it in a sitting, rebuilt or on a frit's base,
+  with what to expect. The result will not match lead's gloss or colour, and having no lead does not
+  make a glaze safe with food; both are said every time.
+- Replacing lead asks where the materials are bought every time it is opened; a works that always
+  buys in one country chooses it each time, the price of having no setting.
 - An On hand list says which materials, not how much: a match can call for more of one than the
   shelf holds.
 - A build from before stage 4 cannot sync with a vault that has an On hand list or a role that
