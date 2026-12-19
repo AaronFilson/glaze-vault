@@ -27,6 +27,10 @@ this computer.
 6. Add any notes: application, results.
 7. Choose **Save**, or press ⌘S (Ctrl+S on Windows and Linux).
 
+**From a formula…**, below **New recipe**, makes a glaze from a unity formula or an oxide analysis
+instead, from the materials on hand or every material
+([A recipe from a formula](chemistry-tools.md#a-recipe-from-a-formula)).
+
 ### Details
 
 Under the name are details you can fill in or leave empty, in any recipe:

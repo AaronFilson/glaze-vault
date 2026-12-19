@@ -66,7 +66,8 @@ formula**. In a [shared vault](sharing.md) your sets are shared like recipes.
 
 **Fit to a formula…**, below the limit formula, works out new amounts for a recipe's materials so
 that its unity formula comes as near a target as they allow, changing the recipe as little as
-that does.
+that does. To make a new recipe from a formula, with no recipe to start from, see
+[A recipe from a formula](#a-recipe-from-a-formula).
 
 1. Choose the target: **Move it into a limit formula**, which brings each oxide outside the set
    just inside it, or **A unity formula I give**, which starts from the recipe's own to change.
@@ -228,6 +229,43 @@ Additions and colorants are kept as they are, whether or not their line is marke
 The new glaze will not match lead's gloss, clarity or colour exactly, so test a small batch on your
 own clay. Having no lead does not by itself make a glaze safe with food: that depends on the whole
 formula and the firing.
+
+## A recipe from a formula
+
+**From a formula…**, below **New recipe** in the recipe list, makes a new glaze from a unity formula
+or an oxide analysis, one from a book, a paper or another app, as Glazecalc's Solve for a target
+does. It uses as few of the materials you choose as come near the formula, and says how near.
+
+1. **The formula is** a unity formula (moles, the fluxes adding up to 1) or an oxide analysis
+   (percent by weight of the fired glaze). Type each oxide in its field: fluxes, then alumina, boron
+   and iron, then silica and the others. **Another oxide** adds a field for one not shown, such as
+   lead or tin. Under the fields, what the fluxes add up to; a unity formula whose fluxes do not
+   come to 1 is scaled to 1.
+2. Or paste it under **Paste from another app**, such as `SiO2 3.2` or `Al2O3: 0.35`, one or several
+   to a line, or a row of oxides over a row of numbers as a spreadsheet copies them, and choose
+   **Fill in from the pasted text**. Potash and soda together (KNaO) are refused: give them apart.
+   Loss on ignition is left out.
+3. **Fired to cone** is for the cautions, which judge a glaze by its firing, and becomes the new
+   recipe's cone. It can be left **Not said**.
+4. **Make it from** **The materials on hand**, your On hand list, or, in a shared vault, the list of
+   the collection you choose under **On hand in**; or **Every material**, yours and the standard ones
+   still made, with none that has lead, dissolves in water or brings fluorine. With every material,
+   **Materials sold in** is where you buy, **Anywhere** to start, for this recipe only. With no On hand
+   list, it starts from every material.
+5. Each material on hand **May use**, **Must use** or is left out; one with lead starts left out
+   unless the formula has lead. **Also use** adds any other material, your own included, for this
+   recipe only; the list in Settings stays as it is.
+6. **Make the recipe** works it out. The recipe comes in percent, with what each material does;
+   **How near it comes** puts the formula and the recipe side by side, oxide by oxide, each
+   **Close**, **Off** or **Far**. **Leave out** works it out again without a material, **Use it** brings
+   in one that would bring it closer, and **Allow more** lifts a cap, such as raw clay's 20%. **What
+   to watch for** gives the cautions for the firing and, with **Anywhere**, where each material is
+   sold when no one country sells them all.
+7. Give it a **Name**, then **Open as a new recipe** to see it in the editor, not saved yet, or
+   **Save as a new recipe**. Its notes name the formula it was made from and how near it came.
+
+A formula says nothing of which materials a potter would choose, so another set may come as near:
+**Could stand in** names some. It matches the fired oxides only: test a small batch first.
 
 ## Costs
 

@@ -3,7 +3,7 @@
 Proposed 2026-12-14; Aaron answered [section 6](#6-aarons-answers) on 2026-12-16: all six stages.
 The decisions are [ADR 41](../adr/0041-recipe-tools-from-the-core.md). Stage 1 built 2026-12-16,
 and Aaron answered the questions it raised for it and stages 2 to 4 the same day; stages 2 and 3
-built the same day, stage 4 on 2026-12-17 and stage 5 on 2026-12-18.
+built the same day, stage 4 on 2026-12-17, stage 5 on 2026-12-18 and stage 6 on 2026-12-19.
 
 ## 1. Why
 
@@ -168,6 +168,17 @@ Asked while building stage 5, on 2026-12-18:
     borate frit and an EU-only frit. *Asked in the view:* **Materials sold in**, Anywhere to start or
     one of the catalog's markets, for that rebuild only and not kept (the default; the others were
     remembering it on each computer, or labels only).
+
+Asked while building stage 6, on 2026-12-19:
+
+16. **What a recipe from a formula is made from.** Glazecalc's Solve uses the materials on hand and
+    any added. The core can choose from every material in a fraction of a second, but with no market
+    a test formula came back with a UK-only frit, a US frit and pearl ash. *The materials on hand, or
+    every material,* with **Materials sold in** asked for every material as for lead's rebuild (the
+    default; the others were on hand and added only, or every material only).
+17. **What its notes say.** *The formula it was made from and how near it came,* as Glazecalc's
+    notes do (the default; the other was nothing), since a new recipe has no earlier revision to keep
+    the formula.
 
 ## 7. ADRs to write or change
 
