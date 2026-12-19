@@ -103,13 +103,18 @@ export function setUpSwap(
     }
     lines.push(record);
   }
-  const standard = fitPool(library)
+  return { job: { lines, targets, standard: offeredRecords(library) }, kept, body: isBody(content.type), swaps };
+}
+
+/** What the core may offer or bring in, as records: what Fit may choose from (none with lead), without
+ * the minerals written as formulas. */
+export function offeredRecords(library: MaterialLibrary): SwapRecord[] {
+  return fitPool(library)
     .filter((name) => !THEORETICAL.test(name))
     .flatMap((name) => {
       const record = recordOf(library, name);
       return record && !isProblem(record) ? [record] : [];
     });
-  return { job: { lines, targets, standard }, kept, body: isBody(content.type), swaps };
 }
 
 /** Materials the person added to try, as the swaps read them, or what is wrong with one. */
@@ -151,9 +156,15 @@ const CLOSE = 1;
 /** More than this above the best the materials could do, and it could come nearer (COULD_BE_NEARER). */
 const COULD_BE_NEARER = 0.5;
 
-/** How near a suggestion or a match comes to the old recipe, as Glazecalc says it. */
-export function nearWords(suggestion: Pick<Suggestion<SwapRecord>, 'report'>): string {
+/** How near a suggestion or a match comes to the old recipe, as Glazecalc says it; or a recipe rebuilt
+ * without lead (`aim` 'lead') to the lead-free formula for its firing, which the page does not show. */
+export function nearWords(suggestion: Pick<Suggestion<SwapRecord>, 'report'>, aim: 'old' | 'lead' = 'old'): string {
   const { miss, best } = suggestion.report;
+  if (aim === 'lead') {
+    if (miss < CLOSE) return 'Its fired oxides come close to the lead-free formula for the firing.';
+    if (miss - best < COULD_BE_NEARER) return 'This is as near to the lead-free formula for the firing as these materials come.';
+    return 'These materials could come nearer to the lead-free formula for the firing: see what would help, below.';
+  }
   if (miss < CLOSE) return 'Its fired oxides come close to the old recipe’s.';
   if (miss - best < COULD_BE_NEARER) {
     return 'This is as near to the old recipe’s fired oxides as these materials come: the unity formula below shows which oxides are off.';

@@ -51,12 +51,16 @@ export interface Swapped {
 export function Swap({
   recipe,
   library,
+  onReplaceLead,
   onUse,
   onSaveNew,
   onClose
 }: {
   recipe: RecipeContent;
   library: MaterialLibrary;
+  /** Opens Replace lead (stage 5), offered beside a material with lead; absent when the recipe has none to
+   * replace. */
+  onReplaceLead?: () => void;
   /** Puts the swapped lines in the editor as unsaved changes; absent when the recipe may not change. */
   onUse?: (lines: RecipeLine[]) => void;
   /** Saves the swapped recipe as a new one; absent when the person may not make recipes. */
@@ -224,6 +228,7 @@ export function Swap({
               to={chosen.get(row.index) ?? ''}
               typing={typing.has(row.index)}
               library={library}
+              onReplaceLead={onReplaceLead}
               onChoose={(to, typed) => {
                 setTyping((now) => {
                   const next = new Set(now);
@@ -427,15 +432,18 @@ function SwapLine({
   to,
   typing,
   library,
+  onReplaceLead,
   onChoose
 }: {
   row: SwapRow;
   to: string;
   typing: boolean;
   library: MaterialLibrary;
+  onReplaceLead?: () => void;
   onChoose: (to: string, typed: boolean) => void;
 }) {
   const material = row.line.material.trim();
+  const lead = !!onReplaceLead && !row.line.addition && !!leadNote([{ material, amount: '1' }], library);
   return (
     <tr>
       <td>
@@ -454,6 +462,11 @@ function SwapLine({
           keep="Keep it"
           onChoose={onChoose}
         />
+        {lead && (
+          <button type="button" className="link swap-lead" onClick={onReplaceLead}>
+            Replace the lead instead…
+          </button>
+        )}
       </td>
     </tr>
   );
@@ -519,12 +532,22 @@ export function InItsPlace({
   );
 }
 
-/** What the core worked out: a suggestion's amounts, or a match's (stage 4), which has no question. */
-type Worked = Pick<Suggestion<SwapRecord>, 'materials' | 'changes' | 'report' | 'cautions'> &
-  Partial<Pick<Suggestion<SwapRecord>, 'unused' | 'stillShort'>>;
+/** What the core worked out: a suggestion's amounts, a match's (stage 4), which has no question, or a
+ * recipe without its lead (stage 5), which says what each material does only when it was rebuilt. */
+type Worked = Pick<Suggestion<SwapRecord>, 'materials' | 'changes' | 'cautions'> & {
+  report: Suggestion<SwapRecord>['report'] | null;
+} & Partial<Pick<Suggestion<SwapRecord>, 'unused' | 'stillShort'>>;
 
-/** A swap worked out, or a recipe matched with what is on hand: how near it comes, the amounts and
- * chemistry before and after, what changed, and what to watch for; and the buttons to use or keep it. */
+/** The words that change with what was worked out. */
+const KINDS = {
+  swap: { section: 'Swapped', column: 'Swapped', use: 'Use the swapped recipe' },
+  match: { section: 'Matched', column: 'Matched', use: 'Use the matched recipe' },
+  lead: { section: 'Lead replaced', column: 'Replaced', use: 'Use the recipe without lead' }
+} as const;
+
+/** A swap worked out, a recipe matched with what is on hand, or one without its lead: how near it comes,
+ * the amounts and chemistry before and after, what changed, and what to watch for; and the buttons to use
+ * or keep it. */
 export function SwapResult({
   recipe,
   library,
@@ -533,7 +556,10 @@ export function SwapResult({
   saved,
   busy,
   kind = 'swap',
+  summary = '',
   watchFirst = [],
+  watchLast = [],
+  fixed = [],
   onLeaveOut,
   onAllowMore,
   onUse,
@@ -545,10 +571,15 @@ export function SwapResult({
   swapped: { setup: Pick<SwapSetup, 'body' | 'swaps'>; lines: RecipeLine[]; suggestion?: Worked };
   saved: boolean;
   busy: boolean;
-  /** A match may leave out any material it uses; a swap, those it brought in. */
-  kind?: 'swap' | 'match';
-  /** Said first under What to watch for. */
+  /** A match may leave out any material it uses; a swap or a replacement, those it brought in. */
+  kind?: keyof typeof KINDS;
+  /** Said first, before how near it comes: what was done. */
+  summary?: string;
+  /** Said first under What to watch for, and last. */
   watchFirst?: string[];
+  watchLast?: string[];
+  /** Materials brought in that the result must keep, which are not offered to leave out. */
+  fixed?: string[];
   /** Works it out again without a material: its record's name, and the words of its line. */
   onLeaveOut: (name: string, line: string) => void;
   onAllowMore: (names: string[]) => void;
@@ -556,6 +587,7 @@ export function SwapResult({
   onSaveNew?: () => void;
 }) {
   const match = kind === 'match';
+  const words = KINDS[kind];
   const { setup, lines, suggestion } = swapped;
   const body = setup.body;
   const before = useMemo(() => analyse(recipe.lines, library, { body, additions }), [recipe.lines, library, body, additions]);
@@ -575,7 +607,10 @@ export function SwapResult({
   const brought = new Set(
     match
       ? lines.filter((l) => nameOf.has(l.material)).map((l) => l.material)
-      : newLines.filter((l) => !setup.swaps.some((s) => sameName(s.to, l.material))).map((l) => l.material)
+      : newLines
+          .filter((l) => !setup.swaps.some((s) => sameName(s.to, l.material)))
+          .filter((l) => !fixed.some((f) => sameName(f, l.material)))
+          .map((l) => l.material)
   );
   const leaded = setup.swaps.filter((s) => leadNote([{ material: s.to, amount: '1' }], library));
   const cautions = suggestion ? cautionsFor(suggestion.cautions, body) : [];
@@ -584,14 +619,21 @@ export function SwapResult({
     ...(body ? [BODY_CAUTION] : []),
     ...leaded.map((s) => `${s.to} still contains lead.`),
     ...cautions.map(cautionWords),
-    ...(match ? ['This matches the fired oxides only: test a small batch first.'] : [])
+    ...(match ? ['This matches the fired oxides only: test a small batch first.'] : []),
+    ...watchLast
   ];
-  const changes = suggestion?.changes.map(recipeWords) ?? [];
+  // A change to the same amount ("Redart 15 → 15", the clay kept in Keep the colour) says nothing.
+  const changes = (suggestion?.changes.map(recipeWords) ?? []).filter((words) => !/ (\S+) → \1$/.test(words));
+  const near = suggestion?.report
+    ? nearWords({ report: suggestion.report }, kind === 'lead' ? 'lead' : 'old')
+    : suggestion
+      ? ''
+      : 'Swapped gram for gram: the formula below shows what moved.';
 
   return (
-    <section aria-label={match ? 'Matched' : 'Swapped'}>
+    <section aria-label={words.section}>
       <p role="status" className="hint">
-        {suggestion ? nearWords(suggestion) : 'Swapped gram for gram: the formula below shows what moved.'}
+        {[summary, near].filter(Boolean).join(' ')}
       </p>
       <div className="table-scroll">
         <table className="compare-table">
@@ -603,7 +645,7 @@ export function SwapResult({
                 Now
               </th>
               <th scope="col" className="num">
-                {match ? 'Matched' : 'Swapped'}
+                {words.column}
               </th>
               {report && <th scope="col">What it does</th>}
             </tr>
@@ -659,7 +701,7 @@ export function SwapResult({
                   Now
                 </th>
                 <th scope="col" className="num">
-                  {match ? 'Matched' : 'Swapped'}
+                  {words.column}
                 </th>
               </tr>
             </thead>
@@ -744,7 +786,7 @@ export function SwapResult({
       <div className="row">
         {onUse && (
           <button type="button" className="primary" disabled={busy} onClick={onUse}>
-            {match ? 'Use the matched recipe' : 'Use the swapped recipe'}
+            {words.use}
           </button>
         )}
         {onSaveNew && (

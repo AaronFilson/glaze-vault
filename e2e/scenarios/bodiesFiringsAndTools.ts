@@ -386,5 +386,33 @@ export const bodiesFiringsAndToolsScenarios: Scenario[] = [
         'expect not "= \\"G-200 EU Feldspar\\"]"'
       );
     }
+  },
+  {
+    name: 'Replace the lead in an old glaze on a lead-free frit sold where the works buys, and save it as a new recipe',
+    async run(app) {
+      await app.run(
+        // Made in the scenario on what needs a look: Lead Bisilicate Frit 80, Grolleg China Clay 20, and no cone.
+        'click "Old majolica"',
+        'expect "Contains lead:"',
+        // One under the note, and one beside Fit, Swap and Match.
+        'click "Replace lead…" #1',
+        'expect "# Replace the lead in Old majolica"',
+        'expect "[select \\"Fired to cone\\" = \\"04\\"]"',
+        'select "Materials sold in" "The UK"',
+        'expect /\\(\\d+% boron, B₂O₃\\) · sold in [^\\n]*the UK/ 10000',
+        'expect not "Finding the frits…"',
+        'click "Replace lead"',
+        'expect "Having no lead does not by itself make a glaze safe with food; that depends on the whole formula and the firing." 30000',
+        'expect "Lead Bisilicate Frit (Potclays 2261) 80 → 0"',
+        'expect "Using or saving it sets the recipe’s cone to 04."',
+        'click "Save as a new recipe"',
+        'expect "[button \\"Saved\\" (disabled)]" 10000',
+        'click "Done"',
+        'click "Old majolica, lead replaced"',
+        'expect "[textbox \\"Cone\\" = \\"04\\"]"',
+        'expect "[textbox \\"Material 2\\""',
+        'expect not "Contains lead:"'
+      );
+    }
   }
 ];

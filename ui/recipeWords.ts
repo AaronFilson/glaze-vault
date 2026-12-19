@@ -106,6 +106,21 @@ const WORDS: Record<string, string> = {
   'pool.added': '{name} {amount}, new',
   'pool.why.rawClay':
     'raw clay shrinks as the glaze dries, and much of it can crack on the pot and crawl in the kiln; calcined kaolin can make up the rest',
+  'lead.why.rawCalcium':
+    'this app’s own guideline for raw whiting and dolomite at low fire, where they barely melt and give off gas',
+  'lead.why.lowExpansion': 'low-expansion frits are craze cures, used at about 5 to 10%',
+  'lead.why.boronFrit': 'a calcium borate frit is a boron top-up, not a base',
+  'lead.why.zinc': 'raw zinc oxide’s melting power drops quickly above about 5%, and it can crawl',
+  'lead.baseDoingLittle':
+    'The match uses only {percent}% of {base}: at this firing the other materials do most of the melting, so the choice of base frit matters little here.',
+  'lead.antimony':
+    'Antimony gives Naples yellow only with lead: without it the yellow will not form. Use a commercial yellow stain rated for your cone.',
+  'lead.chrome':
+    'Red, orange or yellow from chrome comes from lead; without it chrome turns green. Use a stain rated for your cone for those colours.',
+  'lead.copper': 'Copper turns bluer, toward turquoise, without lead.',
+  'lead.manganese': 'Manganese turns plum or violet rather than brown.',
+  'lead.iron': 'An iron honey glaze is less warm without lead, and can turn olive.',
+  'no-frit': 'That lead-free frit is not among the materials offered: choose another.',
   'shelf.empty': 'There are no materials on hand to match with.',
   'solve.noFlux': 'The target needs at least one flux, such as CaO, K₂O or Na₂O.',
   'solve.noFlux.offered':

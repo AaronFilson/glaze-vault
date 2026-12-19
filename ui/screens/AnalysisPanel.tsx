@@ -18,6 +18,7 @@ export function AnalysisPanel({
   makeup = null,
   bodyClass,
   notes = null,
+  onReplaceLead,
   paper = false
 }: {
   analysis: Analysis;
@@ -25,6 +26,8 @@ export function AnalysisPanel({
   makeup?: BodyMakeup | null;
   bodyClass?: BodyClass;
   notes?: Pick<RecipeNotes, 'lead' | 'barium' | 'cone'> | null;
+  /** Opens Replace lead, offered under the note that the recipe contains lead (ADR 41). */
+  onReplaceLead?: () => void;
   /** On the printed recipe: the formula as chosen, without the choices. */
   paper?: boolean;
 }) {
@@ -46,7 +49,9 @@ export function AnalysisPanel({
       ) : (
         result.umf && <UnityFormula umf={result.umf} apart={!!apart} paper={paper} />
       )}
-      {notes && <FormulaNotes notes={notes} body={body} paper={paper} />}
+      {notes && (
+        <FormulaNotes notes={notes} body={body} paper={paper} onReplaceLead={paper ? undefined : onReplaceLead} />
+      )}
       <dl className="facts">
         {result.siAlRatio !== null && (
           <>
@@ -116,11 +121,13 @@ type Calculated = Extract<Analysis, { result: object }>;
 function FormulaNotes({
   notes,
   body,
-  paper
+  paper,
+  onReplaceLead
 }: {
   notes: Pick<RecipeNotes, 'lead' | 'barium' | 'cone'>;
   body: boolean;
   paper: boolean;
+  onReplaceLead?: () => void;
 }) {
   const { lead, barium, cone } = notes;
   if (!lead && !barium && !cone) return null;
@@ -135,6 +142,12 @@ function FormulaNotes({
           leach test of the fired piece can tell whether {it} does; a calculation cannot. Use it only where it never
           touches food or drink, or replace the lead.
         </p>
+      )}
+      {lead && onReplaceLead && (
+        <button type="button" className="lead-button" onClick={onReplaceLead}>
+          <Icon name="shield" size={14} />
+          Replace lead…
+        </button>
       )}
       {barium && (
         <p className="caution-note">
