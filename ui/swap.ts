@@ -154,7 +154,7 @@ export function problemWords(problem: SwapProblem): string {
 /** Below this the suggestion's oxides come close to the old recipe's (Glazecalc's CLOSE). */
 const CLOSE = 1;
 /** More than this above the best the materials could do, and it could come nearer (COULD_BE_NEARER). */
-const COULD_BE_NEARER = 0.5;
+export const COULD_BE_NEARER = 0.5;
 
 /** How near a suggestion or a match comes to the old recipe, as Glazecalc says it; or a recipe rebuilt
  * without lead (`aim` 'lead') to the lead-free formula for its firing, which the page does not show. */

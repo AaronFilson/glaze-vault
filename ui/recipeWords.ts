@@ -122,7 +122,11 @@ const WORDS: Record<string, string> = {
   'lead.iron': 'An iron honey glaze is less warm without lead, and can turn olive.',
   'no-frit': 'That lead-free frit is not among the materials offered: choose another.',
   'shelf.empty': 'There are no materials on hand to match with.',
-  'solve.noFlux': 'The target needs at least one flux, such as CaO, K₂O or Na₂O.',
+  'solve.unknownOxide': '{oxide} is not an oxide Glaze Vault knows.',
+  'solve.together': 'Give potash (K₂O) and soda (Na₂O) apart, not together as KNaO.',
+  'solve.badAmount': 'The amount of {oxide} is not a number of 0 or more.',
+  'solve.noMaterials': 'Add at least one material to make the recipe from.',
+  'solve.noFlux': 'The formula needs at least one flux, such as CaO, K₂O or Na₂O.',
   'solve.noFlux.offered':
     'None of these materials has a flux, such as CaO, K₂O or Na₂O, so no glaze can be made of them.',
   'solve.noFlux.recipe': 'The recipe has no flux, such as CaO, K₂O or Na₂O, so it has no unity formula to match.',
@@ -135,6 +139,7 @@ export function recipeWords(message: { code: string; params?: RecipeMessage['par
   let key = message.code;
   if (key === 'solve.noFlux' && (params.of === 'offered' || params.of === 'recipe')) key += `.${String(params.of)}`;
   if (key === 'checks.manyMaterials') params.materials = Number(params.count) === 1 ? 'material' : 'materials';
+  if (key === 'solve.badAmount' && typeof params.oxide === 'string') params.oxide = oxideLabel(params.oxide);
   const template = WORDS[key];
   if (template === undefined) return message.code;
   return template.replace(/\{(\w+)\}/g, (_, name: string) => String(params[name] ?? ''));

@@ -181,8 +181,8 @@ describe('a body', () => {
 });
 
 describe('the core’s recipe messages in English', () => {
-  it('has words for every caution and change the swaps and Replace lead can give', () => {
-    const missing = CODES.filter((code) => /^(checks|pool|lead)\./.test(code) && !hasWords(code));
+  it('has words for every caution, change and refusal the swaps, Replace lead and Solve can give', () => {
+    const missing = CODES.filter((code) => /^(checks|pool|lead|shelf|solve)\./.test(code) && !hasWords(code));
     expect(missing).toEqual([]);
   });
 

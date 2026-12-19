@@ -3,7 +3,8 @@
 // core swaps what its lookup (`find`) reports as replaced: here, each line the person chose to swap,
 // by the material they chose, so the catalog's substitutes, a person's own materials and a new lot all
 // work through the core unchanged. And a recipe made again from the materials on hand (stage 4,
-// match.ts), and without its lead on a lead-free frit (stage 5, lead.ts). Plain data in and out, as it
+// match.ts), without its lead on a lead-free frit (stage 5, lead.ts), and a new one from a formula
+// (stage 6, solve.ts). Plain data in and out, as it
 // runs in the worker Choose uses (chooseWorker.ts), which does not load the catalog: the page puts
 // problems in words (swap.ts).
 import {
@@ -12,6 +13,7 @@ import {
   modernMaterials,
   planSuggestion,
   replaceLead,
+  solveTarget,
   suggestAmounts,
   type AdditiveRecord,
   type BaseChoice,
@@ -21,6 +23,8 @@ import {
   type Plan,
   type Replacement,
   type ShelfMatch,
+  type Solved,
+  type SolveTarget,
   type Suggestion
 } from '@glazecalc/core/recipe';
 import { HOST, worded } from './chemistryHost';
@@ -87,13 +91,24 @@ export interface LeadAnswers {
   uncapped: string[];
 }
 
+/** A recipe to make from a formula (stage 6, solve.ts). */
+export interface SolveJob {
+  /** The unity formula or oxide analysis as typed: the core reads it and says what is wrong with it. */
+  target: SolveTarget;
+  /** The materials it may use, and whether it must. */
+  offered: { material: SwapRecord; must: boolean }[];
+  /** The firing, for the cautions; none when it is not said. */
+  celsius?: number;
+}
+
 export type SwapStep =
   | { step: 'gram'; job: SwapJob }
   | { step: 'plan'; job: SwapJob }
   | { step: 'suggest'; job: SwapJob; answers: SwapAnswers }
   | { step: 'match'; job: MatchJob; uncapped: string[] }
   | { step: 'bases'; job: LeadJob; mode: LeadMode }
-  | { step: 'lead'; job: LeadJob; answers: LeadAnswers };
+  | { step: 'lead'; job: LeadJob; answers: LeadAnswers }
+  | { step: 'solve'; job: SolveJob; avoid: string[]; uncapped: string[] };
 
 /** Why it could not go on: a code of the core's recipe tools and its values, or the chemistry's words. */
 export type SwapProblem = { code: string; params?: MessageParams } | { words: string };
@@ -105,6 +120,7 @@ export type SwapOutcome =
   | { match: ShelfMatch<SwapRecord> }
   | { bases: BaseChoice[] }
   | { replacement: Replacement<SwapRecord> }
+  | { solved: Solved<SwapRecord> }
   | { problem: SwapProblem };
 
 /** Problems the core's lead tools raise as a plain error with a code, not a RecipeError. */
@@ -149,10 +165,22 @@ function idsIn(known: SwapRecord[], names: string[]): unknown[] {
  * as the person chose it: the materials offered for a short oxide have none (fitPool). Or the recipe
  * made again from the materials on hand ('match'), the raw clays named in `uncapped` not held back. Or,
  * to replace its lead, the lead-free frits to build on, best first ('bases'), and the recipe rebuilt or
- * its colour carried onto one of them ('lead').
+ * its colour carried onto one of them ('lead'). Or a recipe from a formula, from the materials offered,
+ * those named in `avoid` left out ('solve').
  */
 export function runSwap(work: SwapStep): SwapOutcome {
   try {
+    if (work.step === 'solve') {
+      const { target, offered, celsius } = work.job;
+      const known = offered.map((tried) => tried.material);
+      return {
+        solved: solveTarget(HOST, target, offered, {
+          avoid: idsIn(known, work.avoid),
+          uncapped: idsIn(known, work.uncapped),
+          ...(celsius === undefined ? {} : { celsius })
+        })
+      };
+    }
     if (work.step === 'bases' || work.step === 'lead') {
       const { lines, additives, standard, region, celsius } = work.job;
       if (work.step === 'bases') {

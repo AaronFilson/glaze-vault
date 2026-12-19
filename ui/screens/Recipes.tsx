@@ -53,6 +53,7 @@ import { Compare, type Side } from './Compare';
 import { ConfirmNotice } from './Deleted';
 import { FiringLog, type FiringEditing } from './FiringLog';
 import { Fit } from './Fit';
+import { FromFormula } from './FromFormula';
 import { Import } from './Import';
 import { LimitSets, LimitsPanel, limitSets, savedLimitChoice } from './Limits';
 import { EMPTY_MATERIAL, Materials, sameMaterial } from './Materials';
@@ -112,6 +113,7 @@ const NOTHING_TO_PRINT: ReadonlySet<ShellView> = new Set([
   'swapAcross',
   'match',
   'lead',
+  'formula',
   'mixes'
 ]);
 
@@ -1045,6 +1047,36 @@ export function Recipes({
           }
           onClose={() => setView('recipes')}
         />
+      ) : view === 'formula' ? (
+        <FromFormula
+          library={library}
+          lists={onHandLists}
+          collection={newIn('recipe')}
+          access={access}
+          names={names}
+          onOpen={
+            mayCreate
+              ? (content) =>
+                  leave('recipe', () => {
+                    recipe.open(null);
+                    recipe.edit(content);
+                    setMakingSheet(false);
+                    setError('');
+                    setKept((k) => ({ ...k, recipe: false }));
+                    setView('recipes');
+                  })
+              : undefined
+          }
+          onSaveNew={
+            mayCreate
+              ? async (content) => {
+                  const saved = await api.saveRecipe(null, content, newCollection);
+                  setRecipes((list) => [saved, ...list]);
+                }
+              : undefined
+          }
+          onClose={() => setView('recipes')}
+        />
       ) : view === 'lead' ? (
         <ReplaceLead
           recipe={shownRecipe}
@@ -1251,6 +1283,7 @@ export function Recipes({
           onSwap={analysis?.result ? () => setView('swap') : undefined}
           onSwapAcross={chemistry ? openSwapAcross : undefined}
           onReplaceLead={leadToReplace ? () => setView('lead') : undefined}
+          onFromFormula={mayCreate ? () => setView('formula') : undefined}
           limits={
             <>
               <CostLine lines={shownRecipe.lines} list={prices} />
