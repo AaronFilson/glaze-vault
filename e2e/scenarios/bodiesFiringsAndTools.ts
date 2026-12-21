@@ -414,5 +414,35 @@ export const bodiesFiringsAndToolsScenarios: Scenario[] = [
         'expect not "Contains lead:"'
       );
     }
+  },
+  {
+    name: 'Make a new recipe from a unity formula pasted from a paper, from every material sold in the US, and save it',
+    async run(app) {
+      await app.run(
+        'click "From a formula…"',
+        'expect "# New recipe from a formula"',
+        'type "Paste from another app" "K2O 0.20  Na2O 0.10  CaO 0.60  MgO 0.10  Al2O3 0.40  SiO2 3.20"',
+        'click "Fill in from the pasted text"',
+        'expect "Filled in 6 oxides."',
+        'expect "[textbox \\"Calcium (CaO)\\" = \\"0.6\\"]"',
+        'expect "The fluxes add up to 1.00."',
+        'select "Fired to cone" "6"',
+        'check /^Every material/',
+        'select "Materials sold in" "The US"',
+        'expect /It chooses among \\d+ materials sold there/',
+        'click "Make the recipe"',
+        'expect "This matches the fired oxides only: test a small batch first." 30000',
+        'expect /(Close|Fair): /',
+        'expect "KNaO (potash and soda together)"',
+        'type "Name" "Paper satin"',
+        'click "Save as a new recipe"',
+        'expect "[button \\"Saved\\" (disabled)]" 10000',
+        'click "Done"',
+        'click "Paper satin"',
+        'expect "[textbox \\"Cone\\" = \\"6\\"]"',
+        'expect "Made from the unity formula Na₂O 0.100 · K₂O 0.200 · MgO 0.100 · CaO 0.600 · Al₂O₃ 0.400 · SiO₂ 3.200."',
+        'expect "[textbox \\"Material 2\\""'
+      );
+    }
   }
 ];

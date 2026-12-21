@@ -2381,6 +2381,50 @@ ul.lead-tries .link {
   margin-top: 0.3rem;
 }
 
+/* A new recipe from a formula (ADR 41, stage 6): the fields in a unity formula's three columns, as many to a
+   row as fit, two on a phone, as Glazecalc's Solve has them. */
+.formula-columns {
+  display: grid;
+  gap: 0.75rem;
+  margin: 0.5rem 0;
+}
+
+fieldset.formula-column legend {
+  font-weight: 600;
+}
+
+.details.formula-fields {
+  grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr));
+  margin-top: 0.35rem;
+}
+
+.formula-paste {
+  margin: 0.75rem 0;
+}
+
+.formula-paste > label {
+  display: block;
+  font-weight: 600;
+  margin-bottom: 0.25rem;
+}
+
+.formula-paste textarea {
+  font-family: var(--font-mono);
+}
+
+.formula-paste .row {
+  margin: 0.5rem 0;
+}
+
+.formula-paste [role='status']:empty {
+  display: none;
+}
+
+table.compare-table tr[data-verdict='off'] td:last-child,
+table.compare-table tr[data-verdict='far'] td:last-child {
+  font-weight: 600;
+}
+
 fieldset.shortfall legend {
   margin-bottom: 0.35rem;
 }
@@ -3648,6 +3692,21 @@ ul.roles {
   table.match-lines {
     display: table;
     width: 100%;
+  }
+  /* How near a recipe from a formula comes: five short columns, which fit a phone as they are. */
+  table.formula-near {
+    display: table;
+    width: 100%;
+    font-size: 0.9rem;
+  }
+  table.formula-near th,
+  table.formula-near td {
+    padding: 0.35rem 0.3rem;
+  }
+  table.formula-near th:first-child,
+  table.formula-near td:first-child {
+    position: static;
+    padding-left: 0.5rem;
   }
   table.match-lines th:nth-child(2),
   table.match-lines td:nth-child(2) {

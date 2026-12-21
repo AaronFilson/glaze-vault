@@ -84,6 +84,7 @@ export function RecipeEditor({
   onSwap,
   onSwapAcross,
   onReplaceLead,
+  onFromFormula,
   withoutChemistry = false
 }: {
   recipes: RecipeHead[];
@@ -132,6 +133,8 @@ export function RecipeEditor({
   onSwapAcross?: (material: string) => void;
   /** Opens Replace lead, from the note that the recipe contains lead; absent when it has none to replace. */
   onReplaceLead?: () => void;
+  /** Opens New recipe from a formula (ADR 41), for whoever may make recipes. */
+  onFromFormula?: () => void;
   /** This person reads the recipe's collection without its chemistry: no lines, notes or
    * unity formula to show. */
   withoutChemistry?: boolean;
@@ -190,6 +193,12 @@ export function RecipeEditor({
           <button type="button" className="primary" onClick={() => onOpen(null)}>
             <Icon name="plus" />
             New recipe
+          </button>
+        )}
+        {canCreate && onFromFormula && (
+          <button type="button" className="from-formula" onClick={onFromFormula}>
+            <Icon name="target" />
+            From a formula…
           </button>
         )}
         {recipes.length > 1 && (

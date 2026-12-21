@@ -34,12 +34,25 @@ export function matchRows(
   library: MaterialLibrary,
   chosen: ReadonlyMap<string, Use> = new Map()
 ): MatchRow[] {
-  const recipeLead = !!leadNote(content.lines, library);
+  return rowsFor(materials, !!leadNote(content.lines, library), library, chosen);
+}
+
+/**
+ * Each material with how a match or a recipe from a formula (solve.ts) uses it: as chosen before, or to
+ * start with, may use, except one with lead when lead is not wanted, which starts left out. One Glaze Vault
+ * does not know, or that adds nothing once fired, cannot be used.
+ */
+export function rowsFor(
+  materials: string[],
+  leadWanted: boolean,
+  library: MaterialLibrary,
+  chosen: ReadonlyMap<string, Use> = new Map()
+): MatchRow[] {
   return materials.map((name) => {
     const unusable = unusableWhy(library, name);
     const lead = !unusable && !!leadNote([{ material: name, amount: '1' }], library);
     const was = [...chosen].find(([n]) => sameName(n, name))?.[1];
-    const use: Use = unusable ? 'out' : (was ?? (lead && !recipeLead ? 'out' : 'may'));
+    const use: Use = unusable ? 'out' : (was ?? (lead && !leadWanted ? 'out' : 'may'));
     return { name, use, lead, unusable };
   });
 }

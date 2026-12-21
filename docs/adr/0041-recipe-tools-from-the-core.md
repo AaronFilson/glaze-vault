@@ -5,7 +5,7 @@ Aaron answered the plan's questions on 2026-12-16, and those stage 1 raised the 
 [ADR 15](0015-chemistry-tools.md), [ADR 12](0012-teams-on-one-computer.md) and
 [ADR 4](0004-roles-and-collections.md). Stage 1, what needs a look, stage 2, swapping in one recipe,
 and stage 3, swapping across the vault, built 2026-12-16; stage 4, matching with what is on hand,
-2026-12-17; stage 5, replacing lead, 2026-12-18.
+2026-12-17; stage 5, replacing lead, 2026-12-18; stage 6, a recipe from a formula, 2026-12-19.
 
 ## Context
 
@@ -62,8 +62,8 @@ wrong cone. Glazecalc answers them for one recipe on a page.
 - **No region setting.** Every substitute and lead-free frit offered is labelled with where the
   catalog says it is sold, and the person chooses; the core is called with no region, so it
   offers every region's. The person's own materials are offered before the catalog's. Replacing
-  lead asks instead, each time (below), as its rebuild brings in materials the person does not
-  pick one by one.
+  lead, and a recipe from every material, ask instead, each time (below), as they bring in
+  materials the person does not pick one by one.
 - **Lead is suggested only in place of raw lead.** Suggestions and shortfall choices never bring
   in a material with lead, as Fit and Choose never do, except that a raw lead material (Litharge,
   Red Lead, White Lead) is offered the lead frit its record names, which is far safer to weigh
@@ -157,6 +157,31 @@ wrong cone. Glazecalc answers them for one recipe on a page.
   to the core as its region for that rebuild and its frits, and kept nowhere: no setting, and not
   in the vault. Anywhere is the start; when it brings in materials no one market sells, the result
   says where each is sold and how to keep to one.
+- **A recipe from a formula** (stage 6) is **From a formula…** below **New recipe** in the recipe
+  list, as Glazecalc's Solve for a target (its ADR 26), on the core's `solveTarget` in the worker.
+  The formula is a unity formula (scaled to fluxes of 1, which it says) or an oxide analysis, typed
+  in fields grouped as a unity formula's columns, with a field for any other oxide, or pasted from
+  another app and read by the catalog's `parseTarget`; potash and soda together are refused in
+  Glazecalc's words, as are an oxide it does not know, an amount that is not a number and a formula
+  with no flux. A cone, or none, is for the cautions and becomes the recipe's. The result is in
+  percent: what each material does, how near each oxide comes (Glazecalc's closeness, **Close**,
+  **Off** or **Far**, with KNaO), what could stand in or bring it closer, and the cautions, with
+  **Leave out**, **Use it** and **Allow more** working it out again. It is a glaze only: the clay
+  hold and the cautions are a glaze's. It opens in the editor as a new recipe not saved yet, where a
+  team's collection is chosen, or is saved as one, named as the person names it.
+- **What a recipe from a formula is made from** (Aaron, 2026-12-19): the materials on hand, or every
+  material. On hand is the collection's On hand list (in a team, the list of the collection chosen),
+  each **May use**, **Must use** or left out, one with lead left out to start unless the formula has
+  lead; materials added are for that recipe only, and the list is not changed. Every material is
+  what Fit may choose from that the core would suggest (`suggestable`: still made, sold where asked,
+  no lead, nothing soluble, no fluorine source, no formula-only mineral), the person's own first, with
+  **Materials sold in** asked each time as for lead's rebuild, since with no market a test formula
+  came back with a UK-only frit, a US frit and pearl ash; any material can still be added. With no
+  On hand list it starts from every material.
+- **Its notes name the formula** (Aaron, 2026-12-19), as Glazecalc's do: *Made from the unity
+  formula K₂O 0.200 · CaO 0.700 · …*, how near it came, and that it matches the fired oxides only.
+  A swap writes nothing in the notes, as its revision history is its record, but a recipe made from
+  a formula has no earlier revision, so nothing else would keep the formula.
 - **Batch sheets say when their recipe has moved on** (adds to ADR 12, where the recipe already
   said so): a sheet made from an older revision says which, and which the recipe is at now, to
   those who may change sheets, in the sheets list and on the sheet. A swap never changes a sheet.
@@ -189,7 +214,11 @@ wrong cone. Glazecalc answers them for one recipe on a page.
   with what to expect. The result will not match lead's gloss or colour, and having no lead does not
   make a glaze safe with food; both are said every time.
 - Replacing lead asks where the materials are bought every time it is opened; a works that always
-  buys in one country chooses it each time, the price of having no setting.
+  buys in one country chooses it each time, the price of having no setting. So does a recipe from
+  every material.
+- A formula from a paper or another app becomes a recipe in a sitting, from what is on the shelf or
+  what can be bought, saying how near it comes. A formula says nothing of which materials a potter
+  would choose: the fewest that come near are chosen, and another set may suit as well.
 - An On hand list says which materials, not how much: a match can call for more of one than the
   shelf holds.
 - A build from before stage 4 cannot sync with a vault that has an On hand list or a role that
