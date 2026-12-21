@@ -26,6 +26,7 @@ import {
   type SwapSetup
 } from '../swap';
 import type { SwapRecord } from '../swapRun';
+import { StartedAgain, useHeadingFocus, useStaleOn } from './ToolView';
 
 /** The select's value for a material typed in, rather than one the catalog names: no material's name. */
 const ANOTHER = '(another material)';
@@ -54,7 +55,8 @@ export function Swap({
   onReplaceLead,
   onUse,
   onSaveNew,
-  onClose
+  onClose,
+  restarted = false
 }: {
   recipe: RecipeContent;
   library: MaterialLibrary;
@@ -66,7 +68,10 @@ export function Swap({
   /** Saves the swapped recipe as a new one; absent when the person may not make recipes. */
   onSaveNew?: (content: RecipeContent) => Promise<void>;
   onClose: () => void;
+  /** It started again with a newer revision of its recipe, which a sync brought (Recipes.tsx). */
+  restarted?: boolean;
 }) {
+  const heading = useHeadingFocus();
   const rows = useMemo(() => swapRows(recipe, library), [recipe, library]);
   const [chosen, setChosen] = useState<Map<number, string>>(() => firstSwaps(rows));
   /** Lines whose material is to be swapped for one typed in. */
@@ -101,6 +106,8 @@ export function Swap({
     setProblem('');
     setSaved(false);
   };
+  // A material changed elsewhere, or its analysis, drops what was worked out from the old.
+  useStaleOn([library], stale);
   const pick = (index: number, to: string) => {
     setChosen(new Map(chosen).set(index, to));
     stale();
@@ -198,11 +205,12 @@ export function Swap({
   return (
     <main className="settings compare swap no-print">
       <div className="row">
-        <h1>Swap materials in {recipe.name || 'Untitled'}</h1>
+        <h1 ref={heading} tabIndex={-1}>Swap materials in {recipe.name || 'Untitled'}</h1>
         <button type="button" className="end" onClick={onClose}>
           Done
         </button>
       </div>
+      {restarted && <StartedAgain />}
       <p className="hint">
         For a material no longer made or hard to get, what is used in its place now; or any material for any other, such
         as a new lot for the old. <strong>Suggest amounts</strong> then works out amounts that bring the recipe’s fired
@@ -313,7 +321,14 @@ export function Swap({
               group={`swap-short-${short.oxide}`}
               chosen={question.chosen[short.oxide]}
               tryAbove
-              onChoose={(name) => setQuestion({ ...question, chosen: { ...question.chosen, [short.oxide]: name } })}
+              onChoose={(name) => {
+                // Another answer drops what the last ones worked out.
+                runs.current += 1;
+                setBusy(false);
+                setSwapped(null);
+                setSaved(false);
+                setQuestion({ ...question, chosen: { ...question.chosen, [short.oxide]: name } });
+              }}
             />
           ))}
           <div className="row">
@@ -374,6 +389,7 @@ export function ShortfallQuestion({
   group,
   chosen,
   tryAbove = false,
+  disabled = false,
   onChoose
 }: {
   short: Plan['shortfalls'][number];
@@ -384,10 +400,12 @@ export function ShortfallQuestion({
   chosen: string | undefined;
   /** Whether a material to try can be added above, for when none is offered. */
   tryAbove?: boolean;
+  /** While the answers are being worked out. */
+  disabled?: boolean;
   onChoose: (name: string) => void;
 }) {
   return (
-    <fieldset className="plain shortfall">
+    <fieldset className="plain shortfall" disabled={disabled}>
       <legend>
         {listOf(short.from.map(String))} gave {oxideWords(short.oxide)}: {short.was.toFixed(3)} in the unity formula.
         With {listOf(short.instead.map(String))} it comes to {short.now.toFixed(3)}. Bring it back with:
@@ -560,6 +578,7 @@ export function SwapResult({
   watchFirst = [],
   watchLast = [],
   fixed = [],
+  canTry = true,
   onLeaveOut,
   onAllowMore,
   onUse,
@@ -580,6 +599,8 @@ export function SwapResult({
   watchLast?: string[];
   /** Materials brought in that the result must keep, which are not offered to leave out. */
   fixed?: string[];
+  /** Whether a material to try can be added above, as it can for one recipe but not across the vault. */
+  canTry?: boolean;
   /** Works it out again without a material: its record's name, and the words of its line. */
   onLeaveOut: (name: string, line: string) => void;
   onAllowMore: (names: string[]) => void;
@@ -735,8 +756,12 @@ export function SwapResult({
       )}
       {report && report.unreachable.length > 0 && (
         <p className="hint">
-          Nothing {match ? 'on hand' : 'on offer'} has {listOf(report.unreachable.map(oxideWords))}. Add a material with it
-          {match ? '' : ' to try'}, above, to bring it back.
+          Nothing {match ? 'on hand' : 'on offer'} has {listOf(report.unreachable.map(oxideWords))}.
+          {match
+            ? ' Add a material with it, above, to bring it back.'
+            : canTry
+              ? ' Add a material with it to try, above, to bring it back.'
+              : ''}
         </p>
       )}
       {report?.capped.map((cap) => {

@@ -42,6 +42,17 @@ describe('On hand lists', () => {
     expect(withoutMaterial(list, 'Silica').materials).toEqual(['EPK Kaolin', 'Whiting']);
   });
 
+  it('knows a material by any name it has: on the list once, and one row in a match', () => {
+    const list = withMaterials(EMPTY_ON_HAND, ['Quartz', 'Silica', 'Whiting'], STANDARD_LIBRARY);
+    expect(list.materials).toEqual(['Quartz', 'Whiting']);
+    expect(onHand(list, 'Silica', STANDARD_LIBRARY)).toBe(true);
+    expect(onHand(list, 'Silica')).toBe(false);
+    // A list that has it twice, from before: one row, by the first name, and taken off by either.
+    const twice = { materials: ['Quartz', 'Silica', 'Whiting'] };
+    expect(matchRows(twice.materials, TENMOKU, STANDARD_LIBRARY).map((row) => row.name)).toEqual(['Quartz', 'Whiting']);
+    expect(withoutMaterial(twice, 'Quartz', STANDARD_LIBRARY).materials).toEqual(['Whiting']);
+  });
+
   it('says why a material on a list cannot be matched with', () => {
     expect(unusableWhy(STANDARD_LIBRARY, 'Unobtainium')).toBe('not a material Glaze Vault knows');
     expect(unusableWhy(STANDARD_LIBRARY, 'CMC Gum')).toBe('adds nothing once fired');
@@ -98,6 +109,18 @@ describe('matching with what is on hand', () => {
     expect(changes).toContain('Custer Spar 40 → 0');
     expect(changes).toContain('Grolleg China Clay 12 → 0');
     expect(changes.some((change) => /^Minspar 200 [\d.]+, new$/.test(change))).toBe(true);
+  });
+
+  it('matches a material on two lines of the recipe as one, at both amounts', () => {
+    const twice = {
+      ...TENMOKU,
+      lines: [{ material: 'Silica', amount: '20' }, { material: 'Quartz', amount: '10' }, ...TENMOKU.lines.slice(0, 1)]
+    };
+    const setup = setUp(matchRows(['Silica', 'Custer Spar'], twice, STANDARD_LIBRARY), twice);
+    expect(setup.job.lines.map((line) => [line.line, line.amount])).toEqual([
+      ['Silica', '30'],
+      ['Custer', '40']
+    ]);
   });
 
   it('keeps the recipe’s words for a material it has under another name, and keeps one it must use', () => {

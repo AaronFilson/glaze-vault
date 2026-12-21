@@ -23,7 +23,9 @@ import { isBody } from '../body';
 import {
   analyse,
   materialLibrary,
+  normalize,
   sameName,
+  standardNamed,
   type MaterialContent,
   type RecipeContent,
   type RecipeLine
@@ -38,7 +40,7 @@ import { priceListFor, type PricesContent } from '../prices';
 import type { OnHandContent } from '../onHand';
 import { printOut } from '../printing';
 import { lookReasons, notesOf, recipeNotes, sheetHazards } from '../recipeNotes';
-import { lastFirings, sameLines, type LastFiring } from '../unfired';
+import { lastFirings, materialKeyOf, sameLines, type LastFiring } from '../unfired';
 import { byCollection, canEdit, defaultCollection, editableCollections, may, onlyWeighs } from '../team';
 import { Icon } from '../Icon';
 import { DRAFT_DELAY_MS, followed, useDraftSync } from '../useDraftSync';
@@ -61,7 +63,7 @@ import { MixLog, type MixEditing } from './MixLog';
 import { OfflineNotice } from './OfflineNotice';
 import { CostLine, PriceLists } from './Prices';
 import { PrintView, type PrintJob } from './PrintView';
-import { EMPTY_RECIPE, RecipeEditor, sameRecipe } from './RecipeEditor';
+import { EMPTY_RECIPE, NO_FILTER, RecipeEditor, sameRecipe } from './RecipeEditor';
 import {
   MaterialMoveSection,
   RecipeBatchSheetSection,
@@ -117,6 +119,9 @@ const NOTHING_TO_PRINT: ReadonlySet<ShellView> = new Set([
   'mixes'
 ]);
 
+/** The tools that work on the recipe shown, started again when a newer revision of it comes. */
+const ONE_RECIPE_TOOLS: ReadonlySet<ShellView> = new Set(['fit', 'swap', 'match', 'lead']);
+
 /** The open vault: the recipe list and editor, materials, settings, printing, and the notices
  * above them. */
 export function Recipes({
@@ -154,6 +159,9 @@ export function Recipes({
     setSwapAcross({ from, back: view });
     setView('swapAcross');
   };
+  /** The tab marked for the view: swapping across the vault is that of where it was opened from. */
+  const tabView = view === 'swapAcross' ? swapAcross.back : view;
+
   const [panes, setPanes] = useState<Panes>(() => {
     const { list, chemistry } = loadAppearance();
     return { list, chemistry };
@@ -182,8 +190,12 @@ export function Recipes({
   const [limitChoice, setLimitChoice] = useState(savedLimitChoice);
   const [priceLists, setPriceLists] = useState<Revision<PricesContent>[]>([]);
   const [onHandLists, setOnHandLists] = useState<Revision<OnHandContent>[]>([]);
-  const keepOnHand = (saved: Revision<OnHandContent>) =>
-    setOnHandLists((lists) => [saved, ...lists.filter((l) => l.recordId !== saved.recordId)]);
+  /** A list saved, and the others of its collection taken into it and deleted. */
+  const keepOnHand = (saved: Revision<OnHandContent>, gone: string[] = []) =>
+    setOnHandLists((lists) => [
+      saved,
+      ...lists.filter((l) => l.recordId !== saved.recordId && !gone.includes(l.recordId))
+    ]);
   const [sheets, setSheets] = useState<BatchSheet[]>([]);
   const [sheet, setSheet] = useState<BatchSheet | null>(null);
   const [makingSheet, setMakingSheet] = useState(false);
@@ -197,6 +209,11 @@ export function Recipes({
   const [access, setAccess] = useState<Access | null>(null);
   const [names, setNames] = useState<Record<string, string>>({});
   const [newCollection, setNewCollection] = useState<string | null>(null);
+  const team = !!access?.team;
+  /** Where a new record of a kind goes: the collection chosen, where this person may make one, else their
+   * first where they may. */
+  const newIn = (kind: Kind) =>
+    !team || canEdit(access, newCollection, kind) ? newCollection : defaultCollection(access, kind);
   const [reminderHidden, setReminderHidden] = useState(false);
   const [updateHidden, setUpdateHidden] = useState(false);
   const [installing, setInstalling] = useState(false);
@@ -338,10 +355,25 @@ export function Recipes({
   useOpened('firing', firing?.current?.recordId);
   useOpened('mix', mix?.current?.recordId);
 
-  const library = useMemo(() => materialLibrary(materials.map((m) => m.content)), [materials]);
+  // By the revisions, so a sync that brings no change to a material leaves the library, and what was
+  // worked out from it, as it was.
+  const materialsKey = materials.map((m) => m.revisionId).join(' ');
+  const library = useMemo(() => materialLibrary(materials.map((m) => m.content)), [materialsKey]);
   const shownRecipe = recipe.viewing?.content ?? recipe.draft;
+  // The list's search and Needs a look filter, kept while a tool's view is open.
+  const [listFilter, setListFilter] = useState(NO_FILTER);
+  // The tools for the recipe shown start again when a sync brings a newer revision of it, rather than
+  // leave what was worked out from the old one to use or save over the new (ADR 41), and say so.
+  const toolOn = (recipe.viewing ?? recipe.current)?.revisionId ?? 'new';
+  const [toolRestarted, setToolRestarted] = useState(false);
+  const toolWas = useRef({ on: toolOn, view });
+  useEffect(() => {
+    const was = toolWas.current;
+    setToolRestarted(was.view === view && ONE_RECIPE_TOOLS.has(view) && (was.on !== toolOn || toolRestarted));
+    toolWas.current = { on: toolOn, view };
+  }, [toolOn, view]);
   const prices =
-    priceListFor(priceLists, (recipe.viewing ?? recipe.current)?.collectionId ?? newCollection)?.content ?? null;
+    priceListFor(priceLists, (recipe.viewing ?? recipe.current)?.collectionId ?? newIn('recipe'))?.content ?? null;
   // Additions counted in the formula or kept apart: the person's choice on this computer (ADR 40).
   const { additions } = useFormulaView();
   const analysis = useMemo(
@@ -360,16 +392,24 @@ export function Recipes({
   // that revision's lines, read from the recipe's history once and kept, as a revision never changes.
   const fired = useMemo(() => lastFirings(firings), [firings]);
   const [firedLines, setFiredLines] = useState<ReadonlyMap<string, RecipeLine[] | null>>(() => new Map());
+  /** The revisions being read, so a change to the list meanwhile does not read them twice. */
+  const reading = useRef(new Set<string>());
   useEffect(() => {
     const wanted = recipes.flatMap((r) => {
       const last = fired.get(r.recordId);
       const key = last && `${r.recordId}@${last.number}`;
-      return key && last.number < r.number && may(access, r.collectionId, 'chemistry') && !firedLines.has(key)
+      return key &&
+        last.number < r.number &&
+        may(access, r.collectionId, 'chemistry') &&
+        !firedLines.has(key) &&
+        !reading.current.has(key)
         ? [{ recordId: r.recordId, number: last.number, key }]
         : [];
     });
     if (!wanted.length) return;
-    let gone = false;
+    for (const { key } of wanted) reading.current.add(key);
+    // Kept however the list changes meanwhile: a revision never changes. One that could not be read is
+    // asked for again when the list next changes.
     void (async () => {
       const found = new Map<string, RecipeLine[] | null>();
       for (const { recordId, number, key } of wanted) {
@@ -377,21 +417,61 @@ export function Recipes({
           const history = await api.history<RecipeContent>('recipe', recordId);
           found.set(key, history.find((h) => h.number === number)?.content.lines ?? null);
         } catch {
-          found.set(key, null);
+          // Not kept, so asked for again.
+        }
+      }
+      if (found.size) setFiredLines((known) => new Map([...known, ...found]));
+      for (const { key } of wanted) reading.current.delete(key);
+    })();
+  }, [recipes, fired, access, firedLines]);
+  // The person's own materials by every name they have had, from their history, read once a fired
+  // revision names a material by a name nothing has now, as after a rename; read again after a change.
+  const [formerly, setFormerly] = useState<ReadonlyMap<string, string> | null>(null);
+  useEffect(() => setFormerly(null), [materialsKey]);
+  const unknownName = useMemo(
+    () =>
+      formerly === null &&
+      [...firedLines.values()].some((lines) =>
+        lines?.some(
+          (line) =>
+            line.material.trim() &&
+            !materials.some((m) => sameName(m.content.name, line.material)) &&
+            !standardNamed(line.material)
+        )
+      ),
+    [formerly, firedLines, materials]
+  );
+  useEffect(() => {
+    if (!unknownName) return;
+    let gone = false;
+    void (async () => {
+      const names = new Map<string, string>();
+      for (const { recordId } of materials) {
+        try {
+          for (const { content } of await api.history<MaterialContent>('material', recordId)) {
+            const key = normalize(content.name);
+            if (key && !names.has(key)) names.set(key, recordId);
+          }
+        } catch {
+          // That material's old names are not known: a recipe using one says it changed.
         }
         if (gone) return;
       }
-      setFiredLines((known) => new Map([...known, ...found]));
+      setFormerly(names);
     })();
     return () => {
       gone = true;
     };
-  }, [recipes, fired, access, firedLines]);
+  }, [unknownName, materialsKey]);
+  const materialKey = useMemo(
+    () => materialKeyOf(materials, formerly ?? new Map(), standardNamed),
+    [materialsKey, formerly]
+  );
   const unfired = (r: { recordId: string; number: number; content: RecipeContent }): LastFiring | null => {
     const last = fired.get(r.recordId);
     if (!last || last.number >= r.number) return null;
     const lines = firedLines.get(`${r.recordId}@${last.number}`);
-    return lines && !sameLines(lines, r.content.lines) ? last : null;
+    return lines && !sameLines(lines, r.content.lines, materialKey) ? last : null;
   };
   const needsLook = useMemo(() => {
     const reasons = new Map<string, string[]>();
@@ -401,8 +481,8 @@ export function Recipes({
       if (why.length) reasons.set(r.recordId, why);
     }
     return reasons;
-    // unfired() reads fired and firedLines.
-  }, [recipes, access, library, additions, fired, firedLines]);
+    // unfired() reads fired, firedLines and materialKey.
+  }, [recipes, access, library, additions, fired, firedLines, materialKey]);
 
   const lockBySelf = async (reason: 'idle' | 'away') => {
     try {
@@ -444,9 +524,6 @@ export function Recipes({
       setKept((k) => ({ ...k, material: false }));
     });
 
-  const team = !!access?.team;
-  const newIn = (kind: Kind) =>
-    !team || canEdit(access, newCollection, kind) ? newCollection : defaultCollection(access, kind);
 
   const saveRecipe = async (): Promise<boolean> => {
     setSaving(true);
@@ -455,7 +532,7 @@ export function Recipes({
       const saved = await api.saveRecipe(
         recipe.current?.revisionId ?? null,
         recipe.draft,
-        recipe.current ? null : newCollection
+        recipe.current ? null : newIn('recipe')
       );
       recipe.show(saved);
       setRecipes((list) => [saved, ...list.filter((r) => r.recordId !== saved.recordId)]);
@@ -707,7 +784,7 @@ export function Recipes({
 
   const mayCreate = !team || editableCollections(access).length > 0;
   const picker = team && access && (
-    <CollectionPicker access={access} names={names} value={newCollection} onChange={setNewCollection} />
+    <CollectionPicker access={access} names={names} value={newIn('recipe')} onChange={setNewCollection} />
   );
   const reminderDays = settings?.backupReminderDays ?? 0;
   const backupDue =
@@ -737,7 +814,7 @@ export function Recipes({
     if (current && other) return [{ recordId: current.recordId, number: null }, { recordId: other.recordId, number: null }];
     return null;
   };
-  const shownIn = recipe.current ? recipe.current.collectionId : newCollection;
+  const shownIn = recipe.current ? recipe.current.collectionId : newIn('recipe');
   const chemistry = may(access, shownIn, 'chemistry');
   const canCompare = chemistry && !!compareFrom();
 
@@ -748,7 +825,7 @@ export function Recipes({
         .join(' ')}
     >
       <RecipesHeader
-        view={view}
+        view={tabView}
         onView={setView}
         team={team}
         signedInName={team && access ? access.me.name : null}
@@ -757,7 +834,7 @@ export function Recipes({
         onPanes={showPanes}
       />
 
-      {phone && <PhoneNav view={view} onView={setView} team={team} onLock={lock} />}
+      {phone && <PhoneNav view={tabView} onView={setView} team={team} onLock={lock} />}
 
       <div className="notices no-print">
         <OfflineNotice />
@@ -975,19 +1052,21 @@ export function Recipes({
           canSave={mayCreate}
           canPrint={(ids) => ids.every((id) => may(access, recipes.find((r) => r.recordId === id)?.collectionId, 'print'))}
           onSave={async (content) => {
-            const saved = await api.saveRecipe(null, content, newCollection);
+            const saved = await api.saveRecipe(null, content, newIn('recipe'));
             setRecipes((list) => [saved, ...list]);
           }}
           onClose={() => setView('recipes')}
         />
       ) : view === 'fit' ? (
         <Fit
+          key={toolOn}
+          restarted={toolRestarted}
           recipe={shownRecipe}
           library={library}
           sets={limitSets(ownLimits)}
           initialSet={limitChoice}
           onUse={
-            !recipe.viewing && canEdit(access, recipe.current ? recipe.current.collectionId : newCollection)
+            !recipe.viewing && canEdit(access, recipe.current ? recipe.current.collectionId : newIn('recipe'))
               ? (lines) => {
                   recipe.edit({ ...recipe.draft, lines });
                   setView('recipes');
@@ -997,7 +1076,7 @@ export function Recipes({
           onSaveNew={
             mayCreate
               ? async (content) => {
-                  const saved = await api.saveRecipe(null, content, newCollection);
+                  const saved = await api.saveRecipe(null, content, newIn('recipe'));
                   setRecipes((list) => [saved, ...list]);
                 }
               : undefined
@@ -1022,15 +1101,17 @@ export function Recipes({
         />
       ) : view === 'match' ? (
         <Match
+          key={toolOn}
+          restarted={toolRestarted}
           recipe={shownRecipe}
           library={library}
           lists={onHandLists}
-          collection={(recipe.viewing ?? recipe.current)?.collectionId ?? newCollection ?? null}
+          collection={(recipe.viewing ?? recipe.current)?.collectionId ?? newIn('recipe') ?? null}
           access={access}
           names={names}
           onListSaved={keepOnHand}
           onUse={
-            !recipe.viewing && canEdit(access, recipe.current ? recipe.current.collectionId : newCollection)
+            !recipe.viewing && canEdit(access, recipe.current ? recipe.current.collectionId : newIn('recipe'))
               ? (lines) => {
                   recipe.edit({ ...recipe.draft, lines });
                   setView('recipes');
@@ -1040,7 +1121,7 @@ export function Recipes({
           onSaveNew={
             mayCreate
               ? async (content) => {
-                  const saved = await api.saveRecipe(null, content, newCollection);
+                  const saved = await api.saveRecipe(null, content, newIn('recipe'));
                   setRecipes((list) => [saved, ...list]);
                 }
               : undefined
@@ -1070,7 +1151,7 @@ export function Recipes({
           onSaveNew={
             mayCreate
               ? async (content) => {
-                  const saved = await api.saveRecipe(null, content, newCollection);
+                  const saved = await api.saveRecipe(null, content, newIn('recipe'));
                   setRecipes((list) => [saved, ...list]);
                 }
               : undefined
@@ -1079,10 +1160,12 @@ export function Recipes({
         />
       ) : view === 'lead' ? (
         <ReplaceLead
+          key={toolOn}
+          restarted={toolRestarted}
           recipe={shownRecipe}
           library={library}
           onUse={
-            !recipe.viewing && canEdit(access, recipe.current ? recipe.current.collectionId : newCollection)
+            !recipe.viewing && canEdit(access, recipe.current ? recipe.current.collectionId : newIn('recipe'))
               ? (lines, cone) => {
                   recipe.edit({ ...recipe.draft, lines, ...(cone ? { cone } : {}) });
                   setView('recipes');
@@ -1092,7 +1175,7 @@ export function Recipes({
           onSaveNew={
             mayCreate
               ? async (content) => {
-                  const saved = await api.saveRecipe(null, content, newCollection);
+                  const saved = await api.saveRecipe(null, content, newIn('recipe'));
                   setRecipes((list) => [saved, ...list]);
                 }
               : undefined
@@ -1101,11 +1184,13 @@ export function Recipes({
         />
       ) : view === 'swap' ? (
         <Swap
+          key={toolOn}
+          restarted={toolRestarted}
           recipe={shownRecipe}
           library={library}
           onReplaceLead={leadToReplace ? () => setView('lead') : undefined}
           onUse={
-            !recipe.viewing && canEdit(access, recipe.current ? recipe.current.collectionId : newCollection)
+            !recipe.viewing && canEdit(access, recipe.current ? recipe.current.collectionId : newIn('recipe'))
               ? (lines) => {
                   recipe.edit({ ...recipe.draft, lines });
                   setView('recipes');
@@ -1115,7 +1200,7 @@ export function Recipes({
           onSaveNew={
             mayCreate
               ? async (content) => {
-                  const saved = await api.saveRecipe(null, content, newCollection);
+                  const saved = await api.saveRecipe(null, content, newIn('recipe'));
                   setRecipes((list) => [saved, ...list]);
                 }
               : undefined
@@ -1229,6 +1314,7 @@ export function Recipes({
         />
       ) : (
         <RecipeEditor
+          listFilter={{ value: listFilter, onChange: setListFilter }}
           recipes={recipes}
           editor={recipe}
           library={library}
@@ -1273,7 +1359,7 @@ export function Recipes({
                 }
               : undefined
           }
-          readOnly={!canEdit(access, recipe.current ? recipe.current.collectionId : newCollection)}
+          readOnly={!canEdit(access, recipe.current ? recipe.current.collectionId : newIn('recipe'))}
           canCreate={mayCreate}
           groups={team && access ? byCollection(recipes, access, names) : undefined}
           newIn={picker || undefined}

@@ -39,11 +39,19 @@ export function swapsOf(content: RecipeContent, library: MaterialLibrary, from: 
 }
 
 /** Why a recipe that uses the material cannot be swapped now, or null. `unsaved` is the recipe open
- * with changes not saved, whose save would otherwise fork it. */
-export function leftOutWhy(head: RecipeHead, access: Access | null, unsaved: string | null): string | null {
+ * with changes not saved, whose save would otherwise fork it; `held`, the recipes someone is changing
+ * on another computer, by who (checkouts, on a computer that syncs), whose save the vault refuses. */
+export function leftOutWhy(
+  head: RecipeHead,
+  access: Access | null,
+  unsaved: string | null,
+  held: ReadonlyMap<string, string> = new Map()
+): string | null {
   if (!canEdit(access, head.collectionId)) return 'You may not change it.';
   if (head.forks?.length) return 'Two versions of it wait to be settled: keep one first.';
   if (head.recordId === unsaved) return 'It has changes not saved: save or discard them first.';
+  const by = held.get(head.recordId);
+  if (by !== undefined) return `${by || 'Someone'} is changing it on another computer: swap it once they are done.`;
   return null;
 }
 

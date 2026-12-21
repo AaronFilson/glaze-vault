@@ -323,6 +323,11 @@ h1 {
   margin: 0 0 0.75rem;
 }
 
+/* A view's heading takes the focus when it opens (ToolView.tsx), for where to start, not as a control. */
+h1[tabindex='-1']:focus {
+  outline: none;
+}
+
 h2 {
   font-size: 1.15rem;
   margin: 0 0 0.6rem;
@@ -1210,6 +1215,13 @@ label.check.needs-look {
   margin: 0.4rem 0 0;
   font-size: 0.85rem;
   color: var(--muted);
+}
+
+/* Its tip shows while its checkbox has the keyboard's focus, as an icon's does. */
+label.check.needs-look[data-tip]:focus-within::after {
+  opacity: 1;
+  transform: translate(0, 0);
+  transition-delay: 0.35s;
 }
 
 .find input[type='search'] {
@@ -2274,12 +2286,23 @@ table.swap-across-lines td:first-child input[type='checkbox'] {
 }
 
 .swap-across-all {
-  max-width: 24rem;
+  max-width: 34rem;
   margin: 0.5rem 0;
 }
 
 .swap-across-all label {
   margin-top: 0;
+}
+
+/* The choice and the button that answers them all with it, side by side where they fit. */
+.swap-across-all .row {
+  margin: 0.3rem 0 0;
+}
+
+.swap-across-all .row select {
+  flex: 1 1 14rem;
+  width: auto;
+  min-width: 0;
 }
 
 .swap-across-look,

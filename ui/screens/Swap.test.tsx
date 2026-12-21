@@ -72,6 +72,10 @@ describe('swapping materials on screen', () => {
     expect(onSaveNew.mock.calls[0][0].name).toBe('Tenmoku, swapped');
     expect(onSaveNew.mock.calls[0][0].lines[0]).toEqual({ material: 'Potash Feldspar (Valentine Clays)', amount: '40' });
     expect(await screen.findByRole('button', { name: 'Saved' })).toBeTruthy();
+    // Another answer drops what the last worked out: nothing to use or save until it is worked out again.
+    fireEvent.click(radios[radios.length - 1]);
+    expect(screen.queryByRole('region', { name: 'Swapped' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Save as a new recipe' })).toBeNull();
   });
 
   it('swaps any material for another typed in, and says whether it is like for like', async () => {

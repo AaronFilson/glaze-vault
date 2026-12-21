@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Firing } from './firing';
-import { lastFirings, sameLines } from './unfired';
+import { normalize, standardNamed } from './chemistry';
+import { lastFirings, materialKeyOf, sameLines } from './unfired';
 
 const firing = (recipe: string | null, recipeNumber: number | null, firedOn: string, body?: string): Firing => ({
   recordId: `firing-${recipe}-${recipeNumber}-${firedOn}`,
@@ -53,5 +54,21 @@ describe('whether the materials changed', () => {
     expect(sameLines(fired, [{ material: 'G-200 EU Feldspar', amount: '40' }, fired[1]])).toBe(false);
     expect(sameLines(fired, [{ material: 'Custer Spar', amount: '38' }, fired[1]])).toBe(false);
     expect(sameLines(fired, [fired[0], { ...fired[1], addition: true }])).toBe(false);
+  });
+
+  it('counts a material by another name as the same: an alias, or one of the person’s own renamed', () => {
+    const own = [{ recordId: 'spar-record', content: { name: 'Spar, lot 7 (potash)' } }];
+    const key = materialKeyOf(own, new Map([[normalize('Spar, lot 7'), 'spar-record']]), standardNamed);
+    const fired = [
+      { material: 'Spar, lot 7', amount: '40' },
+      { material: 'EPK', amount: '20' }
+    ];
+    const renamed = [
+      { material: 'Spar, lot 7 (potash)', amount: '40' },
+      { material: 'EPK Kaolin', amount: '20' }
+    ];
+    expect(sameLines(fired, renamed)).toBe(false);
+    expect(sameLines(fired, renamed, key)).toBe(true);
+    expect(sameLines(fired, [renamed[0], { material: 'Grolleg China Clay', amount: '20' }], key)).toBe(false);
   });
 });

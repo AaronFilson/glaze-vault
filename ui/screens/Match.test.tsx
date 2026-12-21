@@ -190,4 +190,105 @@ describe('the On hand list in Settings', () => {
     });
     expect(await screen.findByText('On hand saved.')).toBeTruthy();
   });
+
+  const editor: Access = {
+    team: true,
+    me: { id: 'ana', name: 'Ana', admin: false, mustSetPassword: false },
+    collections: [
+      {
+        id: 'studio',
+        name: 'Studio',
+        owner: null,
+        role: 'formulator',
+        changes: ['recipe', 'onhand'],
+        export: true,
+        print: true,
+        chemistry: true,
+        manage: false
+      },
+      {
+        id: 'weighing',
+        name: 'Weighing',
+        owner: null,
+        role: 'role:weigher',
+        changes: [],
+        export: false,
+        print: true,
+        chemistry: false,
+        manage: false
+      }
+    ]
+  };
+  const settings = (lists: Revision<OnHandContent>[], onSaved = () => {}) => (
+    <OnHandLists lists={lists} access={editor} names={{}} library={STANDARD_LIBRARY} used={[]} onSaved={onSaved} />
+  );
+  const listed = () => [...screen.getByRole('list', { name: 'On hand' }).children].map((li) => li.textContent);
+
+  it('shows a newer revision a sync brings, and saves changes after the revision they started from', async () => {
+    const saves: Record<string, unknown>[] = [];
+    mockIPC((cmd, args) => {
+      if (cmd === 'save_record') {
+        saves.push(args as Record<string, unknown>);
+        return { ...SHELF, revisionId: 'ohv-3', content: (args as { content: unknown }).content };
+      }
+      return null;
+    });
+    const first = list(['Silica']);
+    const { rerender } = render(settings([first]));
+    // Nothing changed here: the pulled revision shows at once.
+    const pulled = { ...first, revisionId: 'ohv-2', number: 2, content: { materials: ['Silica', 'Talc'] } };
+    rerender(settings([pulled]));
+    expect(listed()).toEqual(['Silica', 'Talc']);
+    // Changed here, then another pulled: what is here stays, and saving after its own makes a fork, not a loss.
+    fireEvent.change(screen.getByLabelText('Add a material'), { target: { value: 'Whiting' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Add to the list' }));
+    rerender(settings([{ ...pulled, revisionId: 'ohv-9', number: 3, content: { materials: ['Frit'] } }]));
+    expect(listed()).toEqual(['Silica', 'Talc', 'Whiting']);
+    fireEvent.click(screen.getByRole('button', { name: 'Save On hand' }));
+    await waitFor(() => expect(saves).toHaveLength(1));
+    expect(saves[0]).toMatchObject({ parent: 'ohv-2', content: { materials: ['Silica', 'Talc', 'Whiting'] } });
+  });
+
+  it('takes a second list of the collection into the first, and keeps them as one when saved', async () => {
+    const calls: [string, Record<string, unknown>][] = [];
+    mockIPC((cmd, args) => {
+      calls.push([cmd, args as Record<string, unknown>]);
+      const content = (args as { content?: unknown }).content;
+      if (cmd === 'save_record') return { ...SHELF, revisionId: 'ohv-3', content };
+      if (cmd === 'delete_record') return { ...SHELF, recordId: 'oh-2', deleted: true };
+      return null;
+    });
+    const onSaved = vi.fn();
+    const theirs = { ...list(['Talc', 'Quartz']), recordId: 'oh-2', revisionId: 'oh2v-1' };
+    render(settings([list(['Silica', 'Whiting']), theirs], onSaved));
+    expect(screen.getByText(/This collection has 2 On hand lists, made on different computers/)).toBeTruthy();
+    // Quartz is Silica: once.
+    expect(listed()).toEqual(['Silica', 'Talc', 'Whiting']);
+    fireEvent.click(screen.getByRole('button', { name: 'Save On hand' }));
+    expect(await screen.findByText('On hand saved, as one list.')).toBeTruthy();
+    const writes = calls.filter(([cmd]) => cmd === 'save_record' || cmd === 'delete_record');
+    expect(writes.map(([cmd]) => cmd)).toEqual(['save_record', 'delete_record']);
+    expect(writes[0][1]).toMatchObject({ parent: 'ohv-1', content: { materials: ['Silica', 'Talc', 'Whiting'] } });
+    expect(writes[1][1]).toMatchObject({ kind: 'onhand', newest: 'oh2v-1' });
+    expect(onSaved).toHaveBeenCalledWith(expect.objectContaining({ revisionId: 'ohv-3' }), ['oh-2']);
+  });
+
+  it('adds nothing while the list is being saved, and lists only collections whose chemistry is read', async () => {
+    let finish: (value: unknown) => void = () => {};
+    mockIPC((cmd, args) =>
+      cmd === 'save_record'
+        ? new Promise((done) => (finish = () => done({ ...SHELF, content: (args as { content: unknown }).content })))
+        : null
+    );
+    render(settings([list(['Silica'])]));
+    expect([...select('On hand in').options].map((o) => o.value)).toEqual(['studio']);
+    fireEvent.change(screen.getByLabelText('Add a material'), { target: { value: 'Talc' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Add to the list' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save On hand' }));
+    await waitFor(() => expect((screen.getByLabelText('Add a material') as HTMLInputElement).disabled).toBe(true));
+    expect(screen.queryByRole('button', { name: 'Take Silica off the list' })).toBeNull();
+    finish(null);
+    expect(await screen.findByText('On hand saved.')).toBeTruthy();
+    expect((screen.getByLabelText('Add a material') as HTMLInputElement).disabled).toBe(false);
+  });
 });

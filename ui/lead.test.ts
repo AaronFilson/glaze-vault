@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { colorantOrAddition, materialLibrary, STANDARD_LIBRARY, type RecipeContent } from './chemistry';
+import {
+  colorantOrAddition,
+  materialLibrary,
+  STANDARD_LIBRARY,
+  type MaterialContent,
+  type MaterialLibrary,
+  type RecipeContent
+} from './chemistry';
 import {
   canReplaceLead,
   coneChange,
@@ -12,6 +19,9 @@ import {
   whereSold,
   type LeadSetup
 } from './lead';
+import { MOLAR_MASS } from '@glazecalc/catalog/host';
+import { molesPerGram } from '@glazecalc/core/chemistry';
+import { HOST } from './chemistryHost';
 import { recipeWords } from './recipeWords';
 import { offeredRecords, recordOf } from './swap';
 import { runSwap, type SwapRecord } from './swapRun';
@@ -222,5 +232,95 @@ describe('the words', () => {
     expect(recipeWords({ code: 'lead.baseDoingLittle', params })).toBe(
       'The match uses only 4% of Ferro Frit 3134: at this firing the other materials do most of the melting, so the choice of base frit matters little here.'
     );
+  });
+});
+
+describe('the person’s own materials in a rebuild', () => {
+  const own = (
+    name: string,
+    more: Partial<MaterialContent>,
+    oxides: [string, string][],
+    loi = '0'
+  ): MaterialContent => ({
+    name,
+    category: 'material',
+    oxides: oxides.map(([oxide, percent]) => ({ oxide, percent })),
+    loi,
+    notes: '',
+    ...more
+  });
+  const OUR_KAOLIN = own('Our Kaolin', { class: 'kaolin' }, [
+    ['SiO2', '46.6'],
+    ['Al2O3', '37.4'],
+    ['Fe2O3', '0.7'],
+    ['K2O', '1.6']
+  ], '12.9');
+  const rebuild = (content: RecipeContent, library: MaterialLibrary, region = 'UK') => {
+    const standard = offeredRecords(library);
+    const setup = setUpLead(content, library, { region, cone: '04', standard });
+    if ('problem' in setup) throw new Error(setup.problem);
+    const found = runSwap({ step: 'bases', job: setup.job, mode: 'rebuild' });
+    if (!('bases' in found)) throw new Error(JSON.stringify(found));
+    const outcome = runSwap({
+      step: 'lead',
+      job: setup.job,
+      answers: { mode: 'rebuild', base: String(found.bases[0].id), tries: [], avoid: [], uncapped: [] }
+    });
+    if (!('replacement' in outcome)) throw new Error(JSON.stringify(outcome));
+    return { base: String(found.bases[0].name), materials: outcome.replacement.materials };
+  };
+
+  it('are read as the core reads the catalog’s: their kind and their oxides', () => {
+    const library = materialLibrary([
+      OUR_KAOLIN,
+      own('Our Lead Frit', { category: 'frit' }, [['PbO', '65'], ['SiO2', '33'], ['Al2O3', '2']]),
+      own('Pond clay', {}, [['SiO2', '47'], ['Al2O3', '37']], '13')
+    ]);
+    const kaolin = recordOf(library, 'Our Kaolin') as SwapRecord;
+    expect(kaolin.category).toBe('clay');
+    expect(kaolin.fields?.find((f) => f.name === 'Al2O3')?.amount).toBeCloseTo(37.4, 1);
+    const frit = recordOf(library, 'our lead frit') as SwapRecord;
+    expect(frit.category).toBe('frit');
+    expect(frit.fields?.find((f) => f.name === 'PbO')?.amount).toBeCloseTo(65, 1);
+    // No class given: raw clay by its analysis, as the core tells one.
+    expect((recordOf(library, 'Pond clay') as SwapRecord).category).toBe('clay');
+    // The catalog's own are as they were.
+    expect(recordOf(library, 'Grolleg China Clay')).toEqual(recordOf(STANDARD_LIBRARY, 'Grolleg China Clay'));
+  });
+
+  it('keep the recipe’s own clay rather than bring in a standard kaolin', () => {
+    const library = materialLibrary([OUR_KAOLIN]);
+    const { materials } = rebuild(
+      recipe([
+        ['Lead Bisilicate Frit (Potclays 2261)', '75'],
+        ['Our Kaolin', '15'],
+        ['Silica', '10']
+      ]),
+      library
+    );
+    const lines = materials.map((m) => m.line);
+    expect(lines).toContain('Our Kaolin');
+    expect(Number(materials.find((m) => m.line === 'Our Kaolin')?.amount)).toBeGreaterThan(5);
+    expect(lines.some((line) => /kaolin|china clay/i.test(line) && line !== 'Our Kaolin')).toBe(false);
+  });
+
+  it('find the lead in a frit of the person’s own, and rebuild it as the catalog’s of the same chemistry', () => {
+    // Lead bisilicate as the catalog has it, entered as an analysis of the person's own.
+    const catalog = record('Lead Bisilicate Frit (Potclays 2261)');
+    const oxides = Object.entries(molesPerGram(HOST, catalog)).map(
+      ([oxide, moles]) => [oxide, String(moles * MOLAR_MASS[oxide] * 100)] as [string, string]
+    );
+    const library = materialLibrary([own('Our Lead Frit', { category: 'frit' }, oxides)]);
+    const ours = recipe([
+      ['Our Lead Frit', '80'],
+      ['Grolleg China Clay', '20']
+    ]);
+    expect(canReplaceLead(ours, library)).toBe(true);
+    const theirs = recipe([
+      ['Lead Bisilicate Frit (Potclays 2261)', '80'],
+      ['Grolleg China Clay', '20']
+    ]);
+    const lines = (content: RecipeContent) => rebuild(content, library, '').materials.map((m) => [m.line, m.amount]);
+    expect(lines(ours)).toEqual(lines(theirs));
   });
 });

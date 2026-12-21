@@ -5,7 +5,7 @@ import type { AdditiveRecord } from '@glazecalc/core/recipe';
 import { isBody } from './body';
 import { amountOf, isProblem, sameName, type MaterialLibrary, type RecipeContent, type RecipeLine } from './chemistry';
 import { HOST } from './chemistryHost';
-import { unusableWhy } from './onHand';
+import { materialOf, unusableWhy } from './onHand';
 import { leadNote } from './recipeNotes';
 import { recordOf } from './swap';
 import type { MatchJob, SwapRecord } from './swapRun';
@@ -48,12 +48,17 @@ export function rowsFor(
   library: MaterialLibrary,
   chosen: ReadonlyMap<string, Use> = new Map()
 ): MatchRow[] {
-  return materials.map((name) => {
+  // A material on the list by two names (Quartz and Silica) is one row, by the first.
+  const seen = new Set<string>();
+  return materials.flatMap((name) => {
+    const material = materialOf(library, name);
+    if (seen.has(material)) return [];
+    seen.add(material);
     const unusable = unusableWhy(library, name);
     const lead = !unusable && !!leadNote([{ material: name, amount: '1' }], library);
     const was = [...chosen].find(([n]) => sameName(n, name))?.[1];
     const use: Use = unusable ? 'out' : (was ?? (lead && !leadWanted ? 'out' : 'may'));
-    return { name, use, lead, unusable };
+    return [{ name, use, lead, unusable }];
   });
 }
 
@@ -106,7 +111,10 @@ export function setUpMatch(
       kept.push(line);
       continue;
     }
-    lines.push(record);
+    // A material on two lines (Silica 20 and Quartz 10) is matched as one, at both amounts.
+    const same = lines.find((other) => idOf(other) === idOf(record));
+    if (same) same.amount = String(amountOf(same.amount ?? '') + amount);
+    else lines.push(record);
   }
   const shelf: MatchJob['shelf'] = [];
   const rowOf: Record<string, string> = {};
@@ -114,6 +122,7 @@ export function setUpMatch(
   for (const row of rows) {
     const record = recordOf(library, row.name);
     if (!record || isProblem(record)) continue;
+    if (onHandIds.has(idOf(record))) continue;
     onHandIds.add(idOf(record));
     if (row.use === 'out') continue;
     const inRecipe = lines.find((line) => idOf(line) === idOf(record));

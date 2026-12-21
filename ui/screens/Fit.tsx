@@ -27,6 +27,7 @@ import {
   type TargetLine
 } from '../fit';
 import { checkLimits, type LimitSet } from '../limits';
+import { StartedAgain, useHeadingFocus, useStaleOn } from './ToolView';
 
 type Fitted = { lines: RecipeLine[]; changed: boolean; outside?: string[]; chosen?: Omit<Chosen, 'lines' | 'changed'> };
 
@@ -37,7 +38,8 @@ export function Fit({
   initialSet,
   onUse,
   onSaveNew,
-  onClose
+  onClose,
+  restarted = false
 }: {
   recipe: RecipeContent;
   library: MaterialLibrary;
@@ -49,7 +51,10 @@ export function Fit({
   /** Saves the fitted recipe as a new one; absent when the person may not make recipes. */
   onSaveNew?: (content: RecipeContent) => Promise<void>;
   onClose: () => void;
+  /** It started again with a newer revision of its recipe, which a sync brought (Recipes.tsx). */
+  restarted?: boolean;
 }) {
+  const heading = useHeadingFocus();
   const analysis = useMemo(() => analyse(recipe.lines, library), [recipe.lines, library]);
   const umf = analysis?.result?.umf ?? null;
   const [goal, setGoal] = useState<'limits' | 'formula'>(sets.length ? 'limits' : 'formula');
@@ -129,6 +134,8 @@ export function Fit({
     setBusy(false);
     setFitted(null);
   };
+  // A material changed elsewhere, or its analysis, drops what was worked out from the old.
+  useStaleOn([library], stale);
   const change = (next: FitChoice[]) => {
     setChoices(next);
     stale();
@@ -138,7 +145,7 @@ export function Fit({
     return (
       <main className="settings compare no-print">
         <div className="row">
-          <h1>Fit to a formula</h1>
+          <h1 ref={heading} tabIndex={-1}>Fit to a formula</h1>
           <button type="button" className="end" onClick={onClose}>
             Done
           </button>
@@ -159,11 +166,12 @@ export function Fit({
   return (
     <main className="settings compare no-print">
       <div className="row">
-        <h1>Fit {recipe.name || 'Untitled'} to a formula</h1>
+        <h1 ref={heading} tabIndex={-1}>Fit {recipe.name || 'Untitled'} to a formula</h1>
         <button type="button" className="end" onClick={onClose}>
           Done
         </button>
       </div>
+      {restarted && <StartedAgain />}
       <p className="hint">
         New amounts for the recipe’s materials, and any you add, whose unity formula comes as near the target as they
         allow, changing the recipe as little as that does. Nothing changes until you use or save them.

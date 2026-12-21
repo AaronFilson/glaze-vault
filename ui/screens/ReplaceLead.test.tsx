@@ -60,6 +60,10 @@ describe('replacing the lead in a recipe', () => {
     fireEvent.click(leave);
     result = await screen.findByRole('region', { name: 'Lead replaced' });
     await waitFor(() => expect(within(result).queryByRole('button', { name: `Leave ${left} out` })).toBeNull());
+    // What is left out stays left out when something else changes, and is said, with a way back.
+    expect(screen.getByText(`Left out: ${left}.`, { exact: false })).toBeTruthy();
+    // Where the person buys is chosen, so no note that the materials are not all sold in one place.
+    expect(within(result).queryByText(/Not all sold in one place|Choose where you buy/)).toBeNull();
 
     fireEvent.click(within(result).getByRole('button', { name: 'Save as a new recipe' }));
     await waitFor(() => expect(onSaveNew).toHaveBeenCalled());
@@ -132,5 +136,47 @@ describe('replacing the lead in a recipe', () => {
     expect(within(result).getByRole('rowheader', { name: 'Talc' })).toBeTruthy();
     fireEvent.click(within(tries).getByRole('button', { name: 'Do not try Talc' }));
     expect(screen.queryByRole('region', { name: 'Lead replaced' })).toBeNull();
+  });
+
+  it('does not offer to leave out the kaolin a rebuild must have when the recipe has no clay of its own', async () => {
+    const raw: RecipeContent = {
+      name: 'Raw lead',
+      type: 'glaze',
+      notes: '',
+      lines: [
+        { material: 'Litharge', amount: '60' },
+        { material: 'Silica', amount: '30' },
+        { material: 'Whiting', amount: '10' }
+      ]
+    };
+    render(<ReplaceLead recipe={raw} library={STANDARD_LIBRARY} onClose={() => {}} />);
+    await frits();
+    fireEvent.click(screen.getByRole('button', { name: 'Replace lead' }));
+    const result = await screen.findByRole('region', { name: 'Lead replaced' });
+    const changes = within(result).getByRole('list', { name: 'What changed' }).children;
+    const brought = [...changes].map((li) => li.textContent ?? '').find((c) => /(Kaolin|China Clay).* [\d.]+, new$/.test(c));
+    const kaolin = brought?.replace(/ [\d.]+, new$/, '');
+    expect(kaolin).toBeTruthy();
+    expect(within(result).queryByRole('button', { name: `Leave ${kaolin} out` })).toBeNull();
+  });
+
+  it('says nothing of where the materials are sold once a market is chosen, whatever else lists them', async () => {
+    const tin: RecipeContent = {
+      ...majolica,
+      lines: [
+        { material: 'Lead Bisilicate Frit (Potclays 2261)', amount: '80' },
+        { material: 'Grolleg China Clay', amount: '20' },
+        { material: 'Tin Oxide', amount: '8', addition: true }
+      ]
+    };
+    render(<ReplaceLead recipe={tin} library={STANDARD_LIBRARY} onClose={() => {}} />);
+    fireEvent.change(screen.getByLabelText('Fired to cone'), { target: { value: '6' } });
+    fireEvent.change(screen.getByLabelText('Materials sold in'), { target: { value: 'JP' } });
+    const offered = await frits();
+    const fusion = offered.find((radio) => /^Fusion Frit F-12 /.test(radio.closest('label')!.textContent ?? ''))!;
+    fireEvent.click(fusion);
+    fireEvent.click(screen.getByRole('button', { name: 'Replace lead' }));
+    const result = await screen.findByRole('region', { name: 'Lead replaced' });
+    expect(within(result).queryByText(/Choose where you buy/)).toBeNull();
   });
 });

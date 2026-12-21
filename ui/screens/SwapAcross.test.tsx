@@ -109,6 +109,67 @@ describe('swapping a material in every recipe', () => {
     expect(within(summary).getByRole('list', { name: 'Batch sheets now behind' }).textContent).toBe('Tenmoku sheet (Tenmoku)');
   });
 
+  it('leaves out a recipe changed on another computer after it was worked out, rather than save over it', async () => {
+    const saved = fakeSaves();
+    const props = {
+      library: STANDARD_LIBRARY,
+      access: null,
+      sheets: [],
+      from: 'Custer Spar',
+      unsaved: null,
+      onSaved: () => {},
+      onOpen: () => {},
+      onClose: () => {}
+    };
+    const { rerender } = render(<SwapAcross {...props} recipes={[tenmoku, leach, celadon, clear]} />);
+    fireEvent.click(screen.getByLabelText('Gram for gram'));
+    fireEvent.click(screen.getByRole('button', { name: 'Work them out' }));
+    await vi.waitFor(() => expect(within(row('Celadon')).getByText('Swapped gram for gram')).toBeTruthy());
+    // A sync brings someone else's revision of Tenmoku.
+    const theirs = { ...tenmoku, revisionId: 'revision-1-theirs', number: 3 };
+    rerender(<SwapAcross {...props} recipes={[theirs, leach, celadon, clear]} />);
+    const changed = 'It changed on another computer after it was worked out: work them out again.';
+    expect(within(row('Tenmoku')).getByText(changed)).toBeTruthy();
+    expect(within(row('Tenmoku')).queryByRole('button', { name: 'Look at Tenmoku' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Save 2 recipes' }));
+    const summary = await screen.findByRole('region', { name: 'Saved' });
+    expect(saved[0].map(([parent]) => parent)).toEqual(['revision-2', 'revision-3']);
+    expect(within(summary).getByRole('list', { name: 'Left out' }).textContent).toBe(`Tenmoku: ${changed}`);
+  });
+
+  it('leaves out a recipe someone is changing on another computer, saying who', async () => {
+    const saved: [string, RecipeContent][][] = [];
+    mockIPC((cmd, args) => {
+      if (cmd === 'sync_status') return { replica: true };
+      if (cmd === 'checkouts') {
+        return [
+          { record: 'record-2', person: 'sam', name: 'Sam', mine: false, since: 0, expires: 0 },
+          { record: 'record-3', person: 'me', name: 'Me', mine: true, since: 0, expires: 0 }
+        ];
+      }
+      if (cmd !== 'save_records') return null;
+      const revisions = (args as { revisions: [string, RecipeContent][] }).revisions;
+      saved.push(revisions);
+      return revisions.map(([parent, content]) => ({
+        recordId: parent.replace('revision', 'record'),
+        revisionId: `${parent}-3`,
+        number: 3,
+        savedAt: 1,
+        content
+      }));
+    });
+    show();
+    const held = 'Sam is changing it on another computer: swap it once they are done.';
+    expect(await within(row('Leach 4321')).findByText(held)).toBeTruthy();
+    fireEvent.click(screen.getByLabelText('Gram for gram'));
+    fireEvent.click(screen.getByRole('button', { name: 'Work them out' }));
+    await vi.waitFor(() => expect(within(row('Celadon')).getByText('Swapped gram for gram')).toBeTruthy());
+    fireEvent.click(screen.getByRole('button', { name: 'Save 2 recipes' }));
+    const summary = await screen.findByRole('region', { name: 'Saved' });
+    expect(saved[0].map(([parent]) => parent)).toEqual(['revision-1', 'revision-3']);
+    expect(within(summary).getByRole('list', { name: 'Left out' }).textContent).toBe(`Leach 4321: ${held}`);
+  });
+
   it('asks about an oxide left short in each recipe, and leaves out one whose question is not answered', async () => {
     const saved = fakeSaves();
     show();
@@ -151,7 +212,10 @@ describe('swapping a material in every recipe', () => {
     const questions = await screen.findByRole('region', { name: 'Bring back what Custer Spar gave' });
     await vi.waitFor(() => expect(within(questions).getAllByRole('heading', { level: 3 })).toHaveLength(3));
     const all = screen.getByLabelText('Every recipe short of soda (Na₂O)') as HTMLSelectElement;
+    // Choosing is not answering: arrow keys go through the choices without answering them all.
     fireEvent.change(all, { target: { value: all.options[all.options.length - 1].value } });
+    expect(screen.queryByRole('button', { name: 'Work out the 3 answered' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Answer them all' }));
     expect(screen.getByRole('button', { name: 'Work out the 3 answered' })).toBeTruthy();
     const left = within(questions).getAllByRole('radio', { checked: true }) as HTMLInputElement[];
     expect(left.map((radio) => radio.parentElement!.textContent)).toEqual(Array(3).fill(expect.stringMatching(/^Leave it out \(0\.0\d\d\)$/)));

@@ -11,7 +11,8 @@ import { normalize, sameName, type MaterialLibrary, type RecipeContent } from '.
 import { Icon } from '../Icon';
 import { soldApart } from '../lead';
 import { rowsFor, type Use } from '../match';
-import { EMPTY_ON_HAND, onHandListFor, type OnHandContent } from '../onHand';
+import { EMPTY_ON_HAND, onHandListFor, withMaterials, type OnHandContent } from '../onHand';
+import { listsIn, onHandReadable } from './OnHand';
 import { leadNote, listOf } from '../recipeNotes';
 import { cautionWords, recipeWords, suppliesWords } from '../recipeWords';
 import {
@@ -41,6 +42,7 @@ import {
 import { offeredRecords, problemWords } from '../swap';
 import type { SwapRecord } from '../swapRun';
 import { collectionLabel } from '../team';
+import { useHeadingFocus, useStaleOn } from './ToolView';
 
 /** A recipe worked out: what it was asked, and what the core gave back. */
 interface Made {
@@ -90,13 +92,22 @@ export function FromFormula({
   onSaveNew?: (content: RecipeContent) => Promise<void>;
   onClose: () => void;
 }) {
+  const heading = useHeadingFocus();
   const listId = useId();
   const team = !!access?.team;
-  const readable = (access?.collections ?? []).filter((c) => c.role !== 'operator');
+  const readable = onHandReadable(access);
   const [chosen, setChosen] = useState<string | null>(() =>
     team ? (onHandListFor(lists, collection)?.collectionId ?? collection ?? readable[0]?.id ?? null) : null
   );
-  const list = (team ? lists.find((l) => l.collectionId === chosen) : lists[0])?.content ?? EMPTY_ON_HAND;
+  // A collection with two lists, made on two computers before they synced, has the materials of both.
+  const list = useMemo(() => {
+    const { list: newest, others } = listsIn(lists, team, chosen);
+    return withMaterials(
+      newest?.content ?? EMPTY_ON_HAND,
+      others.flatMap((other) => other.content.materials),
+      library
+    );
+  }, [lists, team, chosen, library]);
   const [kind, setKind] = useState<FormulaKind>('unity');
   const [values, setValues] = useState<Record<string, string>>({});
   const [extra, setExtra] = useState<string[]>([]);
@@ -147,6 +158,8 @@ export function FromFormula({
     setProblem('');
     setSaved(false);
   };
+  // A material changed elsewhere, or a list, drops what was worked out from the old.
+  useStaleOn([library, lists.map((l) => l.revisionId).join(' ')], stale);
   const setValue = (oxide: string, text: string) => {
     setValues({ ...values, [oxide]: text });
     stale();
@@ -222,7 +235,7 @@ export function FromFormula({
   return (
     <main className="settings compare swap formula no-print">
       <div className="row">
-        <h1>New recipe from a formula</h1>
+        <h1 ref={heading} tabIndex={-1}>New recipe from a formula</h1>
         <button type="button" className="end" onClick={onClose}>
           Done
         </button>
@@ -445,9 +458,10 @@ export function FromFormula({
             </div>
           </div>
           <p className="hint" id="formula-region-hint">
-            It chooses among {pool} materials {region ? 'sold there' : 'from every market'}, your own first and the
-            standard ones still made: none with lead, none that dissolves in water and no fluorine source. Where you
-            buy is for this recipe only. Add any others to use below.
+            It chooses among {pool} materials {region ? 'sold there' : 'from every market'} for a glaze’s base, your
+            own and the standard ones still made: no colorants, opacifiers or suspenders, none with lead, none that
+            dissolves in water and no fluorine source. Where you buy is for this recipe only. Add any others to use
+            below.
           </p>
           {leadWanted && (
             <p className="hint">

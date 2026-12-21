@@ -39,7 +39,25 @@ export function AnalysisPanel({
       </div>
     );
   }
-  if (!analysis.result) return <p className="error">{analysis.problem}</p>;
+  const formulaNotes = (apart: boolean) =>
+    notes && (
+      <FormulaNotes
+        notes={notes}
+        body={body}
+        paper={paper}
+        apart={apart}
+        onReplaceLead={paper ? undefined : onReplaceLead}
+      />
+    );
+  // Lead and barium do not wait on the formula: a material it cannot read leaves them to say.
+  if (!analysis.result) {
+    return (
+      <>
+        <p className="error">{analysis.problem}</p>
+        {formulaNotes(false)}
+      </>
+    );
+  }
   const { result, additions } = analysis;
   const apart = additions && !additions.counted;
   return (
@@ -49,9 +67,7 @@ export function AnalysisPanel({
       ) : (
         result.umf && <UnityFormula umf={result.umf} apart={!!apart} paper={paper} />
       )}
-      {notes && (
-        <FormulaNotes notes={notes} body={body} paper={paper} onReplaceLead={paper ? undefined : onReplaceLead} />
-      )}
+      {formulaNotes(!!apart && additions.lines.length > 0)}
       <dl className="facts">
         {result.siAlRatio !== null && (
           <>
@@ -122,23 +138,28 @@ function FormulaNotes({
   notes,
   body,
   paper,
+  apart,
   onReplaceLead
 }: {
   notes: Pick<RecipeNotes, 'lead' | 'barium' | 'cone'>;
   body: boolean;
   paper: boolean;
+  /** The formula shown keeps additions apart, which lead and barium count: the fired ware has them. */
+  apart: boolean;
   onReplaceLead?: () => void;
 }) {
   const { lead, barium, cone } = notes;
   if (!lead && !barium && !cone) return null;
   const it = body ? 'it' : 'this glaze';
+  const inFormula = apart ? 'in the unity formula with the additions counted' : 'in the unity formula';
   const [headline, ...why] = cone?.sentences ?? [];
   return (
     <div className="formula-notes">
       {lead && (
         <p className="caution-note">
-          <strong>Contains lead:</strong> PbO {lead.unity.toFixed(3)} in the unity formula ({lead.percent.toFixed(0)}% of
-          the fired {body ? 'recipe' : 'glaze'}). Lead can leach from fired ware into food and drink, and only a laboratory
+          <strong>Contains lead:</strong> PbO {lead.unity < 0.0005 ? 'under 0.001' : lead.unity.toFixed(3)}{' '}
+          {inFormula} ({lead.percent < 0.5 ? 'under 1%' : `${lead.percent.toFixed(0)}%`} of the fired{' '}
+          {body ? 'recipe' : 'glaze'}). Lead can leach from fired ware into food and drink, and only a laboratory
           leach test of the fired piece can tell whether {it} does; a calculation cannot. Use it only where it never
           touches food or drink, or replace the lead.
         </p>
@@ -151,7 +172,7 @@ function FormulaNotes({
       )}
       {barium && (
         <p className="caution-note">
-          <strong>Contains barium:</strong> BaO {barium.unity.toFixed(2)} in the unity formula.{' '}
+          <strong>Contains barium:</strong> BaO {barium.unity.toFixed(2)} {inFormula}.{' '}
           {barium.likely
             ? 'Digitalfire says “any glaze that has 0.4 BaO would be off-the-scale for potential to leach”, so this one is likely to leach barium from fired ware into food and drink. Use it only where it never touches food or drink, unless a laboratory leach test of the fired piece shows it does not.'
             : 'Barium can leach from fired ware into food and drink, more so from a matte or underfired glaze; Digitalfire says “any glaze that has 0.4 BaO would be off-the-scale for potential to leach”. Only a laboratory leach test of the fired piece can tell whether this glaze does: have one done before using it where it touches food or drink.'}

@@ -71,6 +71,15 @@ describe('materials the catalog no longer counts as current', () => {
     expect(oldMaterials(lines, materialLibrary([own])).map((o) => o.material)).toEqual(['EPK Kaolin']);
   });
 
+  it('names a material once by whatever names the recipe gives it', () => {
+    const lines = glaze('10', [
+      ['Custer', '20'],
+      ['Custer Spar', '20'],
+      ['Silica', '30']
+    ]).lines;
+    expect(oldMaterials(lines, STANDARD_LIBRARY).map((o) => o.material)).toEqual(['Custer']);
+  });
+
   it('puts it in words', () => {
     expect(statusWords({ status: 'discontinued', since: '2023' })).toBe('has not been made since 2023');
     expect(statusWords({ status: 'scarce' })).toBe('is hard to get');
@@ -153,6 +162,9 @@ describe('the chemistry against the recipe’s cone', () => {
     expect(coneNote({ ...content, cone: '04', type: 'clay body' }, umfOf(content))).toBeNull();
     expect(coneNote({ ...content, cone: '' }, umfOf(content))).toBeNull();
     expect(coneNote({ ...content, cone: 'bisque' }, umfOf(content))).toBeNull();
+    // Two firings in the field: not read as the first of them.
+    expect(coneNote({ ...content, cone: '04 or 10' }, umfOf(content))).toBeNull();
+    expect(coneNote({ ...content, cone: '04' }, umfOf(content))?.verdict).toBe('hotter');
     expect(coneNote(content, null)).toBeNull();
   });
 
