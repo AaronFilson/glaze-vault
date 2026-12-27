@@ -56,6 +56,10 @@ describe('the recipes that use a material', () => {
     expect(leftOutWhy({ ...inMine, forks: [{} as never] }, team(true), null)).toBe(
       'Two versions of it wait to be settled: keep one first.'
     );
+    // Being changed on another computer: the vault refuses to save it there.
+    expect(leftOutWhy(inMine, team(true), null, new Map([['A', 'Sam']]))).toBe(
+      'Sam is changing it on another computer: swap it once they are done.'
+    );
   });
 
   it('names the batch sheets made from an earlier revision of those saved', () => {

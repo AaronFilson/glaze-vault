@@ -133,12 +133,15 @@ function alike(a: MaterialInput, b: MaterialInput): boolean {
  */
 export function oldMaterials(lines: RecipeLine[], library: MaterialLibrary): OldMaterial[] {
   const found: OldMaterial[] = [];
+  // By the catalog's record, so a material named two ways ("Custer", "Custer Spar") is one note.
+  const seen = new Set<string>();
   for (const line of lines) {
     const name = line.material.trim();
-    if (!name || found.some((old) => sameName(old.material, name))) continue;
+    if (!name) continue;
     if (library.own.some((material) => sameName(material.name, name))) continue;
     const record = standardRecord(name) as MaterialRecord | null;
-    if (!record || !isOld(record.status)) continue;
+    if (!record || !isOld(record.status) || seen.has(String(record.name))) continue;
+    seen.add(String(record.name));
     const substitutes: Substitute[] = [];
     const leaded = weightShare(record, 'PbO') > 0;
     for (const reference of record.substitutes ?? []) {
@@ -192,7 +195,8 @@ export function coneNote(content: RecipeContent, umf: Record<string, number> | n
   const cone = content.cone?.trim();
   if (isBody(content.type) || !cone || !umf) return null;
   const read = readFiring(HOST, 'cone ' + cone);
-  if (!read?.scale || !read.low) return null;
+  // Only a field that is all firing: "6 or 10" or "cone 6 ox / cone 10 red" names more than one cone.
+  if (!read?.scale || !read.low || !read.whole) return null;
   const process = content.atmosphere ? PROCESSES[content.atmosphere] : undefined;
   const firing: FiringBlock = {
     scale: read.scale,

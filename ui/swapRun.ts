@@ -17,6 +17,7 @@ import {
   suggestAmounts,
   type AdditiveRecord,
   type BaseChoice,
+  type FiringBand,
   type LeadMode,
   type MaterialRecord,
   type MessageParams,
@@ -34,6 +35,8 @@ export interface SwapRecord extends MaterialRecord {
   name: string;
   /** The material as the recipe names it ("Custer"), or as the person chose it: its line's words. */
   line: string;
+  /** Its line's place among the recipe's lines, for a recipe's own lines. */
+  index?: number;
   /** The material chosen to take its place, by the name it was chosen by (SwapJob's targets). */
   swapTo?: string;
 }
@@ -46,6 +49,8 @@ export interface SwapJob {
   targets: Record<string, SwapRecord>;
   /** What may be offered to bring a short oxide back: what Fit may choose from, none with lead. */
   standard: SwapRecord[];
+  /** The recipe's additions, for the cautions that read them (zinc with chrome, and the like). */
+  additives?: AdditiveRecord[];
 }
 
 /** The person's answers: materials to bring short oxides back, others to try, and, by name, those to
@@ -99,6 +104,8 @@ export interface SolveJob {
   offered: { material: SwapRecord; must: boolean }[];
   /** The firing, for the cautions; none when it is not said. */
   celsius?: number;
+  /** Its band, from its cone: a low firing allows fewer materials before a batch has too many. */
+  band?: FiringBand;
 }
 
 export type SwapStep =
@@ -171,13 +178,14 @@ function idsIn(known: SwapRecord[], names: string[]): unknown[] {
 export function runSwap(work: SwapStep): SwapOutcome {
   try {
     if (work.step === 'solve') {
-      const { target, offered, celsius } = work.job;
+      const { target, offered, celsius, band } = work.job;
       const known = offered.map((tried) => tried.material);
       return {
         solved: solveTarget(HOST, target, offered, {
           avoid: idsIn(known, work.avoid),
           uncapped: idsIn(known, work.uncapped),
-          ...(celsius === undefined ? {} : { celsius })
+          ...(celsius === undefined ? {} : { celsius }),
+          ...(band === undefined ? {} : { band })
         })
       };
     }
@@ -217,6 +225,7 @@ export function runSwap(work: SwapStep): SwapOutcome {
     return {
       suggestion: suggestAmounts(HOST, job.lines, find, answers.bringIn, '', {
         allowLead: true,
+        additives: job.additives ?? [],
         tries: answers.tries.map((material) => ({ material, must: false })),
         avoid: idsOf(job, answers, answers.avoid),
         uncapped: idsOf(job, answers, answers.uncapped)

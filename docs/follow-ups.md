@@ -16,17 +16,14 @@ Work decided on but not done yet, with the reason it waits.
 
 ## Next for one person ([ADR 6](adr/0006-one-person-first.md))
 
-- **Glazecalc's recipe tools** ([the plan](plans/recipe-tools.md), [ADR 41](adr/0041-recipe-tools-from-the-core.md),
-  Aaron's answers of 2026-12-16): all six stages, in order. What needs a look (materials no longer
-  made, lead and barium, the stated cone, batch sheets behind or with lead), swapping materials in
-  one recipe and across the vault in one step, matching from what is on hand (a new kind of
-  record), replacing lead, and a recipe from a formula. All six are built: what needs a look,
-  with each recipe in the list saying why; swapping in one recipe, bodies included and raw lead
-  offered its frit, labelled; and swapping across the vault in one save, with **Not fired since its
-  materials changed**; matching a recipe with what is on hand, from an On hand list kept per
-  collection (a new kind of record, schema 15); and replacing lead, rebuilt or on a frit's base, with
-  where the materials are bought asked each time; and a new recipe from a formula, from the
-  materials on hand or every material sold where the works buys, its notes naming the formula.
+- **Left from the review of the recipe tools** ([ADR 41](adr/0041-recipe-tools-from-the-core.md#the-review-2026-12-20),
+  2026-12-20; all six stages are built). In `@glazecalc/core`: the lead rebuild finds raw clay by
+  category alone and lead and colorants by fields alone, and the shelf match takes the last line's
+  amount for a material on two lines; the vault works around each. In the vault: the summary of a
+  swap across the vault is gone once a recipe is opened from it; focus goes to a tool's heading when
+  it opens but not back to what opened it when it closes; "Not fired since" reads the fired revision
+  by number, which a fork can share; and Settings › Prices still lists collections by role rather
+  than by whether their chemistry is read, as On hand now does.
 - More import formats ([ADR 10](adr/0010-importing.md)): Digitalfire's material XML (MDT) once a
   real file is at hand to check against, and Glazy's YAML dumps.
 

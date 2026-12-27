@@ -38,6 +38,9 @@ group('the audit log in words', () => {
     expect(describe(entry({ action: 'opened', kind: 'firing', record: 'f123456789' }), names)).toBe(
       'Opened a firing (f1234567)'
     );
+    expect(describe(entry({ action: 'opened', kind: 'onhand', record: 'h123456789' }), names)).toBe(
+      'Opened an On hand list (h1234567)'
+    );
     expect(describe(entry({ action: 'person-added', detail: 'person ben' }), names)).toBe('Added Ben');
     expect(describe(entry({ action: 'person-removed', detail: 'person gone12345' }), names)).toBe(
       'Removed someone (gone1234)'

@@ -72,7 +72,8 @@ export function describe(entry: AuditEntry, names: AuditNames): string {
   const parts = [action];
   if (entry.kind && entry.record) {
     const name = names.records[entry.record];
-    parts.push(name ? `${KINDS[entry.kind]} "${name}"` : `a ${KINDS[entry.kind]} (${short(entry.record)})`);
+    const kind = KINDS[entry.kind] ?? entry.kind;
+    parts.push(name ? `${kind} "${name}"` : `${/^[aeiou]/i.test(kind) ? 'an' : 'a'} ${kind} (${short(entry.record)})`);
   }
   // Directory changes name a person or a role in their detail.
   const subject = entry.detail?.match(/^person (.+)$/);

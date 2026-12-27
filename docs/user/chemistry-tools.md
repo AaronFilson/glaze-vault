@@ -119,14 +119,20 @@ another's place, and can work out amounts that bring the recipe's fired oxides b
    for**: limits newly crossed, an amount too small to weigh well, a frit that still has lead.
    **Leave out** beside a material it brought in works it out again without it.
 5. **Use the swapped recipe** puts it in the editor as unsaved changes, to look over and **Save** as
-   a new revision; **Save as a new recipe** keeps it as *Name, swapped*. The recipe's history is the
-   record of the swap: nothing is written in its notes.
+   a new revision; **Save as a new recipe** keeps it as *Name, swapped*. Each line stays in its
+   place, with its amount as you typed it where it has not changed, and a material brought in comes
+   after the base. The recipe's history is the record of the swap: nothing is written in its notes.
 
 Additions, such as a colorant, are swapped at their own amount and left out of the sums. A clay body,
 slip or engobe is swapped the same way, but the chemistry says nothing of how it throws, dries,
 shrinks or casts, and it says so: test it before making it in quantity. Nothing with lead is
 suggested to bring an oxide back, nor a mineral as a formula, such as *Soda Feldspar (theoretical)*,
 which nobody sells.
+
+In a vault that syncs, if a newer revision of the recipe comes from another computer while **Fit**,
+**Swap**, **Match** or **Replace lead** is open, it starts again from the new one and says so, so
+nothing worked out from the old one is used or saved over it. A material changed elsewhere drops
+what was worked out, and keeps what you chose.
 
 ### In every recipe at once
 
@@ -138,19 +144,21 @@ sitting. Choose **Swap Custer Spar in every recipe…** under a recipe's note on
 1. **Material to swap out** and **In its place** work as on one recipe. Below them, **Recipes that
    use** it lists every recipe that names it, under any of its names (*Custer* and *Custer Spar*),
    among those whose chemistry you read. Untick any to leave out. A recipe you may not change, one
-   with two versions waiting to be settled, or the one open with changes not saved is left out, and
-   says why.
+   with two versions waiting to be settled, the one open with changes not saved, or, in a vault that
+   syncs, one someone is changing on another computer is left out, and says why.
 2. Choose **Suggest amounts for each**, or **Gram for gram**, and **Work them out**. Each recipe is
    worked out in turn, saying how far it has got; **Stop** stops after the one it is on.
 3. A recipe that leaves an oxide short asks, as on one recipe, under **Bring back what … gave**.
-   Nothing is chosen to start with. **Every recipe short of soda (Na₂O)** answers them all at once:
-   each material says how many of the recipes it is offered for, and answers only those. Then **Work
-   out the answered**. A recipe whose question is not answered is left out when you save.
+   Nothing is chosen to start with. To answer them all at once, choose under **Every recipe short of
+   soda (Na₂O)** and **Answer them all**: each material says how many of the recipes it is offered
+   for, and answers only those. Then **Work out the answered**. A recipe whose question is not
+   answered is left out when you save.
 4. **Look** beside a recipe shows its result, as on one recipe; none has to be looked at.
 5. **Save** saves every recipe worked out, each as a new revision, all at once or, if anything goes
    wrong, none. It then lists the recipes to test fire, those left out and why, and the
    [batch sheets](sharing.md) now made from an earlier revision of their recipe, to make again once
-   the recipe has been fired.
+   the recipe has been fired. A recipe that a sync changed after it was worked out is left out, not
+   saved over: **Work them out** again for it.
 
 Each recipe keeps its earlier revisions: **Compare** shows what the swap changed, and the
 [firing log](firing-log.md) says which have not been fired since.
@@ -171,7 +179,13 @@ once fired, such as CMC gum, can be on the list, but says so, and no match uses 
 In a [shared vault](sharing.md), each collection can have a list of its own: choose it under **On
 hand in**. A recipe is matched with its own collection's list, or, where that has none, with the
 newest list you can open. Formulators and admins may change a list, and a role of your own may be
-given **On hand**; batch operators do not see the lists.
+given **On hand**; batch operators, and roles that do not read the chemistry, do not see the lists.
+
+A material is on the list once, by whatever name it was first given: *Quartz* is Silica. If two
+computers each made a collection's first list before they synced, the collection shows every material
+on both, and saving keeps them as one list. A list a sync changes while you have it open shows the
+change at once, unless you have changed it too; then saving makes two versions to keep one of, as a
+recipe's does.
 
 ### Matching
 
@@ -220,12 +234,16 @@ but kept.
    lead (Naples yellow, chrome reds), copper turning bluer, an iron honey glaze less warm, a rise in
    expansion that may craze, and, when **Anywhere** brought in materials from different countries,
    where each is sold. **Leave out** beside a material a rebuild brought in works it out again
-   without it, and **Allow more** lifts a cap, such as raw whiting's 5% at low fire.
+   without it, and stays left out when you change anything else, until **Allow them again**; the
+   kaolin a rebuild must have, when the recipe has no clay of its own, is not offered. **Allow
+   more** lifts a cap, such as raw whiting's 5% at low fire.
 7. **Use the recipe without lead** puts it in the editor as unsaved changes; **Save as a new recipe**
    keeps it as *Name, lead replaced*. Either gives the recipe the cone it was worked out for, when
    its own says another or none.
 
 Additions and colorants are kept as they are, whether or not their line is marked as an addition.
+Your own materials count as the catalog's do: a clay of your own, by its class or its analysis, is
+the clay the rebuild keeps, and a frit of your own with lead is the lead it replaces.
 The new glaze will not match lead's gloss, clarity or colour exactly, so test a small batch on your
 own clay. Having no lead does not by itself make a glaze safe with food: that depends on the whole
 formula and the firing.
@@ -249,7 +267,8 @@ does. It uses as few of the materials you choose as come near the formula, and s
    recipe's cone. It can be left **Not said**.
 4. **Make it from** **The materials on hand**, your On hand list, or, in a shared vault, the list of
    the collection you choose under **On hand in**; or **Every material**, yours and the standard ones
-   still made, with none that has lead, dissolves in water or brings fluorine. With every material,
+   still made for a glaze's base, with no colorants, opacifiers or suspenders, and none that has lead,
+   dissolves in water or brings fluorine. With every material,
    **Materials sold in** is where you buy, **Anywhere** to start, for this recipe only. With no On hand
    list, it starts from every material.
 5. Each material on hand **May use**, **Must use** or is left out; one with lead starts left out

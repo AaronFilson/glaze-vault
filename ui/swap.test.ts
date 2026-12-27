@@ -48,6 +48,20 @@ describe('what each line can be swapped for', () => {
     expect([...firstSwaps(rows)]).toEqual([[0, 'G-200 EU Feldspar']]);
   });
 
+  it('offers what replaces an old material on each line that names it, by any name', () => {
+    const rows = swapRows(
+      recipe([
+        ['Custer', '20'],
+        ['Custer Spar', '20'],
+        ['Silica', '30']
+      ]),
+      STANDARD_LIBRARY
+    );
+    expect(rows[0].old?.substitutes.length).toBeGreaterThan(0);
+    expect(rows[1].old).toBe(rows[0].old);
+    expect(rows[2].old).toBeNull();
+  });
+
   it('offers a lead frit only in place of raw lead, and says it still has lead', () => {
     const [row] = swapRows(recipe([['Litharge', '60']]), STANDARD_LIBRARY);
     expect(row.old?.substitutes.map((s) => [s.name, s.lead])).toEqual([
@@ -76,6 +90,47 @@ describe('swapping', () => {
       { material: 'Grolleg China Clay', amount: '12' },
       { material: 'Yellow Iron Oxide', amount: '10', addition: true }
     ]);
+  });
+
+  it('keeps each line in its place and its amount as typed, with what was kept out where it was', () => {
+    const setup = setUp(
+      recipe([
+        ['Custer', '40'],
+        ['Bentonite', '2', true],
+        ['Silica', '30.0'],
+        ['Epsom Salts', ''],
+        ['Whiting', '12,5'],
+        ['Grolleg China Clay', '15.5']
+      ]),
+      [[0, 'G-200 EU Feldspar']]
+    );
+    const outcome = runSwap({ step: 'gram', job: setup.job });
+    if (!('materials' in outcome)) throw new Error(JSON.stringify(outcome));
+    expect(swappedLines(setup, outcome.materials)).toEqual([
+      { material: 'G-200 EU Feldspar', amount: '40' },
+      { material: 'Bentonite', amount: '2', addition: true },
+      { material: 'Silica', amount: '30.0' },
+      { material: 'Epsom Salts', amount: '' },
+      { material: 'Whiting', amount: '12,5' },
+      { material: 'Grolleg China Clay', amount: '15.5' }
+    ]);
+  });
+
+  it('gives Suggest amounts the additions, for the cautions that read colors', () => {
+    const content = recipe([
+      ['Ferro Frit 3134', '25'],
+      ['G-200 EU Feldspar', '25'],
+      ['Silica', '25'],
+      ['Whiting', '10'],
+      ['Grolleg China Clay', '15'],
+      ['Chromium Oxide', '2', true]
+    ]);
+    const setup = setUp(content, [[0, 'Zinc Frit 32.22 (Keramikos)']]);
+    expect(setup.job.additives?.map((a) => a.line)).toEqual(['Chromium Oxide']);
+    const answers = { bringIn: [], tries: [], avoid: [], uncapped: [] };
+    const outcome = runSwap({ step: 'suggest', job: setup.job, answers });
+    if (!('suggestion' in outcome)) throw new Error(JSON.stringify(outcome));
+    expect(outcome.suggestion.cautions.map((c) => c.check)).toContain('zinc-chrome');
   });
 
   it('adds a material swapped in to the same one already in the recipe', () => {

@@ -214,6 +214,36 @@ describe('what it is made from', () => {
       STANDARD_LIBRARY
     );
     expect(out).toEqual({ problem: 'Every material on hand is left out: let it use some.' });
+    const unknown = setUpSolve(
+      {
+        kind: 'unity',
+        values: FIELDS,
+        from: 'onHand',
+        rows: rowsFor(['Unobtainium', 'CMC Gum'], false, STANDARD_LIBRARY),
+        region: '',
+        standard: STANDARD,
+        cone: ''
+      },
+      STANDARD_LIBRARY
+    );
+    expect(unknown).toEqual({
+      problem:
+        'None of the materials on hand can be used: Glaze Vault does not know them, or they add nothing once fired. Add others, or make it from every material.'
+    });
+  });
+
+  it('gives the core the firing’s band with its temperature, for the cautions of a low firing', () => {
+    const at = (cone: string) => {
+      const setup = setUpSolve(
+        { kind: 'unity', values: FIELDS, from: 'every', rows: [], region: 'US', standard: STANDARD, cone },
+        STANDARD_LIBRARY
+      );
+      if ('problem' in setup) throw new Error(setup.problem);
+      return setup.job;
+    };
+    expect(at('04')).toMatchObject({ band: 'low' });
+    expect(at('6')).toMatchObject({ band: 'mid' });
+    expect(at('')).not.toHaveProperty('band');
   });
 
   it('from every material, adds those added and leaves out what is left out, in its words', () => {

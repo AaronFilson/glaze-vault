@@ -164,7 +164,9 @@ need a second look. Nothing here changes a recipe.
   tiles. Lead, lithium, zinc and ash glazes, and those for raku, salt or soda and wood firings, are
   not judged, and a quieter line says why.
 
-These print with the recipe, under its formula.
+Lead, barium and the cone note print with the recipe, under its formula. Lead and barium are said
+even when a material in the recipe cannot be read, and count the additions, as the fired ware has
+them: with **additions kept apart** from the formula, they say so.
 
 ### Additions in the unity formula
 

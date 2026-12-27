@@ -72,7 +72,7 @@ export function PrintView({
           <p className="notes">{content.notes}</p>
         </>
       )}
-      {job.kind === 'recipe' && analysis?.result && (
+      {job.kind === 'recipe' && analysis && (
         <div className="paper-analysis">
           <AnalysisPanel
             analysis={analysis}

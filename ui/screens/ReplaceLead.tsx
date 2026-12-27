@@ -27,6 +27,7 @@ import { leadNote, listOf, marketsWords } from '../recipeNotes';
 import { offeredRecords, problemWords, recordOf, swappedLines } from '../swap';
 import type { LeadAnswers, SwapRecord } from '../swapRun';
 import { SwapResult } from './Swap';
+import { StartedAgain, useHeadingFocus, useStaleOn } from './ToolView';
 
 /** A replacement worked out: what it was worked out with, its lines, and what the core said of them. */
 interface Replaced {
@@ -51,7 +52,8 @@ export function ReplaceLead({
   library,
   onUse,
   onSaveNew,
-  onClose
+  onClose,
+  restarted = false
 }: {
   recipe: RecipeContent;
   library: MaterialLibrary;
@@ -61,7 +63,10 @@ export function ReplaceLead({
   /** Saves the new recipe as a new one; absent when the person may not make recipes. */
   onSaveNew?: (content: RecipeContent) => Promise<void>;
   onClose: () => void;
+  /** It started again with a newer revision of its recipe, which a sync brought (Recipes.tsx). */
+  restarted?: boolean;
 }) {
+  const heading = useHeadingFocus();
   const [cone, setCone] = useState(() => startingCone(recipe));
   const [mode, setMode] = useState<LeadMode>('rebuild');
   const [region, setRegion] = useState('');
@@ -73,6 +78,9 @@ export function ReplaceLead({
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState('');
   const [replaced, setReplaced] = useState<Replaced | null>(null);
+  /** Left out and allowed more, by name, kept when anything else is changed, as for a recipe from a formula. */
+  const [avoid, setAvoid] = useState<string[]>([]);
+  const [uncapped, setUncapped] = useState<string[]>([]);
   const [saved, setSaved] = useState(false);
   const { additions } = useFormulaView();
   /** Count the runs, so one that comes back after its inputs changed, or the screen closed, is dropped. */
@@ -134,6 +142,8 @@ export function ReplaceLead({
     setProblem('');
     setSaved(false);
   };
+  // A material changed elsewhere, or its analysis, drops what was worked out from the old.
+  useStaleOn([library], stale);
 
   const regionsOf = (id: unknown) => standard.find((r) => idOf(r) === id)?.region ?? [];
 
@@ -156,7 +166,7 @@ export function ReplaceLead({
         }
         if (record) tried.push({ material: record, must: t.must });
       }
-      more = { tries: tried, avoid: [], uncapped: [] };
+      more = { tries: tried, avoid, uncapped };
     }
     const answers: LeadAnswers = { mode, base, ...more };
     const mine = ++runs.current;
@@ -197,11 +207,12 @@ export function ReplaceLead({
   return (
     <main className="settings compare swap replace-lead no-print">
       <div className="row">
-        <h1>Replace the lead in {recipe.name || 'Untitled'}</h1>
+        <h1 ref={heading} tabIndex={-1}>Replace the lead in {recipe.name || 'Untitled'}</h1>
         <button type="button" className="end" onClick={onClose}>
           Done
         </button>
       </div>
+      {restarted && <StartedAgain />}
       <p className="hint">
         Rebuilds the glaze without lead on a lead-free frit, or carries its colours onto the frit’s own base. Only a
         test firing shows how it looks and fits your clay. Nothing changes until you use or save the result.
@@ -389,6 +400,22 @@ export function ReplaceLead({
           {problem}
         </p>
       )}
+      {mode === 'rebuild' && avoid.length > 0 && (
+        <p className="hint">
+          Left out: {listOf(avoid)}.{' '}
+          <button
+            type="button"
+            className="link"
+            disabled={busy}
+            onClick={() => {
+              setAvoid([]);
+              stale();
+            }}
+          >
+            Allow them again
+          </button>
+        </p>
+      )}
 
       {replaced && result && (
         <SwapResult
@@ -400,19 +427,23 @@ export function ReplaceLead({
           summary={result.how}
           watchFirst={result.first}
           watchLast={LEAD_AFTER}
-          fixed={[replaced.base]}
+          fixed={[replaced.base, ...mustClay(replaced)]}
           saved={saved}
           busy={busy}
           onLeaveOut={(name, line) => {
             const a = replaced.answers;
+            const tried = a.tries.find((t) => t.material.name === name || t.material.line === line);
+            if (tried) setTries(tries.filter((t) => !sameName(t.name, tried.material.line)));
+            setAvoid([...avoid, name]);
             void replace({
-              tries: a.tries.filter((t) => t.material.name !== name && t.material.line !== line),
+              tries: a.tries.filter((t) => t !== tried),
               avoid: [...a.avoid, name],
               uncapped: a.uncapped
             });
           }}
           onAllowMore={(more) => {
             const a = replaced.answers;
+            setUncapped([...uncapped, ...more]);
             void replace({ tries: a.tries, avoid: a.avoid, uncapped: [...a.uncapped, ...more] });
           }}
           onUse={onUse && (() => onUse(replaced.lines, newCone))}
@@ -434,6 +465,14 @@ export function ReplaceLead({
   );
 }
 
+/** The kaolin a rebuild must bring in, when the recipe has no raw clay of its own to keep: it is not
+ * offered to leave out, as the rebuild keeps it whatever is said. */
+function mustClay({ replacement, answers, setup }: Replaced): string[] {
+  if (answers.mode !== 'rebuild') return [];
+  const known = new Set([...setup.job.lines, ...answers.tries.map((t) => t.material)].map(idOf));
+  return replacement.materials.filter((m) => m.category === 'clay' && !known.has(idOf(m))).map((m) => m.line);
+}
+
 /** What a replacement says: what was done, then first under What to watch for, materials from different
  * markets, lead kept in an addition, and the cone it sets. */
 function resultWords(recipe: RecipeContent, library: MaterialLibrary, replaced: Replaced, cone: string | undefined) {
@@ -442,7 +481,8 @@ function resultWords(recipe: RecipeContent, library: MaterialLibrary, replaced: 
   const brought = replacement.materials.filter((m) => !known.has(idOf(m)));
   const clay = replacement.materials.find((m) => !sameName(m.line, replaced.base))?.line ?? null;
   const leaded = setup.kept.filter((line) => leadNote([line], library)).map((line) => line.material.trim());
-  const apart = answers.mode === 'rebuild' ? soldApart(brought) : null;
+  // Only for anywhere: a market chosen is where it is bought, whatever else the catalog says it is sold in.
+  const apart = answers.mode === 'rebuild' && !setup.job.region ? soldApart(brought) : null;
   const was = recipe.cone?.trim();
   const first = [
     ...(apart ? [apart] : []),

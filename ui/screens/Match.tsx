@@ -10,13 +10,14 @@ import type { MaterialLibrary, RecipeContent, RecipeLine } from '../chemistry';
 import { useFormulaView } from '../formulaView';
 import { Icon } from '../Icon';
 import { matchRows, setUpMatch, type MatchSetup, type Use } from '../match';
-import { EMPTY_ON_HAND, onHand, onHandListFor, withMaterials, withoutMaterial, type OnHandContent } from '../onHand';
+import { onHand, onHandListFor, withMaterials, withoutMaterial, type OnHandContent } from '../onHand';
 import { leadNote, listOf } from '../recipeNotes';
 import { problemWords, swappedLines } from '../swap';
 import type { SwapRecord } from '../swapRun';
 import { canEdit, collectionLabel } from '../team';
-import { AddOnHand, saveOnHand } from './OnHand';
+import { AddOnHand, focusAfterTaking, listsIn, onHandReadable, useOnHandList } from './OnHand';
 import { SwapResult } from './Swap';
+import { StartedAgain, useHeadingFocus, useStaleOn } from './ToolView';
 
 /** A match worked out: its lines, and what the core said of them. */
 interface Matched {
@@ -41,7 +42,8 @@ export function Match({
   onListSaved,
   onUse,
   onSaveNew,
-  onClose
+  onClose,
+  restarted = false
 }: {
   recipe: RecipeContent;
   library: MaterialLibrary;
@@ -52,31 +54,33 @@ export function Match({
   access: Access | null;
   /** Collections' names, in a team's vault. */
   names: Record<string, string>;
-  onListSaved: (saved: Revision<OnHandContent>) => void;
+  onListSaved: (saved: Revision<OnHandContent>, gone: string[]) => void;
   /** Puts the matched lines in the editor as unsaved changes; absent when the recipe may not change. */
   onUse?: (lines: RecipeLine[]) => void;
   /** Saves the matched recipe as a new one; absent when the person may not make recipes. */
   onSaveNew?: (content: RecipeContent) => Promise<void>;
   onClose: () => void;
+  /** It started again with a newer revision of its recipe, which a sync brought (Recipes.tsx). */
+  restarted?: boolean;
 }) {
+  const heading = useHeadingFocus();
   const listId = useId();
   const team = !!access?.team;
-  const readable = (access?.collections ?? []).filter((c) => c.role !== 'operator');
+  const readable = onHandReadable(access);
   const [chosen, setChosen] = useState<string | null>(() =>
     team ? (onHandListFor(lists, collection)?.collectionId ?? collection ?? readable[0]?.id ?? null) : null
   );
-  const list = team ? (lists.find((l) => l.collectionId === chosen) ?? null) : (lists[0] ?? null);
+  const { list, others } = listsIn(lists, team, chosen);
   const editable = !team || canEdit(access, chosen, 'onhand');
-  const [draft, setDraft] = useState<OnHandContent>(() => list?.content ?? EMPTY_ON_HAND);
-  const [changed, setChanged] = useState(false);
+  const onList = useOnHandList({ list, others, library, collection: team ? chosen : null, onSaved: onListSaved });
+  const { draft, changed } = onList;
+  const table = useRef<HTMLTableElement>(null);
   const [uses, setUses] = useState<Map<string, Use>>(() => new Map());
   const [uncapped, setUncapped] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState('');
   const [matched, setMatched] = useState<Matched | null>(null);
   const [saved, setSaved] = useState(false);
-  const [listSaving, setListSaving] = useState(false);
-  const [listMessage, setListMessage] = useState('');
   const { additions } = useFormulaView();
   /** Counts the runs, so one that comes back after its inputs changed, or the screen closed, is dropped. */
   const runs = useRef(0);
@@ -85,8 +89,10 @@ export function Match({
   const rows = useMemo(() => matchRows(draft.materials, recipe, library, uses), [draft, recipe, library, uses]);
   const recipeLead = useMemo(() => !!leadNote(recipe.lines, library), [recipe.lines, library]);
   const notOnList = useMemo(
-    () => [...new Set(recipe.lines.map((l) => l.material.trim()).filter((name) => name && !onHand(draft, name)))],
-    [recipe.lines, draft]
+    () => [
+      ...new Set(recipe.lines.map((l) => l.material.trim()).filter((name) => name && !onHand(draft, name, library)))
+    ],
+    [recipe.lines, draft, library]
   );
 
   /** Anything changed drops what was worked out. */
@@ -97,10 +103,10 @@ export function Match({
     setProblem('');
     setSaved(false);
   };
+  // A material changed elsewhere, or a list, drops what was worked out from the old.
+  useStaleOn([library, lists.map((l) => l.revisionId).join(' ')], stale);
   const changeList = (next: OnHandContent) => {
-    setDraft(next);
-    setChanged(true);
-    setListMessage('');
+    onList.change(next);
     stale();
   };
   const setUse = (name: string, use: Use) => {
@@ -133,19 +139,6 @@ export function Match({
     }
   };
 
-  const saveList = async () => {
-    setListSaving(true);
-    setListMessage('');
-    try {
-      onListSaved(await saveOnHand(list, team ? chosen : null, draft));
-      setChanged(false);
-      setListMessage('On hand saved.');
-    } catch (e) {
-      setListMessage(errorText(e));
-    } finally {
-      setListSaving(false);
-    }
-  };
 
   const matchedLead = matched
     ? matched.match.materials.filter((m) => leadNote([{ material: m.line, amount: '1' }], library)).map((m) => m.line)
@@ -162,11 +155,12 @@ export function Match({
   return (
     <main className="settings compare swap match no-print">
       <div className="row">
-        <h1>Match {recipe.name || 'Untitled'} with what is on hand</h1>
+        <h1 ref={heading} tabIndex={-1}>Match {recipe.name || 'Untitled'} with what is on hand</h1>
         <button type="button" className="end" onClick={onClose}>
           Done
         </button>
       </div>
+      {restarted && <StartedAgain />}
       <p className="hint">
         The match uses only the materials on hand, as few as it can, to come as near this recipe’s fired oxides as they
         allow. Nothing changes until you use or save the result.
@@ -179,11 +173,7 @@ export function Match({
             id={listId}
             value={chosen ?? ''}
             onChange={(e) => {
-              const next = e.target.value;
-              setChosen(next);
-              setDraft(lists.find((l) => l.collectionId === next)?.content ?? EMPTY_ON_HAND);
-              setChanged(false);
-              setListMessage('');
+              setChosen(e.target.value);
               stale();
             }}
           >
@@ -198,8 +188,9 @@ export function Match({
       )}
 
       <h2 className="section-heading">On hand</h2>
+      {onList.together && <p className="notice">{onList.together}</p>}
       {rows.length ? (
-        <table className="lines match-lines">
+        <table className="lines match-lines" ref={table}>
           <thead>
             <tr>
               <th scope="col">Material</th>
@@ -212,7 +203,7 @@ export function Match({
             </tr>
           </thead>
           <tbody>
-            {rows.map((row) => (
+            {rows.map((row, index) => (
               <tr key={row.name}>
                 <td>
                   {row.name}
@@ -239,7 +230,11 @@ export function Match({
                       type="button"
                       className="link"
                       aria-label={`Take ${row.name} off the list`}
-                      onClick={() => changeList(withoutMaterial(draft, row.name))}
+                      disabled={onList.saving}
+                      onClick={() => {
+                        changeList(withoutMaterial(draft, row.name, library));
+                        focusAfterTaking(table.current, index, 'match-add');
+                      }}
                     >
                       <Icon name="x" size={12} />
                     </button>
@@ -255,10 +250,20 @@ export function Match({
       {rows.some((row) => row.lead) && !recipeLead && (
         <p className="hint">Materials with lead start left out, as this recipe has none.</p>
       )}
-      <AddOnHand id="match-add" library={library} onAdd={(name) => changeList(withMaterials(draft, [name]))} />
+      <AddOnHand
+        id="match-add"
+        library={library}
+        disabled={onList.saving}
+        onAdd={(name) => changeList(withMaterials(draft, [name], library))}
+      />
       {notOnList.length > 0 && (
         <p>
-          <button type="button" className="link" onClick={() => changeList(withMaterials(draft, notOnList))}>
+          <button
+            type="button"
+            className="link"
+            disabled={onList.saving}
+            onClick={() => changeList(withMaterials(draft, notOnList, library))}
+          >
             Add the materials in this recipe
           </button>{' '}
           <span className="hint">({listOf(notOnList)} not on the list)</span>
@@ -267,20 +272,25 @@ export function Match({
       {changed &&
         (editable ? (
           <div className="row">
-            <button type="button" disabled={listSaving} onClick={() => void saveList()}>
+            <button type="button" disabled={onList.saving} onClick={() => void onList.save()}>
               <Icon name="save" />
-              {listSaving ? 'Saving…' : 'Save the list'}
+              {onList.saving ? 'Saving…' : 'Save the list'}
             </button>
             <span className="hint" role="status">
-              {listMessage || 'The match uses the list as it is here, saved or not.'}
+              {onList.message || 'The match uses the list as it is here, saved or not.'}
             </span>
           </div>
         ) : (
           <p className="hint">You may not change this list: what you add here is for this match only.</p>
         ))}
-      {!changed && listMessage && (
+      {!changed && onList.message && (
         <p className="hint" role="status">
-          {listMessage}
+          {onList.message}
+        </p>
+      )}
+      {onList.error && (
+        <p role="alert" className="error">
+          {onList.error}
         </p>
       )}
 

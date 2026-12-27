@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type Dispatch, type SetStateAction } from 'react';
 import type { RecipeHead } from '../api';
 import { bodyMakeup, isBody, otherBasis } from '../body';
 import { numberOf, type Analysis, type MaterialLibrary, type RecipeContent, type RecipeLine } from '../chemistry';
@@ -54,6 +54,18 @@ export function sameRecipe(a: RecipeContent, b: RecipeContent): boolean {
 }
 
 /** The recipe list, an editor for one, and its unity formula. */
+/** The list's search and whether it shows only the recipes that need a look. */
+export interface ListFilter {
+  value: { search: string; onlyLook: boolean };
+  onChange: Dispatch<SetStateAction<ListFilter['value']>>;
+}
+
+export const NO_FILTER: ListFilter['value'] = { search: '', onlyLook: false };
+
+/** What the Needs a look filter keeps, shown on hover or focus and read out with it. */
+const NEEDS_LOOK_WHY =
+  'A material no longer made or hard to get, lead or barium, materials changed since its last firing, or chemistry that looks like another firing than the cone';
+
 export function RecipeEditor({
   recipes,
   deleted,
@@ -85,7 +97,8 @@ export function RecipeEditor({
   onSwapAcross,
   onReplaceLead,
   onFromFormula,
-  withoutChemistry = false
+  withoutChemistry = false,
+  listFilter
 }: {
   recipes: RecipeHead[];
   deleted: RecipeHead[];
@@ -138,12 +151,17 @@ export function RecipeEditor({
   /** This person reads the recipe's collection without its chemistry: no lines, notes or
    * unity formula to show. */
   withoutChemistry?: boolean;
+  /** The list's search and Needs a look filter, kept by the screen so they outlast a tool's view. */
+  listFilter?: ListFilter;
 }) {
   const { current, draft, setDraft, changed, viewing } = editor;
   const shown = viewing?.content ?? draft;
-  const [search, setSearch] = useState('');
+  const [ownFilter, setOwnFilter] = useState<ListFilter['value']>(NO_FILTER);
+  const { search, onlyLook } = listFilter?.value ?? ownFilter;
+  const setFilter = listFilter?.onChange ?? setOwnFilter;
+  const setSearch = (search: string) => setFilter((f) => ({ ...f, search }));
+  const setOnlyLook = (onlyLook: boolean) => setFilter((f) => ({ ...f, onlyLook }));
   const [order, setOrder] = useState<RecipeOrder>(savedOrder);
-  const [onlyLook, setOnlyLook] = useState(false);
   const looking = onlyLook && !!needsLook;
   const found = (list: RecipeHead[]) =>
     sortRecipes(
@@ -201,7 +219,7 @@ export function RecipeEditor({
             From a formula…
           </button>
         )}
-        {recipes.length > 1 && (
+        {(recipes.length > 1 || search) && (
           <div className="find">
             <input
               type="search"
@@ -231,16 +249,22 @@ export function RecipeEditor({
             </select>
           </div>
         )}
-        {needsLook && recipes.length > 1 && (needsLook.size > 0 || onlyLook) && (
-          <label
-            className="check needs-look"
-            data-tip="A material no longer made or hard to get, lead or barium, materials changed since its last firing, or chemistry that looks like another firing than the cone"
-            data-tip-side="right"
-            data-tip-wrap=""
-          >
-            <input type="checkbox" checked={onlyLook} onChange={(e) => setOnlyLook(e.target.checked)} />
-            Needs a look ({needsLook.size})
-          </label>
+        {/* Once ticked it stays, so the list it filters can always be had back. */}
+        {needsLook && ((recipes.length > 1 && needsLook.size > 0) || onlyLook) && (
+          <>
+            <label className="check needs-look" data-tip={NEEDS_LOOK_WHY} data-tip-side="right" data-tip-wrap="">
+              <input
+                type="checkbox"
+                checked={onlyLook}
+                aria-describedby="needs-look-why"
+                onChange={(e) => setOnlyLook(e.target.checked)}
+              />
+              Needs a look ({needsLook.size})
+            </label>
+            <span className="visually-hidden" id="needs-look-why">
+              {NEEDS_LOOK_WHY}
+            </span>
+          </>
         )}
         {recipes.length === 0 ? (
           <p className="hint">No recipes yet.</p>
@@ -379,64 +403,70 @@ export function RecipeEditor({
           </fieldset>
         </section>
         {!withoutChemistry && (
-          <fieldset className="plain" disabled={locked}>
+          <>
             <section className="panel" aria-labelledby="recipe-materials-heading">
               <h2 className="panel-title" id="recipe-materials-heading">
                 <Icon name="flask" />
                 Materials
               </h2>
-              <LinesTable
-                rows={baseRows}
-                kind="material"
-                total={totals?.base}
-                onLine={setLine}
-                onRemove={removeLine}
-                onMove={moveLine}
-              />
-              <datalist id="materials">
-                {library.names.map(({ name, yours }) => (
-                  <option key={name} value={name} label={yours ? 'Your material' : undefined} />
-                ))}
-              </datalist>
-              <div className="line-buttons">
-                <button type="button" className="add-line" onClick={() => addLine(false)}>
-                  <Icon name="plus" />
-                  Add material
-                </button>
-                {!addedRows.length && addAddition}
-              </div>
-              {addedRows.length > 0 && (
-                <section className="additions" aria-labelledby="recipe-additions-heading">
-                  <h3 id="recipe-additions-heading">
-                    Additions{' '}
-                    <span className="hint">on top of the base, which adds up to 100</span>
-                  </h3>
-                  <LinesTable
-                    rows={addedRows}
-                    kind="addition"
-                    total={totals?.added}
-                    onLine={setLine}
-                    onRemove={removeLine}
-                    onMove={moveLine}
-                  />
-                  <div className="line-buttons">{addAddition}</div>
-                </section>
-              )}
+              <fieldset className="plain" disabled={locked}>
+                <LinesTable
+                  rows={baseRows}
+                  kind="material"
+                  total={totals?.base}
+                  onLine={setLine}
+                  onRemove={removeLine}
+                  onMove={moveLine}
+                />
+                <datalist id="materials">
+                  {library.names.map(({ name, yours }) => (
+                    <option key={name} value={name} label={yours ? 'Your material' : undefined} />
+                  ))}
+                </datalist>
+                <div className="line-buttons">
+                  <button type="button" className="add-line" onClick={() => addLine(false)}>
+                    <Icon name="plus" />
+                    Add material
+                  </button>
+                  {!addedRows.length && addAddition}
+                </div>
+                {addedRows.length > 0 && (
+                  <section className="additions" aria-labelledby="recipe-additions-heading">
+                    <h3 id="recipe-additions-heading">
+                      Additions{' '}
+                      <span className="hint">on top of the base, which adds up to 100</span>
+                    </h3>
+                    <LinesTable
+                      rows={addedRows}
+                      kind="addition"
+                      total={totals?.added}
+                      onLine={setLine}
+                      onRemove={removeLine}
+                      onMove={moveLine}
+                    />
+                    <div className="line-buttons">{addAddition}</div>
+                  </section>
+                )}
+              </fieldset>
+              {/* Outside the fieldset: swapping makes a new recipe or changes others, for whoever may read
+                  this one. */}
               {notes && <OldMaterials old={notes.old} onSwap={onSwap} onSwapAcross={onSwapAcross} />}
             </section>
-            <section className="panel">
-              <label htmlFor="notes" className="panel-label">
-                <Icon name="notes" size={13} />
-                Notes
-              </label>
-              <textarea
-                id="notes"
-                rows={4}
-                value={shown.notes}
-                onChange={(e) => setDraft({ ...draft, notes: e.target.value })}
-              />
-            </section>
-          </fieldset>
+            <fieldset className="plain" disabled={locked}>
+              <section className="panel">
+                <label htmlFor="notes" className="panel-label">
+                  <Icon name="notes" size={13} />
+                  Notes
+                </label>
+                <textarea
+                  id="notes"
+                  rows={4}
+                  value={shown.notes}
+                  onChange={(e) => setDraft({ ...draft, notes: e.target.value })}
+                />
+              </section>
+            </fieldset>
+          </>
         )}
         {batchSheet}
         {current && <RevisionHistory kind="recipe" current={current} viewing={viewing} onView={editor.setViewing} />}

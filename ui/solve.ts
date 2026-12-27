@@ -4,6 +4,7 @@
 // worker), and Glazecalc's words for what comes back (its client/public/i18n/recipe/en.json, recipe.solve).
 import { ORTON_CHART_CONES, OXIDE_GROUPS } from '@glazecalc/catalog/host';
 import { parseTarget } from '@glazecalc/catalog/text';
+import { coneBand } from '@glazecalc/core/cones';
 import { suggestable, type Report, type Solved, type SolveTarget } from '@glazecalc/core/recipe';
 import {
   isProblem,
@@ -203,14 +204,22 @@ export function setUpSolve(
     }
   } else if (!offered.length) {
     return {
-      problem: rows.length
-        ? 'Every material on hand is left out: let it use some.'
-        : 'There are no materials on hand to make it from: add the materials you have, or make it from every material.'
+      problem: !rows.length
+        ? 'There are no materials on hand to make it from: add the materials you have, or make it from every material.'
+        : rows.every((row) => row.unusable)
+          ? 'None of the materials on hand can be used: Glaze Vault does not know them, or they add nothing once fired. Add others, or make it from every material.'
+          : 'Every material on hand is left out: let it use some.'
     };
   }
   const celsius = cone ? SOLVE_CONES.find((c) => c.cone === cone)?.celsius : undefined;
+  const band = cone ? coneBand(HOST, 'orton', cone) : undefined;
   return {
-    job: { target: targetOf(kind, values), offered, ...(celsius === undefined ? {} : { celsius }) },
+    job: {
+      target: targetOf(kind, values),
+      offered,
+      ...(celsius === undefined ? {} : { celsius }),
+      ...(band === undefined ? {} : { band })
+    },
     lineOf: Object.fromEntries(offered.map(({ material }) => [material.name, material.line]))
   };
 }

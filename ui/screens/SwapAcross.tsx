@@ -16,15 +16,17 @@ import { oxideWords } from '../recipeWords';
 import { cautionsFor, nearShort, problemWords, setUpSwap, swappedLines, type SwapSetup } from '../swap';
 import { leftOutWhy, materialsUsed, recipesUsing, sheetsBehind, swapsOf } from '../swapAcross';
 import { InItsPlace, ShortfallQuestion, SwapResult, type Swapped } from './Swap';
+import { useHeadingFocus, useStaleOn } from './ToolView';
 
 type Answers = NonNullable<Swapped['answers']>;
 
-/** Where a recipe stands. */
-type Item =
+/** Where a recipe stands, with the revision it was worked out from. */
+type Item = (
   | { state: 'waiting' }
   | { state: 'asks'; setup: SwapSetup; plan: Plan; chosen: Record<string, string | undefined> }
   | { state: 'ready'; swapped: Swapped }
-  | { state: 'problem'; problem: string };
+  | { state: 'problem'; problem: string }
+) & { revisionId?: string };
 
 /** What was saved, and what was not. */
 interface Summary {
@@ -36,7 +38,18 @@ interface Summary {
 }
 
 const NONE: Answers = { tries: [], bringIn: [], avoid: [], uncapped: [] };
+const CHANGED = 'It changed on another computer after it was worked out: work them out again.';
 const LEAVE = '\u2014';
+
+/** The recipes someone else is changing on another computer, by their name: none off a computer that syncs. */
+async function checkedOut(): Promise<ReadonlyMap<string, string>> {
+  try {
+    if (!(await api.syncStatus())?.replica) return new Map();
+    return new Map((await api.checkouts()).filter((c) => !c.mine).map((c) => [c.record, c.name]));
+  } catch {
+    return new Map();
+  }
+}
 
 export function SwapAcross({
   recipes,
@@ -61,6 +74,7 @@ export function SwapAcross({
   onOpen: (recipe: RecipeHead) => void;
   onClose: () => void;
 }) {
+  const heading = useHeadingFocus();
   const firstSubstitute = (material: string) =>
     material.trim() ? (oldMaterials([{ material, amount: '1' }], library)[0]?.substitutes[0]?.name ?? '') : '';
   const [from, setFrom] = useState(firstFrom);
@@ -74,6 +88,8 @@ export function SwapAcross({
   const [saving, setSaving] = useState(false);
   const [problem, setProblem] = useState('');
   const [summary, setSummary] = useState<Summary | null>(null);
+  /** What is chosen to answer every recipe short of an oxide with, before it is. */
+  const [forAll, setForAll] = useState<Record<string, string>>({});
   const { additions } = useFormulaView();
   /** Counts the runs, so work that comes back after its inputs changed, or the screen closed, is dropped. */
   const runs = useRef(0);
@@ -90,11 +106,29 @@ export function SwapAcross({
     () => [...library.names.filter((n) => n.yours), ...library.names.filter((n) => !n.yours)].map((n) => n.name),
     [library]
   );
-  const why = (r: RecipeHead) => leftOutWhy(r, access, unsaved);
+  // The recipes someone is changing on another computer, whose save the vault refuses: read when the
+  // view opens, and again before saving.
+  const [held, setHeld] = useState<ReadonlyMap<string, string>>(() => new Map());
+  useEffect(() => {
+    let gone = false;
+    void checkedOut().then((now) => !gone && setHeld(now));
+    return () => {
+      gone = true;
+    };
+  }, []);
+  const why = (r: RecipeHead, by = held) => leftOutWhy(r, access, unsaved, by);
   const swapping = to.trim() !== '' && from.trim() !== '' && !sameName(to, from);
   const nameOf = (r: RecipeHead) => r.content.name || 'Untitled';
-  const ready = users.filter((r) => !skipped.has(r.recordId) && !why(r) && items.get(r.recordId)?.state === 'ready');
-  const asking = users.filter((r) => !skipped.has(r.recordId) && items.get(r.recordId)?.state === 'asks');
+  /** Changed since it was worked out, as when a sync brought another's revision: what was worked out is
+   * not saved over it (ADR 41). */
+  const moved = (r: RecipeHead) => {
+    const from = items.get(r.recordId)?.revisionId;
+    return !!from && from !== r.revisionId;
+  };
+  const ready = users.filter(
+    (r) => !skipped.has(r.recordId) && !why(r) && !moved(r) && items.get(r.recordId)?.state === 'ready'
+  );
+  const asking = users.filter((r) => !skipped.has(r.recordId) && !moved(r) && items.get(r.recordId)?.state === 'asks');
   const answered = asking.filter((r) => {
     const item = items.get(r.recordId) as Extract<Item, { state: 'asks' }>;
     return item.plan.shortfalls.every((short) => item.chosen[short.oxide] !== undefined);
@@ -108,6 +142,8 @@ export function SwapAcross({
     setLooking(null);
     setProblem('');
   };
+  // A material changed elsewhere, or its analysis, drops what was worked out from the old.
+  useStaleOn([library], stale);
   const put = (recordId: string, item: Item) => setItems((now) => new Map(now).set(recordId, item));
 
   /** One recipe's suggested amounts, with what was answered. */
@@ -153,7 +189,7 @@ export function SwapAcross({
       setRunning({ done: i, of: todo.length, on: r.recordId });
       const item = await work(r);
       if (mine !== runs.current) return;
-      put(r.recordId, item);
+      put(r.recordId, { ...item, revisionId: r.revisionId });
     }
     if (mine === runs.current) setRunning(null);
   };
@@ -199,20 +235,25 @@ export function SwapAcross({
     setSaving(true);
     setProblem('');
     try {
-      const changes = ready.map((r) => {
+      const heldNow = await checkedOut();
+      setHeld(heldNow);
+      const toSave = ready.filter((r) => !why(r, heldNow));
+      const changes = toSave.map((r) => {
         const item = items.get(r.recordId) as Extract<Item, { state: 'ready' }>;
         return [r.revisionId, { ...r.content, lines: item.swapped.lines }] as [string, RecipeContent];
       });
       const saved = await api.saveRecords<RecipeContent>('recipe', changes);
       const leftOut = users
-        .filter((r) => !ready.includes(r))
+        .filter((r) => !toSave.includes(r))
         .map((r) => {
           const item = items.get(r.recordId);
           const reason =
-            why(r) ??
+            why(r, heldNow) ??
             (skipped.has(r.recordId)
               ? 'You left it out.'
-              : item?.state === 'asks'
+              : moved(r)
+                ? CHANGED
+                : item?.state === 'asks'
                 ? 'Its question was not answered.'
                 : item?.state === 'problem'
                   ? item.problem
@@ -267,6 +308,7 @@ export function SwapAcross({
     if (skipped.has(r.recordId)) return 'Left out';
     const item = items.get(r.recordId);
     if (!item) return '';
+    if (moved(r)) return CHANGED;
     if (running?.on === r.recordId) return 'Working it out…';
     if (item.state === 'waiting') return running ? 'Waiting' : 'Not worked out: stopped before it';
     if (item.state === 'asks') return `Asks about ${listOf(item.plan.shortfalls.map((s) => oxideWords(s.oxide)))}`;
@@ -278,12 +320,12 @@ export function SwapAcross({
   };
 
   const lookedAt = looking ? users.find((r) => r.recordId === looking) : undefined;
-  const lookedItem = looking ? items.get(looking) : undefined;
+  const lookedItem = looking && lookedAt && !moved(lookedAt) ? items.get(looking) : undefined;
 
   return (
     <main className="settings compare swap no-print">
       <div className="row">
-        <h1>Swap a material in every recipe</h1>
+        <h1 ref={heading} tabIndex={-1}>Swap a material in every recipe</h1>
         <button type="button" className="end" onClick={onClose}>
           Done
         </button>
@@ -405,9 +447,11 @@ export function SwapAcross({
                       {nameOf(r)}
                     </label>
                   </td>
-                  <td className={reason || item?.state === 'problem' ? 'warn' : undefined}>{statusOf(r)}</td>
+                  <td className={reason || moved(r) || item?.state === 'problem' ? 'warn' : undefined}>
+                    {statusOf(r)}
+                  </td>
                   <td>
-                    {item?.state === 'ready' && !skipped.has(r.recordId) && (
+                    {item?.state === 'ready' && !skipped.has(r.recordId) && !moved(r) && (
                       <button
                         type="button"
                         className="link"
@@ -472,19 +516,31 @@ export function SwapAcross({
             return (
               <div key={oxide} className="detail swap-across-all">
                 <label htmlFor={`swap-across-all-${oxide}`}>Every recipe short of {oxideWords(oxide)}</label>
-                <select
-                  id={`swap-across-all-${oxide}`}
-                  value=""
-                  onChange={(e) => e.target.value && answerAll(oxide, e.target.value)}
-                >
-                  <option value="">Answer them all…</option>
-                  {offered.map(({ name, count }) => (
-                    <option key={name} value={name}>
-                      {name} ({count === shorts.length ? `all ${count}` : `${count} of ${shorts.length}`})
-                    </option>
-                  ))}
-                  <option value={LEAVE}>Leave it out (all {shorts.length})</option>
-                </select>
+                {/* Chosen, then answered with the button: a select that acted on change would answer them all
+                    as the arrow keys went by. */}
+                <div className="row">
+                  <select
+                    id={`swap-across-all-${oxide}`}
+                    value={forAll[oxide] ?? ''}
+                    disabled={!!running}
+                    onChange={(e) => setForAll({ ...forAll, [oxide]: e.target.value })}
+                  >
+                    <option value="">Choose for them all…</option>
+                    {offered.map(({ name, count }) => (
+                      <option key={name} value={name}>
+                        {name} ({count === shorts.length ? `all ${count}` : `${count} of ${shorts.length}`})
+                      </option>
+                    ))}
+                    <option value={LEAVE}>Leave it out (all {shorts.length})</option>
+                  </select>
+                  <button
+                    type="button"
+                    disabled={!forAll[oxide] || !!running}
+                    onClick={() => answerAll(oxide, forAll[oxide]!)}
+                  >
+                    Answer them all
+                  </button>
+                </div>
               </div>
             );
           })}
@@ -500,6 +556,7 @@ export function SwapAcross({
                     setup={item.setup}
                     group={`swap-across-${r.recordId}-${short.oxide}`}
                     chosen={item.chosen[short.oxide]}
+                    disabled={!!running}
                     onChoose={(name) => put(r.recordId, { ...item, chosen: { ...item.chosen, [short.oxide]: name } })}
                   />
                 ))}
@@ -520,6 +577,7 @@ export function SwapAcross({
             {nameOf(lookedAt)}
           </h2>
           <SwapResult
+            canTry={false}
             recipe={lookedAt.content}
             library={library}
             additions={additions}

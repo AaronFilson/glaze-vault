@@ -6,6 +6,7 @@ Aaron answered the plan's questions on 2026-12-16, and those stage 1 raised the 
 [ADR 4](0004-roles-and-collections.md). Stage 1, what needs a look, stage 2, swapping in one recipe,
 and stage 3, swapping across the vault, built 2026-12-16; stage 4, matching with what is on hand,
 2026-12-17; stage 5, replacing lead, 2026-12-18; stage 6, a recipe from a formula, 2026-12-19.
+Reviewed as a whole on 2026-12-20, with what that changed under [The review](#the-review-2026-12-20).
 
 ## Context
 
@@ -187,6 +188,35 @@ wrong cone. Glazecalc answers them for one recipe on a page.
   those who may change sheets, in the sheets list and on the sheet. A swap never changes a sheet.
 - **Roles:** every tool needs "read chemistry" on the recipe's collection, and saving needs the
   right to change recipes there, as Fit does.
+
+## The review (2026-12-20)
+
+The six stages were reviewed together, and these were settled then, as fixes rather than new choices:
+
+- **The person's own materials reach the core as the catalog's do.** The core's tools find a recipe's
+  clay, silica and frits by a record's category, and lead and colorants by its oxides as fields; the
+  catalog's records carry both, a person's own neither. The records the tools take now give one of
+  their own a category from its kind or class (or raw clay by its analysis, as the core tells it) and
+  its oxides as fields, so a rebuild keeps their own clay and builds on their own lead frit.
+- **What is worked out belongs to a revision.** A tool for one recipe starts again, and says so, when
+  a sync brings a newer revision of it; across the vault, a recipe changed since it was worked out is
+  left out of the save rather than saved over, and so is one someone is changing on another computer,
+  which the vault would refuse. A material changed elsewhere drops what was worked out.
+- **A swap keeps each line in its place**, its amount as typed where it has not changed; a material
+  brought in goes after the base.
+- **A material is one material, whatever it is called**: on an On hand list, in a match's rows, among
+  old materials, and in telling whether a recipe changed since its firing, where a material of the
+  person's own is known by every name its history has had.
+- **An On hand list saves after the revision it was changed from**, so a change a sync brought
+  meanwhile makes a fork to settle; and a collection that got two lists, made on two computers before
+  they synced, shows both and keeps them as one when saved. The lists are for those who read the
+  chemistry, as the core gives them.
+- **Lead and barium are said whatever else is wrong**: beside a formula that cannot be worked out, and
+  with additions kept apart, which they count, saying so.
+
+Three things the review found are the core's, and wait on it: its rebuild finds raw clay by category
+alone and lead and colorants by fields alone (the vault now supplies both), and its shelf match takes
+the last line's amount where a material is on two lines (the vault now merges them first).
 
 ## Consequences
 
